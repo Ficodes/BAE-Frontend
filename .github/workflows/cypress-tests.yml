@@ -30,8 +30,7 @@ jobs:
             start: npm start
             wait-on: 'http://localhost:4200'
             wait-on-timeout: 120
-            # Keep the browser version tied to the installed Cypress version.
-            browser: electron
+            browser: chrome
             config: defaultCommandTimeout=10000,pageLoadTimeout=60000
             
       - name: Upload build
