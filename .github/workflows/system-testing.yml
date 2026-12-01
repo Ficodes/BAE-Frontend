@@ -55,9 +55,10 @@ jobs:
           CHARGING_LOCATION=$(echo "$PR_BODY" | grep '^CHARGING:' | sed 's/CHARGING: *//' | tr -d '\r' | sed 's/\xc2\xa0/ /g; s/^[[:space:]]*//;s/[[:space:]]*$//' | xargs)
           echo "Charging location: $CHARGING_LOCATION"
 
-          # Parse TM_VERSION
+          # Parse TM_VERSION (optional: when empty, the E2E repo uses its own default,
+          # which matches the Scorpio version it deploys)
           TM_VERSION=$(echo "$PR_BODY" | grep '^TM_VERSION:' | sed 's/TM_VERSION: *//' | tr -d '\r' | sed 's/\xc2\xa0/ /g; s/^[[:space:]]*//;s/[[:space:]]*$//' | xargs)
-          echo "TMForum API version: $TM_VERSION"
+          echo "TMForum API version: ${TM_VERSION:-E2E default}"
 
           # Select both the workflow definition and test code from this E2E ref.
           E2E_BRANCH=$(echo "$PR_BODY" | grep '^E2E_BRANCH:' | sed 's/E2E_BRANCH: *//' | tr -d '\r' | sed 's/\xc2\xa0/ /g; s/^[[:space:]]*//;s/[[:space:]]*$//' | xargs)
@@ -69,7 +70,6 @@ jobs:
           PROXY_BRANCH="master"
           CHARGING_REPO="FIWARE-TMForum/business-ecosystem-charging-backend"
           CHARGING_BRANCH="master"
-          TM_VERSION="${TM_VERSION:-1.10.2}"
 
           # Process PROXY location if specified
           if [[ -n "$PROXY_LOCATION" ]]; then
@@ -108,7 +108,7 @@ jobs:
           echo "  Proxy:     $PROXY_REPO @ $PROXY_BRANCH"
           echo "  Charging:  $CHARGING_REPO @ $CHARGING_BRANCH"
           echo "  Frontend:  $FRONTEND_REPO @ $FRONTEND_BRANCH"
-          echo "  TM Version: $TM_VERSION"
+          echo "  TM Version: ${TM_VERSION:-E2E default}"
           echo "  E2E Branch: $E2E_BRANCH"
           echo "  PR URL:    $PR_URL"
           echo ""
