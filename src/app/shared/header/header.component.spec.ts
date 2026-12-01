@@ -101,11 +101,11 @@ describe('HeaderComponent', () => {
       tick();
       fixture.detectChanges();
 
-      const backLink: HTMLAnchorElement = fixture.nativeElement.querySelector('nav a');
+      const backButton: HTMLButtonElement = fixture.nativeElement.querySelector('[data-cy="workspaceBack"]');
       expect(component.activeEditor).toBeNull();
-      expect(backLink.textContent).toContain('OFFERINGS._back_to_marketplace');
+      expect(backButton.textContent).toContain('OFFERINGS._back_to_marketplace');
 
-      fixture.ngZone!.run(() => backLink.click());
+      fixture.ngZone!.run(() => backButton.click());
       tick();
 
       expect(router.url).toBe('/dashboard');
@@ -123,11 +123,11 @@ describe('HeaderComponent', () => {
     tick();
     fixture.detectChanges();
 
-    const backLink: HTMLAnchorElement = fixture.nativeElement.querySelector('nav a');
+    const backButton: HTMLButtonElement = fixture.nativeElement.querySelector('[data-cy="workspaceBack"]');
     expect(component.activeEditor).toBe('offer');
-    expect(backLink.textContent).toContain('CREATE_OFFER._back_to_offers');
+    expect(backButton.textContent).toContain('CREATE_OFFER._back_to_offers');
 
-    fixture.ngZone!.run(() => backLink.click());
+    fixture.ngZone!.run(() => backButton.click());
     tick();
 
     expect(leaveSpy).toHaveBeenCalledTimes(1);
@@ -193,6 +193,7 @@ describe('HeaderComponent', () => {
     expect(leaveSpy).toHaveBeenCalled();
     expect(listSpy).not.toHaveBeenCalled();
   });
+
   for (const kind of ['products', 'services', 'resources']) {
     it(`returns ${kind} details to the correct inventory section`, () => {
       const url = kind === 'products' ? '/product-inventory/p1' : `/product-inventory/${kind}/i1`;
