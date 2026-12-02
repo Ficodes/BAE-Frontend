@@ -16,6 +16,9 @@ import { takeUntil } from 'rxjs/operators';
 import { TranslateService } from '@ngx-translate/core';
 import { formatApiErrorMessage } from 'src/app/shared/error-message/api-error-message';
 import { LifecycleStatus, ProviderStats, tabCountsFromProviderStats } from 'src/app/models/provider-stats.model';
+import { getLocalLaunchErrors, groupLaunchErrors, LaunchErrorGroup } from 'src/app/models/offering-launch-validation';
+
+type ProductOffering = components['schemas']['ProductOffering'];
 
 @Component({
   selector: 'seller-offer',
@@ -53,6 +56,12 @@ export class SellerOfferComponent implements OnInit, OnDestroy {
   publishedDelta: number = 2;
   viewsDelta: number = 18;
   openMenuIdx: number | null = null;
+  readonly launchChecks = new Map<string, { loading: boolean; groups: LaunchErrorGroup[] }>();
+
+  get launchValidationEnabled(): boolean {
+    return environment.LAUNCH_VALIDATION_ENABLED;
+  }
+
   deleteConfirmation: any | null = null;
   deleteLoading: boolean = false;
 
@@ -94,6 +103,7 @@ export class SellerOfferComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(){
+    this.launchChecks.clear();
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -140,6 +150,8 @@ export class SellerOfferComponent implements OnInit, OnDestroy {
   }
 
   async getOffers(next:boolean){
+    this.openMenuIdx = null;
+    this.launchChecks.clear();
     if(next == false){
       this.loading=true;
     }
@@ -197,6 +209,12 @@ export class SellerOfferComponent implements OnInit, OnDestroy {
   toggleMenu(idx: number, event: Event){
     event.stopPropagation();
     this.openMenuIdx = this.openMenuIdx === idx ? null : idx;
+    const offer = this.offers[idx];
+    if (this.openMenuIdx !== null && this.launchValidationEnabled && offer?.id &&
+        (offer.lifecycleStatus === 'Active' || offer.lifecycleStatus === 'Retired') &&
+        !this.launchChecks.has(offer.id)) {
+      void this.checkLaunch(offer);
+    }
   }
 
   @HostListener('document:click')
@@ -217,20 +235,72 @@ export class SellerOfferComponent implements OnInit, OnDestroy {
     if(offer?.lifecycleStatus === 'Obsolete'){
       return { text: 'Archived', bg: 'rgb(var(--theme-status-danger-bg))', color: 'rgb(var(--theme-status-danger-text))' };
     }
-    if(this.isOfferComplete(offer)){
+    if (this.canPublish(offer)) {
       return { text: 'Ready to be published', bg: 'rgb(var(--theme-status-ready-bg))', color: 'rgb(var(--theme-status-ready-text))' };
+    }
+    if (this.launchValidationEnabled && this.isOfferComplete(offer)) {
+      return { text: 'Draft', bg: 'rgb(var(--theme-status-neutral-bg))', color: 'rgb(var(--theme-status-neutral-text))' };
     }
     return { text: 'Not completed', bg: 'rgb(var(--theme-status-warning-bg))', color: 'rgb(var(--theme-status-warning-text))' };
   }
 
-  isOfferComplete(offer: any): boolean {
-    if (!offer?.name) return false;
-    const hasSpec = !!(offer?.productSpecification?.id || (Array.isArray(offer?.bundledProductOffering) && offer.bundledProductOffering.length > 0));
-    if (!hasSpec) return false;
-    if (!Array.isArray(offer?.category) || offer.category.length === 0) return false;
-    const terms = Array.isArray(offer?.productOfferingTerm) ? offer.productOfferingTerm : [];
-    const hasProcurement = terms.some((t: any) => t?.name === 'procurement' && (t?.description || '').trim().length > 0);
-    return hasProcurement;
+  isOfferComplete(offer: ProductOffering): boolean {
+    return getLocalLaunchErrors(offer).length === 0;
+  }
+
+  canPublish(offer: ProductOffering): boolean {
+    if (!this.launchValidationEnabled) return this.isOfferComplete(offer);
+    const check = offer?.id && this.launchChecks.get(offer.id);
+    return !!check && !check.loading && check.groups.length === 0;
+  }
+
+  private async checkLaunch(offer: ProductOffering, refreshIcon?: Element): Promise<void> {
+    const id = offer.id;
+    if (!id) return;
+    const previous = this.launchChecks.get(id);
+    if (previous?.loading) return;
+    const pending = { loading: true, groups: previous?.groups ?? [] };
+    this.launchChecks.set(id, pending);
+
+    const turn = refreshIcon && window.matchMedia('(prefers-reduced-motion: no-preference)').matches
+      ? refreshIcon.animate(
+          { transform: ['rotate(0deg)', 'rotate(360deg)'] },
+          { duration: 400, easing: 'ease-out', iterations: 1 }
+        )
+      : undefined;
+    const [result, current] = await Promise.all([
+      this.api.checkOfferingLaunch(id).catch(() => null),
+      refreshIcon && !this.isOfferComplete(offer) ? this.api.getProductById(id).catch(() => null) : offer,
+      turn?.finished.catch(() => undefined)
+    ]);
+    // A list reload or session change can supersede an in-flight check.
+    if (this.launchChecks.get(id) !== pending) return;
+
+    const errors = current?.id === id ? getLocalLaunchErrors(current) : ['launchValidationUnavailable'];
+    if (result && Array.isArray(result.errors) && (result.errors.length > 0 || result.canBeLaunched === true)) {
+      errors.push(...result.errors);
+    } else {
+      errors.push('launchValidationUnavailable');
+    }
+    if (current?.id === id && current !== offer) {
+      if (current.lifecycleStatus !== offer.lifecycleStatus) {
+        void this.getOffers(false);
+        return;
+      }
+      this.offers = this.offers.map(row => row.id === id ? current : row);
+    }
+    this.launchChecks.set(id, { loading: false, groups: groupLaunchErrors(errors) });
+  }
+
+  async refreshLaunchReasons(
+    offer: ProductOffering, dialog: HTMLDialogElement, publishButton: HTMLButtonElement, icon: Element
+  ): Promise<void> {
+    await this.checkLaunch(offer, icon);
+    if (dialog.isConnected && dialog.open && this.canPublish(offer)) {
+      dialog.close();
+      this.cdr.detectChanges();
+      publishButton.focus();
+    }
   }
 
   private emitApiError(errorKey: string, error: any): void {
@@ -242,11 +312,15 @@ export class SellerOfferComponent implements OnInit, OnDestroy {
 
   publishOffer(offer: any){
     if(!offer?.id) return;
-    this.openMenuIdx = null;
-    if(!this.isOfferComplete(offer)){
-      this.eventMessage.emitSpecCreated(this.translate.instant('OFFERINGS._publish_incomplete_error'), 'error');
+    if (!this.canPublish(offer)) {
+      if (!this.launchValidationEnabled) {
+        this.openMenuIdx = null;
+        this.eventMessage.emitSpecCreated(this.translate.instant('OFFERINGS._publish_incomplete_error'), 'error');
+      }
       return;
     }
+    this.openMenuIdx = null;
+    const check = this.launchChecks.get(offer.id);
     this.api.updateProductOffering({ lifecycleStatus: 'Launched' }, offer.id).subscribe({
       next: () => {
         this.eventMessage.emitSpecCreated(this.translate.instant('OFFERINGS._offer_publish_success'));
@@ -259,6 +333,10 @@ export class SellerOfferComponent implements OnInit, OnDestroy {
         this.loadStatusCounts();
       },
       error: (error: any) => {
+        const errors = error?.error?.errors;
+        if (check && this.launchChecks.get(offer.id) === check && error.status === 403 && Array.isArray(errors) && errors.length) {
+          this.launchChecks.set(offer.id, { loading: false, groups: groupLaunchErrors(errors) });
+        }
         this.emitApiError('OFFERINGS._offer_publish_error', error);
       }
     });
