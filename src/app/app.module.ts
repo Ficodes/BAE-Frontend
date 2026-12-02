@@ -90,7 +90,6 @@ import { CategoriesRecursionListComponent } from './shared/categories-recursion-
 import { CategoriesRecursionComponent } from "./shared/categories-recursion/categories-recursion.component";
 import { CategoryItemComponent } from "./shared/category-item/category-item.component";
 import { CharacteristicComponent } from "./shared/characteristic/characteristic.component";
-import { CustomOfferComponent } from "./shared/forms/offer/custom-offer/custom-offer.component";
 import { OfferComponent } from "./shared/forms/offer/offer.component";
 import { PricePlanDrawerComponent } from "./shared/price-plan-drawer/price-plan-drawer.component";
 import { RevenueReportComponent } from './shared/revenue-report/revenue-report.component';
@@ -212,7 +211,6 @@ import { ConfirmDialogComponent } from './shared/confirm-dialog/confirm-dialog.c
     PricePlanDrawerComponent,
     RevenueReportComponent,
     OfferComponent,
-    CustomOfferComponent,
     AboutDomeComponent,
     MarkdownTextareaComponent,
     ProviderRevenueSharingComponent,

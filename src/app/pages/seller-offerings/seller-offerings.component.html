@@ -200,7 +200,7 @@
           <update-catalog [cat]="catalog_to_update"></update-catalog>
         }
         @if(show_create_custom_offer){
-          <app-custom-offer [offer]="offer_to_update" [partyId]="custom_offer_partyId"></app-custom-offer>
+          <app-offer-form [formType]="'custom'" [offer]="offer_to_update" [customerPartyId]="custom_offer_partyId"></app-offer-form>
         }
       </div>
     </div>

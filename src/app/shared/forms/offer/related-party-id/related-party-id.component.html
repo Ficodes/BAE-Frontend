@@ -15,7 +15,7 @@
             <path d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5ZM9.5 4a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM12 15H8a1 1 0 0 1 0-2h1v-3H8a1 1 0 0 1 0-2h2a1 1 0 0 1 1 1v4h1a1 1 0 0 1 0 2Z"/>
         </svg>
         <div>
-            {{ 'OFFERINGS._no_prod' | translate }}
+            {{ 'CREATE_OFFER._no_parties' | translate }}
         </div>
         </div>
     </div>
@@ -24,7 +24,7 @@
         <input
             type="text"
             class="bg-offerings-surface border border-offerings-border-strong text-offerings-text text-sm rounded-lg block w-full p-3 pl-10 focus:ring-primary-100 focus:border-primary-100"
-            placeholder="Search party..."
+            [placeholder]="'CREATE_OFFER._search_party' | translate"
             [(ngModel)]="searchTerm"
         />
         <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-offerings-disabled" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">

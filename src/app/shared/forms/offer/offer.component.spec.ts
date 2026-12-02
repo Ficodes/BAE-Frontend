@@ -3,7 +3,7 @@ import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { RouterTestingModule } from '@angular/router/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 
 import { OfferComponent } from './offer.component';
 import { availableFilters, searchCategoriesConfig } from 'src/app/data/availableFilters';
@@ -359,6 +359,85 @@ describe('OfferComponent', () => {
       name: 'terms-file',
       description: 'https://files.example/terms.pdf'
     }));
+  });
+
+  it('should keep the price plans and procurement mode entered so far when saving a draft', async () => {
+    const api = (component as any).api;
+    const postPriceSpy = spyOn(api, 'postOfferingPrice').and.returnValue(of({ id: 'urn:price:1' }));
+    const postOfferSpy = spyOn(api, 'postProductOffering').and.returnValue(of({ id: 'offer-1' }));
+
+    component.autoCatalogue = { id: 'catalogue-1' };
+    component.productOfferForm.get('generalInfo')?.patchValue({ name: 'Offer name' });
+    component.productOfferForm.patchValue({
+      prodSpec: { id: 'prod-spec-1' },
+      pricePlans: [{ id: 'temp-id:1', name: 'Tailored plan', priceType: 'custom', priceComponents: [] }]
+    });
+    component.productOfferForm.get('procurementMode')?.patchValue({ mode: 'automatic' });
+
+    await component.saveDraftOffer();
+
+    expect(postPriceSpy).toHaveBeenCalledTimes(1);
+    const offerPayload = postOfferSpy.calls.mostRecent().args[0] as any;
+    expect(offerPayload.productOfferingPrice).toEqual([{ id: 'urn:price:1', href: 'urn:price:1' }]);
+    expect(offerPayload.productOfferingTerm).toContain(jasmine.objectContaining({
+      name: 'procurement',
+      description: 'automatic'
+    }));
+  });
+
+  it('should not add a License term when no licence has been filled in', async () => {
+    const api = (component as any).api;
+    const postOfferSpy = spyOn(api, 'postProductOffering').and.returnValue(of({ id: 'offer-1' }));
+
+    component.autoCatalogue = { id: 'catalogue-1' };
+    component.productOfferForm.get('generalInfo')?.patchValue({ name: 'Offer name' });
+    component.productOfferForm.patchValue({ prodSpec: { id: 'prod-spec-1' } });
+
+    await component.saveDraftOffer();
+
+    const terms = (postOfferSpy.calls.mostRecent().args[0] as any).productOfferingTerm;
+    expect(terms.some((term: any) => term.name === 'License')).toBeFalse();
+  });
+
+  it('should replace the License term on update and remove it when the licence is cleared', () => {
+    const payload: any = {
+      productOfferingTerm: [
+        { name: 'License', description: 'Old licence' },
+        { name: 'procurement', description: 'manual' }
+      ]
+    };
+
+    (component as any).setLicenseTerm(payload, 'New licence');
+    expect(payload.productOfferingTerm).toEqual([
+      { name: 'License', description: 'New licence' },
+      { name: 'procurement', description: 'manual' }
+    ]);
+
+    (component as any).setLicenseTerm(payload, '');
+    expect(payload.productOfferingTerm).toEqual([{ name: 'procurement', description: 'manual' }]);
+  });
+
+  it('should not create the draft prices again when retrying a failed draft save', async () => {
+    const api = (component as any).api;
+    const postPriceSpy = spyOn(api, 'postOfferingPrice').and.returnValue(of({ id: 'urn:price:1' }));
+    const postOfferSpy = spyOn(api, 'postProductOffering').and.returnValues(
+      throwError(() => new Error('offer failed')),
+      of({ id: 'offer-1' })
+    );
+
+    component.autoCatalogue = { id: 'catalogue-1' };
+    component.productOfferForm.get('generalInfo')?.patchValue({ name: 'Offer name' });
+    component.productOfferForm.patchValue({
+      prodSpec: { id: 'prod-spec-1' },
+      pricePlans: [{ id: 'temp-id:1', name: 'Tailored plan', priceType: 'custom', priceComponents: [] }]
+    });
+
+    await expectAsync(component.saveDraftOffer()).toBeRejected();
+    await component.saveDraftOffer();
+
+    expect(postPriceSpy).toHaveBeenCalledTimes(1);
+    expect((postOfferSpy.calls.mostRecent().args[0] as any).productOfferingPrice)
+      .toEqual([{ id: 'urn:price:1', href: 'urn:price:1' }]);
   });
 
   it('should require at least one tailored price plan when tailored tier is selected', () => {
@@ -1847,5 +1926,119 @@ describe('OfferComponent', () => {
     component.confirmPublish();
 
     expect(createSpy).toHaveBeenCalledTimes(1);
+  });
+
+  describe('customer-specific (ad-hoc) offers', () => {
+    const sourceOffer = {
+      id: 'urn:offer:source',
+      name: 'Source offer',
+      version: '1.2',
+      description: 'Source description',
+      lifecycleStatus: 'Launched',
+      category: [{ id: 'cat-1', name: 'Category 1' }],
+      productSpecification: { id: 'prod-spec-1', name: 'Spec 1' },
+      productOfferingPrice: [{ id: 'urn:pop:source-plan' }],
+      productOfferingTerm: [
+        { name: 'License', description: 'Source license' },
+        { name: 'procurement', description: 'automatic' }
+      ]
+    };
+
+    beforeEach(() => {
+      component.formType = 'custom';
+      component.offer = sourceOffer;
+      component.partyId = 'urn:organization:seller';
+      component.customerPartyId = 'urn:organization:buyer';
+    });
+
+    it('should only show the party info, price plans and procurement steps', async () => {
+      const api = (component as any).api;
+      spyOn(api, 'getProductSpecification').and.returnValue(Promise.resolve({ id: 'prod-spec-1', name: 'Spec 1' }));
+      const getPriceSpy = spyOn(api, 'getOfferingPrice');
+
+      await component.ngOnInit();
+
+      expect(component.steps).toEqual([
+        'CREATE_OFFER._step_party_info',
+        'CREATE_OFFER._step_price_plans',
+        'CREATE_OFFER._step_procurement_mode'
+      ]);
+      expect(component.isOfferStep('party')).toBeTrue();
+      expect(component.productOfferForm.get('partyInfo')).toBeTruthy();
+      expect(component.loadingData).toBeFalse();
+      // General info, spec, categories and terms are inherited from the source offer...
+      expect(component.productOfferForm.get('generalInfo')?.value.name).toBe('Source offer');
+      expect(component.productOfferForm.get('prodSpec')?.value).toEqual({ id: 'prod-spec-1', name: 'Spec 1' });
+      expect(component.productOfferForm.get('license')?.value.description).toBe('Source license');
+      expect(component.productOfferForm.get('procurementMode')?.value.mode).toBe('automatic');
+      // ...but the pricing starts empty
+      expect(getPriceSpy).not.toHaveBeenCalled();
+      expect(component.productOfferForm.get('pricePlans')?.value).toEqual([]);
+      expect(component.selectedPriceTier).toBe('');
+    });
+
+    it('should not offer the tailored price tier', () => {
+      expect(component.availablePriceTiers.map(tier => tier.id)).toEqual(['free', 'online']);
+    });
+
+    it('should require a customer before leaving the party info step', async () => {
+      const api = (component as any).api;
+      spyOn(api, 'getProductSpecification').and.returnValue(Promise.resolve({ id: 'prod-spec-1' }));
+      await component.ngOnInit();
+
+      expect(component.canNavigate(1)).toBeFalse();
+
+      component.productOfferForm.patchValue({ partyInfo: { id: 'urn:organization:buyer', tradingName: 'Buyer Inc' } });
+
+      expect(component.canNavigate(1)).toBeTrue();
+    });
+
+    it('should create the offer directly on finish, without the publish preview', async () => {
+      const api = (component as any).api;
+      spyOn(api, 'getProductSpecification').and.returnValue(Promise.resolve({ id: 'prod-spec-1' }));
+      await component.ngOnInit();
+      const createSpy = spyOn(component, 'createOffer');
+      const publishRequestedSpy = spyOn(component.publishRequested, 'emit');
+      component.productOfferForm.patchValue({ partyInfo: { id: 'urn:organization:buyer', tradingName: 'Buyer Inc' } });
+      component.selectedPriceTier = 'free';
+
+      component.submitForm();
+
+      expect(publishRequestedSpy).not.toHaveBeenCalled();
+      expect(createSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('should create a non-sellable offer for the selected customer outside any catalogue', async () => {
+      const api = (component as any).api;
+      spyOn(api, 'getProductSpecification').and.returnValue(Promise.resolve({ id: 'prod-spec-1', href: 'prod-spec-1' }));
+      await component.ngOnInit();
+      const postSpy = spyOn(api, 'postProductOffering').and.returnValue(of({ id: 'urn:offer:custom' }));
+      const goBackSpy = spyOn(component, 'goBack');
+      component.productOfferForm.patchValue({
+        partyInfo: { id: 'urn:organization:buyer', tradingName: 'Buyer Inc' },
+        pricePlans: [{ id: 'urn:pop:new-plan' }]
+      });
+
+      await component.saveOfferInfo();
+
+      expect(postSpy).toHaveBeenCalledTimes(1);
+      const [offer, catalogueId] = postSpy.calls.mostRecent().args as [any, any];
+      expect(catalogueId).toBeNull();
+      expect(offer).toEqual(jasmine.objectContaining({
+        name: 'Source offer - Buyer Inc',
+        version: '1.2',
+        lifecycleStatus: 'Active',
+        isSellable: false,
+        category: [{ id: 'cat-1', href: 'cat-1' }],
+        productSpecification: { id: 'prod-spec-1', href: 'prod-spec-1' },
+        productOfferingPrice: [{ id: 'urn:pop:new-plan', href: 'urn:pop:new-plan' }],
+        relatedParty: [{ role: environment.BUYER_ROLE, href: 'urn:organization:buyer', id: 'urn:organization:buyer' }]
+      }));
+      expect(offer.productOfferingTerm).toEqual(jasmine.arrayContaining([
+        { name: 'License', description: 'Source license' },
+        { name: 'procurement', description: 'automatic' }
+      ]));
+      expect(goBackSpy).toHaveBeenCalled();
+    });
   });
 });

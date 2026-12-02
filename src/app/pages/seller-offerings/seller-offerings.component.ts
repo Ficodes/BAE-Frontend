@@ -17,6 +17,7 @@ import { ThemeService } from 'src/app/services/theme.service';
 import { WorkspaceHelpConfig } from 'src/app/themes';
 import { countStatuses, ProviderStats } from 'src/app/models/provider-stats.model';
 import { StatsServiceService } from 'src/app/services/stats-service.service';
+import { TranslateService } from '@ngx-translate/core';
 
 type SellerWorkspaceSection = 'catalogs' | 'offers' | 'productspec' | 'servicespec' | 'resourcespec' | 'usagespec';
 type SellerWorkspaceView =
@@ -109,7 +110,8 @@ export class SellerOfferingsComponent implements OnInit, OnDestroy {
     private quoteService: QuoteService,
     private api: ApiServiceService,
     private themeService: ThemeService,
-    private statsService: StatsServiceService
+    private statsService: StatsServiceService,
+    private translate: TranslateService
   ) {
     this.eventMessage.messages$
     .pipe(takeUntil(this.destroy$))
@@ -221,27 +223,46 @@ export class SellerOfferingsComponent implements OnInit, OnDestroy {
     const saved = localStorage.getItem('activeSection') as SellerWorkspaceSection | null;
     const initialSection = this.normalizeSection(saved) || this.activeSection;
     this.activeSection = initialSection;
-    if (this.sectionActions[initialSection]) {
-      this.sectionActions[initialSection].call(this);
-    }
 
     this.loadCounts();
 
-    const state = history.state as { quoteId?: string };
-    console.log('Checking state')
-    console.log(state)
+    // Coming from a quote ("Create Offer"): open the customer-specific offer wizard directly
+    const quoteId = (history.state as { quoteId?: string } | null)?.quoteId;
+    if (quoteId && await this.openCustomOfferFromQuote(quoteId)) {
+      return;
+    }
 
-    if (state && state.quoteId) {
-      // If there's a quoteId in the state, open the offers section
-      const quote = await firstValueFrom(this.quoteService.getQuoteById(state.quoteId));
+    if (this.sectionActions[initialSection]) {
+      this.sectionActions[initialSection].call(this);
+    }
+  }
+
+  /**
+   * Loads the quote and its offering and opens the customer-specific offer wizard for the quote buyer.
+   * Returns false (after showing an error) when the quote or its offering cannot be loaded.
+   */
+  private async openCustomOfferFromQuote(quoteId: string): Promise<boolean> {
+    // The navigation state survives reloads and history navigation, so consume it only once
+    const { quoteId: _consumed, ...remainingState } = history.state || {};
+    history.replaceState(remainingState, '');
+
+    try {
+      const quote = await firstValueFrom(this.quoteService.getQuoteById(quoteId));
       const offerId = quote?.quoteItem?.[0]?.productOffering?.id;
-      let offer:any = null;
-      if (offerId) {
-        offer = await this.api.getProductById(offerId);
+      const offer = offerId ? await this.api.getProductById(offerId) : null;
+      if (!offer) {
+        throw new Error(`Quote ${quoteId} has no product offering`);
       }
 
-      const quoteBuyer = quote?.relatedParty?.find((party: any) => party.role.toLowerCase() === environment.BUYER_ROLE.toLowerCase());
+      const quoteBuyer = quote?.relatedParty?.find(
+        (party: any) => party?.role?.toLowerCase() === environment.BUYER_ROLE.toLowerCase()
+      );
       this.eventMessage.emitSellerCreateCustomOffer(offer, quoteBuyer?.id);
+      return true;
+    } catch (error) {
+      console.error('Unable to open the customer-specific offer form from quote', quoteId, error);
+      this.eventMessage.emitSpecCreated(this.translate.instant('CREATE_OFFER._custom_offer_quote_error'), 'error', false);
+      return false;
     }
   }
 
