@@ -7,6 +7,7 @@ import { EventMessageService } from '../../services/event-message.service';
 import { QuoteService } from 'src/app/features/quotes/services/quote.service';
 import { ApiServiceService } from 'src/app/services/product-service.service';
 import { environment } from 'src/environments/environment';
+import { of, throwError } from 'rxjs';
 
 import { SellerOfferingsComponent } from './seller-offerings.component';
 
@@ -284,6 +285,60 @@ describe('SellerOfferingsComponent', () => {
     component.goToResources();
 
     expect(openSpy).toHaveBeenCalledWith(fallbackUrl, '_blank', 'noopener');
+  });
+
+  describe('opening a customer-specific offer from a quote', () => {
+    let quoteService: jasmine.SpyObj<QuoteService>;
+    let api: jasmine.SpyObj<ApiServiceService>;
+
+    beforeEach(() => {
+      quoteService = TestBed.inject(QuoteService) as jasmine.SpyObj<QuoteService>;
+      api = TestBed.inject(ApiServiceService) as jasmine.SpyObj<ApiServiceService>;
+      spyOn(component, 'loadCounts').and.resolveTo(undefined);
+      history.replaceState({ quoteId: 'urn:quote:1' }, '');
+    });
+
+    afterEach(() => {
+      history.replaceState({}, '');
+    });
+
+    it('should open the wizard for the quote buyer and consume the navigation state', async () => {
+      const offer = { id: 'urn:offer:1', name: 'Offer' };
+      quoteService.getQuoteById.and.returnValue(of({
+        id: 'urn:quote:1',
+        quoteItem: [{ productOffering: { id: 'urn:offer:1' } }],
+        relatedParty: [{ id: 'urn:organization:seller' }, { id: 'urn:organization:buyer', role: environment.BUYER_ROLE }]
+      } as any));
+      api.getProductById.and.resolveTo(offer);
+
+      await component.ngOnInit();
+
+      expect(component.show_create_custom_offer).toBeTrue();
+      expect(component.offer_to_update).toEqual(offer);
+      expect(component.custom_offer_partyId).toBe('urn:organization:buyer');
+      expect(history.state?.quoteId).toBeUndefined();
+    });
+
+    it('should show an error and stay in the workspace when the quote has no offering', async () => {
+      quoteService.getQuoteById.and.returnValue(of({ id: 'urn:quote:1', quoteItem: [] } as any));
+      const toastSpy = spyOn(eventMessage, 'emitSpecCreated').and.callThrough();
+
+      await component.ngOnInit();
+
+      expect(component.show_create_custom_offer).toBeFalse();
+      expect(toastSpy).toHaveBeenCalledWith('CREATE_OFFER._custom_offer_quote_error', 'error', false);
+      expect(history.state?.quoteId).toBeUndefined();
+    });
+
+    it('should show an error when the quote cannot be loaded', async () => {
+      quoteService.getQuoteById.and.returnValue(throwError(() => new Error('404')));
+      const toastSpy = spyOn(eventMessage, 'emitSpecCreated').and.callThrough();
+
+      await component.ngOnInit();
+
+      expect(component.show_create_custom_offer).toBeFalse();
+      expect(toastSpy).toHaveBeenCalledWith('CREATE_OFFER._custom_offer_quote_error', 'error', false);
+    });
   });
 
 });

@@ -47,6 +47,19 @@ describe('ProcurementModeComponent', () => {
     expect(component.getInitialProcurementMode()).toBe('automatic');
   });
 
+  it('should start a customer-specific offer from the procurement mode of the source offer', () => {
+    component.formType = 'custom';
+    component.data = {
+      productOfferingTerm: [{ name: 'procurement', description: 'payment-automatic' }]
+    };
+
+    expect(component.getInitialProcurementMode()).toBe('payment-automatic');
+
+    component.formType = 'create';
+
+    expect(component.getInitialProcurementMode()).toBe('manual');
+  });
+
   it('should keep manual when selecting a non-manual mode before payment info is loaded', fakeAsync(() => {
     component.form = new FormGroup({});
     component.formType = 'create';

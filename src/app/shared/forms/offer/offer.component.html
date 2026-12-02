@@ -10,8 +10,9 @@
   } @else {
     <div class="flex items-center justify-between">
       <h1 class="text-3xl font-extrabold text-offerings-text dark:text-offerings-on-dark">
-        {{ (formType === 'update' ? 'UPDATE_OFFER._update' : 'CREATE_OFFER._new') | translate }}
+        {{ (formType === 'update' ? 'UPDATE_OFFER._update' : (formType === 'custom' ? 'CREATE_OFFER._new_custom' : 'CREATE_OFFER._new')) | translate }}
       </h1>
+      @if(!isCustomOffer){
       <button type="button" (click)="emitPreview()" class="inline-flex items-center gap-2 text-sm font-semibold text-primary-100 hover:text-primary-50">
         <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/>
@@ -19,6 +20,7 @@
         </svg>
         {{ 'CREATE_OFFER._preview' | translate }}
       </button>
+      }
     </div>
 
     <form [formGroup]="productOfferForm" class="flex gap-6 items-start">
@@ -61,7 +63,18 @@
 	            <span class="sr-only">{{ 'COMMON._loading' | translate }}</span>
           </div>
         } @else {
-          @if (currentStep === 0) {
+          @if (isOfferStep('party')) {
+            <div class="flex flex-col gap-5">
+              <div>
+                <h2 class="dome-heading-6">{{ 'CREATE_OFFER._step_party_info' | translate }}</h2>
+                <p class="dome-body-small mt-2">{{ 'CREATE_OFFER._step_party_info_subtitle' | translate }}</p>
+              </div>
+              <app-related-party-id data-cy="customOfferParty" formControlName="partyInfo" [partyId]="customerPartyId"></app-related-party-id>
+              @if(shouldShowRequiredErrors() && !productOfferForm.get('partyInfo')?.value){
+                <p class="text-xs text-status-danger-border">{{ 'CREATE_OFFER._mandatory_field' | translate }}</p>
+              }
+            </div>
+          } @else if (isOfferStep('general')) {
             <div class="flex flex-col gap-5" [formGroup]="generalInfoFormGroup">
               <div>
                 <h2 class="dome-heading-6">{{ 'CREATE_OFFER._step1_title' | translate }}</h2>
@@ -172,7 +185,7 @@
                 <p class="mt-1 text-xs text-offerings-muted-text dark:text-offerings-on-dark-body">{{ (generalInfoFormGroup.get('description')?.value?.length || 0) }}/300</p>
               </div>
             </div>
-          } @else if (currentStep === 1) {
+          } @else if (isOfferStep('category')) {
             <div class="flex flex-col gap-5">
               <div>
                 <h2 class="dome-heading-6">{{ 'CREATE_OFFER._category' | translate }}</h2>
@@ -580,8 +593,8 @@
                   <p class="dome-body-small mt-2">{{ 'CREATE_OFFER._step4_subtitle' | translate }}</p>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  @for(tier of priceTiers; track tier.id){
+                <div class="grid grid-cols-1 gap-6" [ngClass]="availablePriceTiers.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-3'">
+                  @for(tier of availablePriceTiers; track tier.id){
                     <button type="button" (click)="selectPriceTier(tier.id)"
                       class="plan-card text-left rounded-2xl border p-6"
                       [class.bg-offerings-surface]="selectedPriceTier !== tier.id"
@@ -742,7 +755,7 @@
                 [disabled]="!canSubmitOffer() || loading"
                 [ngClass]="(loading || !canSubmitOffer()) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50'"
                 class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-offerings-on-dark rounded-lg bg-primary-100">
-                {{ formType === 'create' ? ('CREATE_OFFER._finish_create' | translate) : ('UPDATE_OFFER._finish_update' | translate) }}
+                {{ formType === 'update' ? ('UPDATE_OFFER._finish_update' | translate) : ('CREATE_OFFER._finish_create' | translate) }}
               </button>
             }
           }
