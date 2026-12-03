@@ -93,6 +93,7 @@ export const environment = {
   analyticsEnabled: false,
   googleTagManagerId: '',
   analytics: '',
+  analyticsDashboardsEndpoint: '/analytics/dashboards',
   analyticsGuestTokenEndpoint: '/analytics/guest-token',
   feedbackCampaign: false,
   feedbackCampaignExpiration: 0,
