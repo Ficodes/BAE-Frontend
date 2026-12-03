@@ -21,11 +21,12 @@ export const init_config = {
     'searchEnabled': true,
     'analyticsEnabled': true,
     'analytics': 'https://analytics.dome-marketplace-sbx.org',
-    'analyticsDashboards': {
-        'businessInsightsNonLear': 'business-insights-non-lear',
-        'businessInsightsLear': 'business-insights-lear',
-        'usageMonitor': 'usage-monitor'
-    },
+    'analyticsDashboards': [
+        { 'label': 'Spend Analysis', 'dashboardId': 'spend-analysis', 'roles': ['all'] },
+        { 'label': 'Traffic Analysis', 'dashboardId': 'traffic-analysis', 'roles': ['seller'] },
+        { 'label': 'Financial Analysis', 'dashboardId': 'financial-analysis', 'roles': ['orgAdmin'] },
+        { 'label': 'Usage Monitor', 'dashboardId': 'usage-monitor', 'roles': ['admin'] }
+    ],
     'analyticsSuperset': {
         'guestTokenPath': '/api/v1/dome/guest_token/'
     },
