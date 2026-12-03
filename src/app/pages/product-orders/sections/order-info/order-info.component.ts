@@ -8,9 +8,11 @@ import { ProductOrderService } from 'src/app/services/product-order-service.serv
 import { PaginationService } from 'src/app/services/pagination.service';
 import { FastAverageColor } from 'fast-average-color';
 import {components} from "src/app/models/product-catalog";
+import type { components as OrderModels } from 'src/app/models/product-order';
 import { FormGroup, FormControl, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 type ProductOffering = components["schemas"]["ProductOffering"];
+type ProductOrder = OrderModels["schemas"]["ProductOrder"];
 import { phoneNumbers, countries } from 'src/app/models/country.const'
 import {Drawer, initFlowbite, Modal} from 'flowbite';
 import {EventMessageService} from "src/app/services/event-message.service";
@@ -65,7 +67,17 @@ export class OrderInfoComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('confirmModal') confirmModal!: ElementRef;
   actionType: string = '';
   selectedItem: any = null;
-  private modalInstance: any;
+  private modalInstance?: Modal;
+  private pendingOrderSave?: Promise<void>;
+  private pendingOrderList?: Promise<unknown>;
+
+  get savingOrder(): boolean {
+    return !!this.pendingOrderSave;
+  }
+
+  get orderActionsDisabled(): boolean {
+    return this.savingOrder || !!this.pendingOrderList;
+  }
 
   // Note's drawer
   isDrawerOpen = false;
@@ -115,6 +127,7 @@ export class OrderInfoComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   openModal(action: string, item: any) {
+    if (this.orderActionsDisabled) return;
     this.actionType = action;
     this.selectedItem = item;
     if (this.modalInstance) {
@@ -124,9 +137,7 @@ export class OrderInfoComponent implements OnInit, AfterViewInit, OnDestroy {
     }  }
 
   closeModal() {
-    if (this.modalInstance) {
-      this.modalInstance.hide();
-    }
+    if (!this.savingOrder) this.modalInstance?.hide();
   }
 
   handleError(msg: string) {
@@ -135,72 +146,60 @@ export class OrderInfoComponent implements OnInit, AfterViewInit, OnDestroy {
     setTimeout(() => (this.showError = false), 3000);
   }
 
-  async confirmAction() {
-    return this.updateLifecycle(this.actionType, this.selectedItem);
+  async confirmAction(): Promise<void> {
+    if (this.orderActionsDisabled || !this.orderToShow || !this.selectedItem) return;
+
+    const order = this.orders.find(row => row.id === this.orderToShow.id) ?? this.orderToShow;
+    this.pendingOrderSave = this.updateLifecycle(order, this.selectedItem.productOrderItem.id, this.actionType);
+    try {
+      await this.pendingOrderSave;
+    } finally {
+      this.pendingOrderSave = undefined;
+      this.closeModal();
+    }
   }
 
-  async updateLifecycle(state: string, item: any) {
-    if (!this.orderToShow) {
-      console.error("No order selected! Is this possible?");
+  private async updateLifecycle(order: any, itemId: string, state: string): Promise<void> {
+    const author = this.partyId;
+    const productOrderItem = order.productOrderItem.map((line: ProductOrder['productOrderItem'][number]) =>
+      line.id === itemId ? { ...line, state } : line
+    );
+    let confirmed: ProductOrder;
+    try {
+      confirmed = await this.patchOrder(order, { productOrderItem });
+    } catch {
+      this.handleError('Error updating order state');
       return;
     }
 
-    console.log('Transitioning to...', state, item);
-    this.selectedItem = item;
+    const confirmedItem = confirmed.productOrderItem.find(line => line.id === itemId);
+    if (!confirmedItem?.state) return;
 
-    const prevState = this.selectedItem.productOrderItem['state']
+    const newNote = {
+      text: `Order state updated to ${confirmedItem.state}`,
+      id: `urn:ngsi-ld:note:${uuidv4()}`,
+      author,
+      date: new Date().toISOString()
+    };
     try {
-      // Actualizar el estado en la UI antes de enviar el PATCH
-      this.selectedItem.productOrderItem['state'] = state;
-
-      // Crear objeto PATCH para actualizar el estado
-      const statePatchData = {
-        productOrderItem: this.orderToShow.productOrderItem
-      };
-
-      // Llamar al servicio para actualizar solo el estado
-      const stateResponse: any = await this.orderService.updateOrder(this.orderToShow.id, statePatchData);
-      console.log("Order state updated successfully:", stateResponse);
-
-      this.orderToShow.state = stateResponse.state;
-    } catch (error) {
-      this.selectedItem.productOrderItem['state'] = prevState
-
-      this.handleError("Error updating order state");
-      console.error("Error updating order:", error);
+      await this.patchOrder(order, { note: [...(confirmed.note ?? []), newNote] });
+    } catch {
+      this.handleError('Order state updated, but its note could not be saved.');
     }
+  }
 
-    try {
-      // Ahora creamos la nota después de la actualización exitosa
-      const newNote = {
-        text: `Order state updated to ${state}`,
-        id: `urn:ngsi-ld:note:${uuidv4()}`,
-        author: this.partyId,
-        date: new Date().toISOString()
-      };
-
-      // Asegurar que el array de notas existe
-      if (!this.orderToShow.note) {
-        this.orderToShow.note = [];
-      }
-
-      // Agregar la nueva nota localmente
-      this.orderToShow.note.push(newNote);
-
-      // Crear objeto PATCH para actualizar solo la nota
-      const notePatchData = {
-        note: this.orderToShow.note
-      };
-
-      // Llamar al servicio para actualizar solo la nota
-      const noteResponse = await this.orderService.updateOrder(this.orderToShow.id, notePatchData);
-      console.log("Order note added successfully:", noteResponse);
-    } catch (error) {
-      console.error("Error updating order notes:", error);
-    }
-
-    // Cerrar el modal después de completar ambas actualizaciones
-    this.closeModal();
+  private async patchOrder(order: any, changes: object): Promise<ProductOrder> {
+    const response = await this.orderService.updateOrder(order.id, changes) as ProductOrder;
+    const itemsById = new Map(response.productOrderItem.map(line => [line.id, line]));
+    // Billing details and offering data are loaded separately for the order table.
+    const billingAccount = { ...order.billingAccount, ...response.billingAccount };
+    const productOrderItems = order.productOrderItems.flatMap((details: any) => {
+      const line = itemsById.get(details.productOrderItem.id);
+      return line ? [{ ...details, productOrderItem: line }] : [];
+    });
+    Object.assign(order, response, { state: response.state, note: response.note, billingAccount, productOrderItems });
+    if (this.orderToShow?.id === order.id) this.orderToShow = order;
+    return response;
   }
 
   ngOnInit() {
@@ -251,7 +250,7 @@ export class OrderInfoComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     setTimeout(() => {
       if (this.confirmModal) {
-        this.modalInstance = new Modal(this.confirmModal.nativeElement);
+        this.modalInstance = new Modal(this.confirmModal.nativeElement, { closable: false });
       }
     }, 100);
   }
@@ -288,6 +287,10 @@ export class OrderInfoComponent implements OnInit, AfterViewInit, OnDestroy {
 
   @HostListener('document:keydown.escape', ['$event'])
   handleEscapeKey(event: KeyboardEvent): void {
+    if (this.modalInstance?.isVisible()) {
+      this.closeModal();
+      return;
+    }
     this.closeDrawer();
   }
 
@@ -308,46 +311,37 @@ export class OrderInfoComponent implements OnInit, AfterViewInit, OnDestroy {
     return images.length > 0 ? images?.at(0)?.url : 'https://placehold.co/600x400/svg';
   }
 
-  async getOrders(next:boolean){
-    if(next==false){
-      this.loading=true;
-    }
+  async getOrders(next: boolean): Promise<void> {
+    if (this.pendingOrderSave) await this.pendingOrderSave;
+    this.loading = !next;
+    this.loading_more = next;
+    const options = {
+      filters: this.filters,
+      partyId: this.partyId,
+      orders: this.orders,
+      role: this.role,
+      actionFilters: this.actionFilters
+    };
 
-    let options = {
-      "filters": this.filters,
-      "partyId": this.partyId,
-      "orders": this.orders,
-      "role": this.role,
-      "actionFilters": this.actionFilters
+    const request = this.paginationService.getItemsPaginated(
+      this.page, this.ORDER_LIMIT, next, [...this.orders], this.nextOrders, options,
+      this.paginationService.getOrders.bind(this.paginationService)
+    );
+    this.pendingOrderList = request;
+    try {
+      const data = await request;
+      if (this.pendingOrderList !== request) return;
+      this.orders = data.items;
+      this.nextOrders = data.nextItems;
+      this.page = data.page;
+      this.page_check = data.page_check;
+    } finally {
+      if (this.pendingOrderList === request) {
+        this.pendingOrderList = undefined;
+        this.loading = false;
+        this.loading_more = false;
+      }
     }
-
-    this.paginationService.getItemsPaginated(this.page, this.ORDER_LIMIT, next, this.orders,this.nextOrders, options,
-      this.paginationService.getOrders.bind(this.paginationService)).then(data => {
-        console.log('--pag')
-        console.log(data)
-        console.log(this.orders)
-      this.page_check=data.page_check;
-      this.orders=data.items;
-      /*this.orders=[{
-        id: '12345',
-        quantity: 1,
-        action: 'add',
-        //billingAccount?: components["schemas"]["BillingAccountRef"];
-        itemPrice: [],
-        itemTerm: [],
-        itemTotalPrice: [],
-        payment: [],
-        product: {},
-        productOffering: {},
-        productOrderItem: [],
-        productOrderItemRelationship: [],
-        state: 'acknowledged'
-    }]*/
-      this.nextOrders=data.nextItems;
-      this.page=data.page;
-      this.loading=false;
-      this.loading_more=false;
-    })
   }
 
   async next(){
@@ -425,7 +419,7 @@ export class OrderInfoComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   toggleShowDetails(order:any){
-    //console.log(order)
+    if (this.orderActionsDisabled) return;
     this.showOrderDetails=true;
     this.orderToShow=order;
     this.customerName$ = from(this.getCustomerName());

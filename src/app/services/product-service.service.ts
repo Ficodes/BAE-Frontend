@@ -5,6 +5,7 @@ import { environment } from 'src/environments/environment';
 import { Category } from '../models/interfaces';
 import { components } from "../models/product-catalog";
 import { ProductOffering as ProductOfferingModel } from '../models/product.model';
+import type { OfferingLaunchValidation } from '../models/offering-launch-validation';
 import { extractComplianceLevelFromVcToken } from '../shared/compliance-credential.utils';
 import { LocalStorageService } from "./local-storage.service";
 type ProductOffering = components["schemas"]["ProductOffering"];
@@ -219,9 +220,9 @@ export class ApiServiceService {
     return lastValueFrom(this.http.get<any>(url));
   }
 
-  checkOfferingLaunch(id: string): Promise<{ canBeLaunched: boolean }> {
+  checkOfferingLaunch(id: string): Promise<OfferingLaunchValidation> {
     const url = `${ApiServiceService.BASE_URL}/offering/${id}/launch`;
-    return lastValueFrom(this.http.get<{ canBeLaunched: boolean }>(url));
+    return lastValueFrom(this.http.get<OfferingLaunchValidation>(url));
   }
 
   getProductPrice(id: any) {
