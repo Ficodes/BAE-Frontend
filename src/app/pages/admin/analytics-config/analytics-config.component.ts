@@ -1,20 +1,37 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, OnDestroy, OnInit } from '@angular/core';
-import { FormControl, FormGroup, Validators } from '@angular/forms';
+import { FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { environment } from 'src/environments/environment';
 
-type AnalyticsDashboardKey = 'businessInsightsNonLear' | 'businessInsightsLear' | 'usageMonitor';
+// Role keys understood by the proxy. Except for 'all', each key is resolved
+// to the deployment role name (config.roles) by the proxy.
+export type AnalyticsDashboardRole = 'all' | 'seller' | 'orgAdmin' | 'admin';
+const ROLE_ALL: AnalyticsDashboardRole = 'all';
+const SPECIFIC_ROLES: AnalyticsDashboardRole[] = ['seller', 'orgAdmin', 'admin'];
 const DEFAULT_GUEST_TOKEN_PATH = '/api/v1/dome/guest_token/';
+
+export interface AnalyticsDashboard {
+  label: string;
+  dashboardId: string;
+  roles: AnalyticsDashboardRole[];
+}
 
 interface AnalyticsConfigPayload {
   analytics: string;
   analyticsEnabled: boolean;
-  analyticsDashboards: Record<AnalyticsDashboardKey, string>;
+  analyticsDashboards: AnalyticsDashboard[];
   analyticsSuperset: {
     guestTokenPath: string;
   };
 }
+
+type DashboardRolesGroup = FormGroup<Record<AnalyticsDashboardRole, FormControl<boolean>>>;
+type DashboardGroup = FormGroup<{
+  label: FormControl<string>;
+  dashboardId: FormControl<string>;
+  roles: DashboardRolesGroup;
+}>;
 
 @Component({
   selector: 'analytics-config',
@@ -22,10 +39,11 @@ interface AnalyticsConfigPayload {
   styleUrl: './analytics-config.component.css'
 })
 export class AnalyticsConfigComponent implements OnInit, OnDestroy {
-  readonly dashboardSections: Array<{ key: AnalyticsDashboardKey; label: string }> = [
-    { key: 'businessInsightsNonLear', label: 'Business Insights Non-LEAR' },
-    { key: 'businessInsightsLear', label: 'Business Insights LEAR' },
-    { key: 'usageMonitor', label: 'Usage Monitor' }
+  readonly roleOptions: Array<{ key: AnalyticsDashboardRole; label: string }> = [
+    { key: 'all', label: 'All users' },
+    { key: 'seller', label: 'Seller' },
+    { key: 'orgAdmin', label: 'Org Admin (LEAR)' },
+    { key: 'admin', label: 'Admin' }
   ];
 
   loading = false;
@@ -43,20 +61,7 @@ export class AnalyticsConfigComponent implements OnInit, OnDestroy {
       nonNullable: true,
       validators: [Validators.required]
     }),
-    analyticsDashboards: new FormGroup({
-      businessInsightsNonLear: new FormControl<string>('', {
-        nonNullable: true,
-        validators: [Validators.required]
-      }),
-      businessInsightsLear: new FormControl<string>('', {
-        nonNullable: true,
-        validators: [Validators.required]
-      }),
-      usageMonitor: new FormControl<string>('', {
-        nonNullable: true,
-        validators: [Validators.required]
-      })
-    }),
+    analyticsDashboards: new FormArray<DashboardGroup>([]),
     analyticsSuperset: new FormGroup({
       guestTokenPath: new FormControl<string>(DEFAULT_GUEST_TOKEN_PATH, {
         nonNullable: true,
@@ -155,8 +160,57 @@ export class AnalyticsConfigComponent implements OnInit, OnDestroy {
     }
   }
 
-  getDashboardControl(key: AnalyticsDashboardKey): FormControl<string> {
-    return this.analyticsForm.get(`analyticsDashboards.${key}`) as FormControl<string>;
+  get dashboardsArray(): FormArray<DashboardGroup> {
+    return this.analyticsForm.controls.analyticsDashboards;
+  }
+
+  addDashboard(): void {
+    this.dashboardsArray.push(this.createDashboardGroup({ label: '', dashboardId: '', roles: [] }));
+  }
+
+  removeDashboard(index: number): void {
+    this.dashboardsArray.removeAt(index);
+  }
+
+  moveDashboard(index: number, offset: number): void {
+    const target = index + offset;
+    if (target < 0 || target >= this.dashboardsArray.length) {
+      return;
+    }
+
+    const group = this.dashboardsArray.at(index);
+    this.dashboardsArray.removeAt(index);
+    this.dashboardsArray.insert(target, group);
+  }
+
+  private createDashboardGroup(dashboard: AnalyticsDashboard): DashboardGroup {
+    const roles = new FormGroup({
+      all: new FormControl<boolean>(dashboard.roles.includes(ROLE_ALL), { nonNullable: true }),
+      seller: new FormControl<boolean>(dashboard.roles.includes('seller'), { nonNullable: true }),
+      orgAdmin: new FormControl<boolean>(dashboard.roles.includes('orgAdmin'), { nonNullable: true }),
+      admin: new FormControl<boolean>(dashboard.roles.includes('admin'), { nonNullable: true })
+    });
+
+    // 'All users' already includes every role, so the others are disabled
+    const syncSpecificRoles = (all: boolean) => {
+      SPECIFIC_ROLES.forEach(role => {
+        const control = roles.controls[role];
+        if (all) {
+          control.setValue(false, { emitEvent: false });
+          control.disable({ emitEvent: false });
+        } else {
+          control.enable({ emitEvent: false });
+        }
+      });
+    };
+    syncSpecificRoles(roles.controls.all.value);
+    roles.controls.all.valueChanges.subscribe(syncSpecificRoles);
+
+    return new FormGroup({
+      label: new FormControl<string>(dashboard.label, { nonNullable: true, validators: [Validators.required] }),
+      dashboardId: new FormControl<string>(dashboard.dashboardId, { nonNullable: true, validators: [Validators.required] }),
+      roles
+    });
   }
 
   private async syncFromBackend(): Promise<void> {
@@ -178,29 +232,30 @@ export class AnalyticsConfigComponent implements OnInit, OnDestroy {
         ? config.analyticsEnabled
         : false,
       analytics: this.readAnalyticsUrl(config),
-      analyticsDashboards: {
-        businessInsightsNonLear: this.readString(config?.analyticsDashboards?.businessInsightsNonLear),
-        businessInsightsLear: this.readString(config?.analyticsDashboards?.businessInsightsLear),
-        usageMonitor: this.readString(config?.analyticsDashboards?.usageMonitor)
-      },
       analyticsSuperset: {
         guestTokenPath: this.readGuestTokenPath(config)
       }
     });
+
+    this.dashboardsArray.clear();
+    this.readDashboards(config?.analyticsDashboards)
+      .forEach(dashboard => this.dashboardsArray.push(this.createDashboardGroup(dashboard)));
   }
 
   private buildPayload(): AnalyticsConfigPayload {
     const superset = this.analyticsForm.get('analyticsSuperset') as FormGroup;
-    const dashboards = this.analyticsForm.get('analyticsDashboards') as FormGroup;
 
     const payload: AnalyticsConfigPayload = {
       analytics: this.requireString(this.analyticsForm.get('analytics')?.value, 'Analytics URL is required.'),
       analyticsEnabled: this.requireBoolean(this.analyticsForm.get('analyticsEnabled')?.value, 'Analytics enabled must be a boolean.'),
-      analyticsDashboards: {
-        businessInsightsNonLear: this.requireString(dashboards.get('businessInsightsNonLear')?.value, 'Business Insights Non-LEAR dashboard ID is required.'),
-        businessInsightsLear: this.requireString(dashboards.get('businessInsightsLear')?.value, 'Business Insights LEAR dashboard ID is required.'),
-        usageMonitor: this.requireString(dashboards.get('usageMonitor')?.value, 'Usage Monitor dashboard ID is required.')
-      },
+      analyticsDashboards: this.requireDashboards(this.dashboardsArray.controls.map(group => {
+        const raw = group.getRawValue();
+        return {
+          label: raw.label,
+          dashboardId: raw.dashboardId,
+          roles: this.roleOptions.map(option => option.key).filter(role => raw.roles[role])
+        };
+      })),
       analyticsSuperset: {
         guestTokenPath: this.requireString(superset.get('guestTokenPath')?.value, 'Guest token path is required.')
       }
@@ -217,11 +272,7 @@ export class AnalyticsConfigComponent implements OnInit, OnDestroy {
     const payload: AnalyticsConfigPayload = {
       analytics: this.requireString(this.readAnalyticsUrl(parsed), 'Analytics URL is required.'),
       analyticsEnabled: this.requireBoolean(parsed?.analyticsEnabled, 'Analytics enabled must be a boolean.'),
-      analyticsDashboards: {
-        businessInsightsNonLear: this.requireString(parsed?.analyticsDashboards?.businessInsightsNonLear, 'Business Insights Non-LEAR dashboard ID is required.'),
-        businessInsightsLear: this.requireString(parsed?.analyticsDashboards?.businessInsightsLear, 'Business Insights LEAR dashboard ID is required.'),
-        usageMonitor: this.requireString(parsed?.analyticsDashboards?.usageMonitor, 'Usage Monitor dashboard ID is required.')
-      },
+      analyticsDashboards: this.requireDashboards(parsed?.analyticsDashboards),
       analyticsSuperset: {
         guestTokenPath: this.requireString(superset.guestTokenPath, 'Guest token path is required.')
       }
@@ -237,11 +288,7 @@ export class AnalyticsConfigComponent implements OnInit, OnDestroy {
     const normalized = {
       analyticsEnabled: config?.analyticsEnabled === true,
       analytics: this.readAnalyticsUrl(config),
-      analyticsDashboards: {
-        businessInsightsNonLear: this.readString(config?.analyticsDashboards?.businessInsightsNonLear),
-        businessInsightsLear: this.readString(config?.analyticsDashboards?.businessInsightsLear),
-        usageMonitor: this.readString(config?.analyticsDashboards?.usageMonitor)
-      },
+      analyticsDashboards: this.readDashboards(config?.analyticsDashboards),
       analyticsSuperset: {
         guestTokenPath: this.readString(analyticsSuperset.guestTokenPath) || DEFAULT_GUEST_TOKEN_PATH
       }
@@ -282,6 +329,62 @@ export class AnalyticsConfigComponent implements OnInit, OnDestroy {
     }
 
     return value;
+  }
+
+  // Validates the dashboards list with the same rules the proxy applies
+  private requireDashboards(value: any): AnalyticsDashboard[] {
+    if (!Array.isArray(value)) {
+      throw new Error('analyticsDashboards must be a list.');
+    }
+
+    const seenIds = new Set<string>();
+    return value.map((entry: any, index: number) => {
+      const position = `Dashboard ${index + 1}`;
+      const label = this.requireString(entry?.label, `${position}: label is required.`);
+      const dashboardId = this.requireString(entry?.dashboardId, `${position}: dashboard ID is required.`);
+
+      if (seenIds.has(dashboardId)) {
+        throw new Error(`${position}: dashboard ID ${dashboardId} is duplicated.`);
+      }
+      seenIds.add(dashboardId);
+
+      if (!Array.isArray(entry?.roles) || entry.roles.length === 0) {
+        throw new Error(`${position}: select at least one role.`);
+      }
+
+      const unknownRole = entry.roles.find((role: any) => !this.isDashboardRole(role));
+      if (unknownRole !== undefined) {
+        throw new Error(`${position}: unknown role ${unknownRole}.`);
+      }
+
+      return { label, dashboardId, roles: this.normalizeRoles(entry.roles) };
+    });
+  }
+
+  private readDashboards(value: any): AnalyticsDashboard[] {
+    if (!Array.isArray(value)) {
+      return [];
+    }
+
+    return value
+      .filter((entry: any) => entry && typeof entry === 'object')
+      .map((entry: any) => ({
+        label: this.readString(entry.label),
+        dashboardId: this.readString(entry.dashboardId),
+        roles: this.normalizeRoles(Array.isArray(entry.roles) ? entry.roles.filter((role: any) => this.isDashboardRole(role)) : [])
+      }));
+  }
+
+  private normalizeRoles(roles: AnalyticsDashboardRole[]): AnalyticsDashboardRole[] {
+    if (roles.includes(ROLE_ALL)) {
+      return [ROLE_ALL];
+    }
+
+    return SPECIFIC_ROLES.filter(role => roles.includes(role));
+  }
+
+  private isDashboardRole(role: any): role is AnalyticsDashboardRole {
+    return role === ROLE_ALL || SPECIFIC_ROLES.includes(role);
   }
 
   private readString(value: any): string {

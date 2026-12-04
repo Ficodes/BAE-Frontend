@@ -1,3 +1,4 @@
+import { PluginsComponent } from './pages/admin/plugins/plugins.component';
 import { NgOptimizedImage } from '@angular/common';
 import { HTTP_INTERCEPTORS, HttpClient } from '@angular/common/http';
 import { APP_INITIALIZER, NgModule } from '@angular/core';
@@ -9,6 +10,7 @@ import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { TranslateHttpLoader } from "@ngx-translate/http-loader";
 import { NgxFileDropModule } from 'ngx-file-drop';
 import { NotificationComponent } from './shared/notification/notification.component';
+import { OrganizationProfileNoticeComponent } from './shared/organization-profile-notice/organization-profile-notice.component';
 import { MarkdownModule } from 'ngx-markdown';
 import { MatomoInitializationMode, MatomoInitializerService, MatomoModule, MatomoRouterModule } from 'ngx-matomo-client';
 import { CartCardComponent } from 'src/app/shared/cart-card/cart-card.component';
@@ -89,7 +91,6 @@ import { CategoriesRecursionListComponent } from './shared/categories-recursion-
 import { CategoriesRecursionComponent } from "./shared/categories-recursion/categories-recursion.component";
 import { CategoryItemComponent } from "./shared/category-item/category-item.component";
 import { CharacteristicComponent } from "./shared/characteristic/characteristic.component";
-import { CustomOfferComponent } from "./shared/forms/offer/custom-offer/custom-offer.component";
 import { OfferComponent } from "./shared/forms/offer/offer.component";
 import { PricePlanDrawerComponent } from "./shared/price-plan-drawer/price-plan-drawer.component";
 import { RevenueReportComponent } from './shared/revenue-report/revenue-report.component';
@@ -182,6 +183,7 @@ import { ConfirmDialogComponent } from './shared/confirm-dialog/confirm-dialog.c
     BrowserModule,
     FontAwesomeModule,
     SharedModule,
+    PluginsComponent,
     AppRoutingModule,
     NgOptimizedImage,
     FaIconComponent,
@@ -191,6 +193,7 @@ import { ConfirmDialogComponent } from './shared/confirm-dialog/confirm-dialog.c
     NgxFileDropModule,
     ChatbotWidgetComponent,
     NotificationComponent,
+    OrganizationProfileNoticeComponent,
     QuotesModule,
     MarkdownModule.forRoot(),
     TranslateModule.forRoot({
@@ -210,7 +213,6 @@ import { ConfirmDialogComponent } from './shared/confirm-dialog/confirm-dialog.c
     PricePlanDrawerComponent,
     RevenueReportComponent,
     OfferComponent,
-    CustomOfferComponent,
     AboutDomeComponent,
     MarkdownTextareaComponent,
     ProviderRevenueSharingComponent,

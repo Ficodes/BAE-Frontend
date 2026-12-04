@@ -48,14 +48,73 @@
         </div>
       </section>
 
-      <section formGroupName="analyticsDashboards" class="space-y-4">
-        <h3 class="text-xl font-bold text-primary-100 dark:text-white">Dashboard IDs</h3>
-        <div class="grid gap-4 xl:grid-cols-3">
-          @for(section of dashboardSections; track section.key){
-            <div>
-              <label [for]="'dashboard-' + section.key" class="font-semibold text-sm dark:text-white">{{ section.label }}</label>
-              <input [id]="'dashboard-' + section.key" [formControlName]="section.key" type="text"
-                class="mt-1 bg-gray-50 dark:bg-secondary-300 border border-gray-300 dark:border-secondary-200 dark:text-white text-gray-900 text-sm rounded-lg block w-full p-2.5" />
+      <section class="space-y-4">
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <h3 class="text-xl font-bold text-primary-100 dark:text-white">Dashboards</h3>
+            <p class="text-sm text-gray-500 dark:text-gray-300">
+              Each dashboard is shown as a tab, in this order, to users with any of its selected roles.
+              The dashboard ID must also be allowed in the Superset guest-token configuration.
+            </p>
+          </div>
+          <button data-cy="adminAddAnalyticsDashboard" type="button" (click)="addDashboard()"
+            class="shrink-0 text-white bg-primary-100 hover:bg-primary-50 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-4 py-2">
+            Add dashboard
+          </button>
+        </div>
+
+        @if(dashboardsArray.length === 0){
+          <div class="p-3 text-sm rounded-lg text-blue-700 bg-blue-100 dark:bg-secondary-200 dark:text-blue-400">
+            No dashboards configured. Users will not see any analytics tab.
+          </div>
+        }
+
+        <div formArrayName="analyticsDashboards" class="space-y-4">
+          @for(dashboardControl of dashboardsArray.controls; track dashboardControl; let i = $index; let first = $first; let last = $last){
+            <div [formGroupName]="i" data-cy="adminAnalyticsDashboard" class="p-4 border border-gray-200 rounded-lg bg-white dark:bg-secondary-300 dark:border-secondary-200">
+              <div class="grid md:grid-cols-2 gap-4">
+                <div>
+                  <label [for]="'dashboard-label-' + i" class="font-semibold text-sm dark:text-white">Label</label>
+                  <input [id]="'dashboard-label-' + i" formControlName="label" type="text"
+                    class="mt-1 bg-gray-50 dark:bg-secondary-200 border border-gray-300 dark:border-secondary-200 dark:text-white text-gray-900 text-sm rounded-lg block w-full p-2.5" />
+                </div>
+                <div>
+                  <label [for]="'dashboard-id-' + i" class="font-semibold text-sm dark:text-white">Dashboard ID</label>
+                  <input [id]="'dashboard-id-' + i" formControlName="dashboardId" type="text"
+                    class="mt-1 bg-gray-50 dark:bg-secondary-200 border border-gray-300 dark:border-secondary-200 dark:text-white text-gray-900 text-sm rounded-lg block w-full p-2.5 font-mono" />
+                </div>
+              </div>
+
+              <fieldset formGroupName="roles" class="mt-4">
+                <legend class="font-semibold text-sm dark:text-white">Visible to</legend>
+                <div class="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+                  @for(role of roleOptions; track role.key){
+                    <label class="inline-flex items-center gap-2 text-sm text-gray-900 dark:text-white"
+                      [ngClass]="dashboardControl.controls.roles.controls[role.key].disabled ? 'opacity-50' : 'cursor-pointer'">
+                      <input type="checkbox" [formControlName]="role.key"
+                        class="w-4 h-4 text-primary-100 bg-gray-100 border-gray-300 rounded focus:ring-primary-50 dark:bg-secondary-200 dark:border-secondary-200" />
+                      {{ role.label }}
+                    </label>
+                  }
+                </div>
+              </fieldset>
+
+              <div class="flex justify-end gap-2 mt-4">
+                <button type="button" (click)="moveDashboard(i, -1)" [disabled]="first"
+                  [ngClass]="first ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50 hover:text-white'"
+                  class="text-primary-100 border border-primary-100 rounded-lg text-sm px-3 py-2 dark:text-white" aria-label="Move dashboard up">
+                  Move up
+                </button>
+                <button type="button" (click)="moveDashboard(i, 1)" [disabled]="last"
+                  [ngClass]="last ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50 hover:text-white'"
+                  class="text-primary-100 border border-primary-100 rounded-lg text-sm px-3 py-2 dark:text-white" aria-label="Move dashboard down">
+                  Move down
+                </button>
+                <button type="button" (click)="removeDashboard(i)"
+                  class="text-red-700 border border-red-300 hover:bg-red-50 rounded-lg text-sm px-4 py-2">
+                  Remove dashboard
+                </button>
+              </div>
             </div>
           }
         </div>

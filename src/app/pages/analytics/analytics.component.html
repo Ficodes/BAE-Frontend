@@ -14,42 +14,25 @@
       </div>
     </div>
 
+    @if(tabs.length > 0){
     <div class="mb-6">
       <div class="inline-flex max-w-full overflow-x-auto rounded-2xl border border-[#EBECEE] bg-white p-1 shadow-sm">
-        @for(tab of visibleTabs; track tab.key){
+        @for(tab of tabs; track tab.dashboardId){
           <button
             type="button"
-            (click)="selectTab(tab.key)"
-            [ngClass]="getTabClass(tab.key)"
+            (click)="selectTab(tab.dashboardId)"
+            [ngClass]="getTabClass(tab.dashboardId)"
             class="inline-flex h-11 min-w-[150px] items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#B6CAEC]"
           >
             <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" [attr.d]="tab.iconPath" />
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" [attr.d]="dashboardIconPath" />
             </svg>
             {{ tab.label }}
           </button>
         }
       </div>
     </div>
-
-    <div class="mb-4 rounded-2xl border border-[#EBECEE] bg-white p-4 shadow-sm">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 class="text-lg font-semibold text-[#0b1220]">{{ selectedTabConfig.label }}</h2>
-          <p class="mt-1 text-sm text-[#526179]">{{ selectedTabConfig.description }}</p>
-        </div>
-        @if(hasDashboardConfig){
-          <a
-            [href]="supersetDomain"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex h-10 items-center rounded-lg border border-[#EBECEE] bg-white px-4 text-sm font-semibold text-[#324153] transition-colors hover:border-[#1f4fbf] hover:text-[#1f4fbf] focus:outline-none focus:ring-2 focus:ring-[#B6CAEC]"
-          >
-            Open Superset
-          </a>
-        }
-      </div>
-    </div>
+    }
 
     <div class="overflow-hidden rounded-2xl border border-[#EBECEE] bg-white shadow-sm">
       @if(!hasDashboardConfig){

@@ -23,7 +23,7 @@ import { GeneralInfoComponent } from "./general-info/general-info.component";
 import { LicenseComponent } from "./license/license.component";
 import { MarkdownTextareaComponent } from "../markdown-textarea/markdown-textarea.component";
 import { OfferSummaryComponent } from "./offer-summary/offer-summary.component";
-import { PricePlansComponent } from "./price-plans/price-plans.component";
+import { RelatedPartyIdComponent } from "./related-party-id/related-party-id.component";
 import { ProcurementModeComponent } from "./procurement-mode/procurement-mode.component";
 import { ProdSpecComponent } from "./prod-spec/prod-spec.component";
 import { ReplicationVisibilityComponent } from "./replication-visibility/replication-visibility.component";
@@ -40,7 +40,8 @@ import { LifecycleStatus } from "src/app/models/provider-stats.model";
 
 type ProductOffering_Create = components["schemas"]["ProductOffering_Create"];
 type ProductOfferingPrice = components["schemas"]["ProductOfferingPrice"]
-type OfferStepKey = 'general' | 'category' | 'terms' | 'contract' | 'price' | 'procurement';
+type OfferStepKey = 'party' | 'general' | 'category' | 'terms' | 'contract' | 'price' | 'procurement';
+export type OfferFormType = 'create' | 'update' | 'custom';
 
 interface ForbiddenCharacteristic extends CharacteristicConstraintValueUse {
   id: string;
@@ -86,7 +87,7 @@ const NON_PRICE_CONFIG_VALUE_TYPES: string[] = [
     ProdSpecComponent,
     ReactiveFormsModule,
     LicenseComponent,
-    PricePlansComponent,
+    RelatedPartyIdComponent,
     CatalogueComponent,
     ProcurementModeComponent,
     ReplicationVisibilityComponent,
@@ -102,9 +103,11 @@ const NON_PRICE_CONFIG_VALUE_TYPES: string[] = [
 export class OfferComponent implements OnInit, OnDestroy {
   private static readonly TERMS_FILE_TERM_NAME = 'terms-file';
 
-  @Input() formType: 'create' | 'update' = 'create';
+  @Input() formType: OfferFormType = 'create';
   @Input() offer: any = {};
   @Input() partyId: any;
+  /** Customer pre-selected in the Party Info step of a customer-specific (ad-hoc) offer, e.g. the quote buyer. */
+  @Input() customerPartyId: string | null = null;
 
   @Output() previewRequested = new EventEmitter<any>();
   @Output() publishRequested = new EventEmitter<any>();
@@ -120,6 +123,7 @@ export class OfferComponent implements OnInit, OnDestroy {
     'CREATE_OFFER._step_procurement_mode'
   ];
   private readonly stepLabels: Record<OfferStepKey, string> = {
+    party: 'CREATE_OFFER._step_party_info',
     general: 'CREATE_OFFER._step_general_info',
     category: 'CREATE_OFFER._step_category',
     terms: 'CREATE_OFFER._step_terms',
@@ -404,6 +408,10 @@ export class OfferComponent implements OnInit, OnDestroy {
 
   private isStepValid(index: number): boolean {
     switch (this.stepKeyAt(index)) {
+      case 'party': {
+        const party = this.productOfferForm.get('partyInfo')?.value;
+        return !!party && Object.keys(party).length > 0;
+      }
       case 'general':
         return (this.productOfferForm.get('generalInfo')?.valid || false)
           && !!this.productOfferForm.get('prodSpec')?.value
@@ -458,7 +466,20 @@ export class OfferComponent implements OnInit, OnDestroy {
       .find(key => this.stepLabels[key] === label) || null;
   }
 
+  get isCustomOffer(): boolean {
+    return this.formType === 'custom';
+  }
+
+  /** Tailored pricing makes no sense for an offer that is already tailored to a single customer. */
+  get availablePriceTiers() {
+    return this.isCustomOffer ? this.priceTiers.filter(tier => tier.id !== 'tailored') : this.priceTiers;
+  }
+
   private getFormSteps(): string[] {
+    if (this.isCustomOffer) {
+      // Customer-specific offers inherit general info, category and terms from the source offer
+      return [this.stepLabels.party, this.stepLabels.price, this.stepLabels.procurement];
+    }
     const steps = [
       this.stepLabels.general,
       this.stepLabels.category,
@@ -480,7 +501,7 @@ export class OfferComponent implements OnInit, OnDestroy {
   }
 
   private shouldShowContractDefinitionStep(): boolean {
-    return this.dspEnable && this.isEdcCompatible();
+    return !this.isCustomOffer && this.dspEnable && this.isEdcCompatible();
   }
 
   private isEdcCompatible(): boolean {
@@ -623,13 +644,6 @@ export class OfferComponent implements OnInit, OnDestroy {
     }
 
     const formValue = this.productOfferForm.value;
-    const generalInfo = formValue.generalInfo || {};
-
-    const categories = (Array.isArray(formValue.category) ? formValue.category : [])
-      .map((c: any) => ({ id: c.id, href: c.id }));
-    const licenseTerm = formValue.license?.description
-      ? [{ name: 'License', description: formValue.license.description }]
-      : [];
     const catalogue = this.catalogManagementEnabled
       ? formValue.catalogue
       : this.autoCatalogue || await this.ensureCatalogue();
@@ -637,23 +651,9 @@ export class OfferComponent implements OnInit, OnDestroy {
       throw new Error(this.translate.instant('CREATE_OFFER._draft_catalogue_unavailable'));
     }
     const termsFileTerms = await this.buildTermsFileTerms();
-
-    const offer: any = {
-      name: generalInfo.name.trim(),
-      description: this.composeDescriptionWithTags(generalInfo.description || ''),
-      lifecycleStatus: 'Active',
-      isBundle: false,
-      place: [],
-      version: generalInfo.version || '0.1',
-      validFor: { startDateTime: new Date().toISOString() },
-      category: categories,
-      productOfferingPrice: [],
-      productOfferingTerm: [...licenseTerm, ...termsFileTerms]
-    };
-    if (formValue.prodSpec?.id) {
-      offer.productSpecification = { id: formValue.prodSpec.id, href: formValue.prodSpec.href || formValue.prodSpec.id };
-    }
-    this.applyDspOfferingFields(offer);
+    const prices = await this.persistPricePlans();
+    // Same body as the final save: a finished offer is also created as 'Active' (not launched)
+    const offer = this.buildOfferPayload(formValue, prices, termsFileTerms, 'Active', true);
     await lastValueFrom(this.api.postProductOffering(offer, catalogue.id));
   }
 
@@ -2394,6 +2394,12 @@ export class OfferComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (this.isCustomOffer) {
+      // Ad-hoc offers are not published in the marketplace, so there is no preview/confirm step
+      this.confirmPublish();
+      return;
+    }
+
     this.publishRequested.emit(this.buildPreviewProductOff());
   }
 
@@ -2435,6 +2441,11 @@ export class OfferComponent implements OnInit, OnDestroy {
 
     this.loadUsageSpecs();
 
+    if (this.isCustomOffer) {
+      await this.initCustomOffer();
+      return;
+    }
+
     if (this.formType === 'update' && this.offer) {
       this.loadingData = true;
       await Promise.all([this.loadAvailableProdSpecs(), this.loadGeneralInfoCategoryFilterOptions(), this.loadCategories()]);
@@ -2473,8 +2484,22 @@ export class OfferComponent implements OnInit, OnDestroy {
       this.refreshOfferSteps();
     }
   }
-  async loadOfferData() {
-    console.log('Loading offer into form...', this.offer);
+  private async initCustomOffer(): Promise<void> {
+    this.productOfferForm.addControl('partyInfo', new FormControl(null, [Validators.required]));
+    this.loadingData = true;
+    try {
+      if (this.offer) {
+        await this.loadOfferData({ includePricePlans: false });
+      }
+    } catch (err) {
+      console.error('Failed to load the source offer of the customer-specific offer', err);
+    } finally {
+      this.refreshOfferSteps();
+      this.loadingData = false;
+    }
+  }
+
+  async loadOfferData(options: { includePricePlans: boolean } = { includePricePlans: true }) {
 
     const { description: cleanDescription, tags: parsedTags } = this.extractTagsFromDescription(this.offer.description || '');
     this.offerTags = parsedTags;
@@ -2576,7 +2601,8 @@ export class OfferComponent implements OnInit, OnDestroy {
       })*/
     }
 
-    // Price Plans
+    // Price Plans (a customer-specific offer starts with its own, empty, pricing)
+    if (!options.includePricePlans) return;
     if (Array.isArray(this.offer.productOfferingPrice) && this.offer.productOfferingPrice.length > 0) {
       for (let pop of this.offer.productOfferingPrice) {
         let relatedPrices: any[] = [];
@@ -3239,53 +3265,45 @@ export class OfferComponent implements OnInit, OnDestroy {
 
   async createOffer() {
     this.loading = true;
-    const plans = this.productOfferForm.value.pricePlans;
 
-    if (plans.length === 0) {
-      await this.saveOfferInfo();
+    try {
+      await this.persistPricePlans();
+    } catch (error: any) {
+      this.loading = false;
+      this.handleApiError(error);
       return;
     }
 
-    for (let i = 0; i < plans.length; i++) {
-      const plan = plans[i];
+    await this.saveOfferInfo();
+  }
+
+  /**
+   * Creates the offering prices (and their components/constraints) of the plans in the form and
+   * stores the returned ids back in the plans. Plans that already have a persisted id are not
+   * created again, so retrying after a failed offer save does not duplicate prices.
+   * Throws on the first failure.
+   */
+  private async persistPricePlans(): Promise<{ id: string; href: string }[]> {
+    const plans: any[] = this.productOfferForm.get('pricePlans')?.value || [];
+
+    for (const plan of plans) {
+      if (this.isPersistedId(plan.id)) continue;
+
       const components = this.expandPriceComponentsForApi(plan.priceComponents || []);
-
-      try {
-        let createdPriceId: string;
-
-        const compRel = await Promise.all(
-          components.map((comp: any) => this.createPriceComponent(comp, plan.currency))
-        );
-        const constraintRef = await this.persistPricePlanConstraint(plan);
-        const bundledPricePlan = this.createBundledPricePlan(plan, compRel, constraintRef);
-        const created = await lastValueFrom(this.api.postOfferingPrice(bundledPricePlan));
-        createdPriceId = created.id;
-
-        this.productOfferForm.value.pricePlans[i].id = createdPriceId;
-
-        if (i === plans.length - 1) {
-          await this.saveOfferInfo();
-        }
-      } catch (error: any) {
-        this.handleApiError(error);
-      }
+      const compRel = await Promise.all(
+        components.map((comp: any) => this.createPriceComponent(comp, plan.currency))
+      );
+      const constraintRef = await this.persistPricePlanConstraint(plan);
+      const bundledPricePlan = this.createBundledPricePlan(plan, compRel, constraintRef);
+      const created = await lastValueFrom(this.api.postOfferingPrice(bundledPricePlan));
+      plan.id = created.id;
     }
+
+    return plans.map((plan: any) => ({ id: plan.id, href: plan.id }));
   }
 
   async saveOfferInfo(): Promise<void> {
     const formValue = this.productOfferForm.value;
-
-    const seenCategoryIds = new Set<string>();
-    const categories = formValue.category
-      .filter((cat: any) => {
-        if (!cat?.id || seenCategoryIds.has(cat.id)) return false;
-        seenCategoryIds.add(cat.id);
-        return true;
-      })
-      .map((cat: any) => ({
-        id: cat.id,
-        href: cat.id
-      }));
 
     const prices = formValue.pricePlans.map((plan: any) => ({
       id: plan.id,
@@ -3294,9 +3312,12 @@ export class OfferComponent implements OnInit, OnDestroy {
 
     const generalInfo = formValue.generalInfo;
     const lifecycleStatus = this.formType === 'update' ? generalInfo.status : 'Active';
-    const catalogueId = this.catalogManagementEnabled
-      ? formValue.catalogue?.id
-      : formValue.catalogue?.id || this.autoCatalogue?.id;
+    // Customer-specific offers are not listed in any catalogue
+    const catalogueId = this.isCustomOffer
+      ? null
+      : this.catalogManagementEnabled
+        ? formValue.catalogue?.id
+        : formValue.catalogue?.id || this.autoCatalogue?.id;
     if (this.formType === 'create' && !catalogueId) {
       this.errorMessage = this.translate.instant('CREATE_OFFER._no_catalogue_available');
       this.loading = false;
@@ -3313,47 +3334,12 @@ export class OfferComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const offer: any = {
-      name: generalInfo.name,
-      description: this.composeDescriptionWithTags(generalInfo.description || ''),
-      lifecycleStatus,
-      isBundle: this.bundleChecked,
-      bundledProductOffering: this.offersBundle,
-      place: [],
-      version: generalInfo.version,
-      ...(formValue.procurementMode.extBillingEnabled && formValue.procurementMode.plaSpecId ? {
-        pricingLogicAlgorithm: [{ name: 'external billing', plaSpecId: formValue.procurementMode.plaSpecId }]
-      } : {}),
-
-      category: categories,
-      productOfferingPrice: prices,
-      validFor: {
-        startDateTime: new Date().toISOString()
-      },
-      productOfferingTerm: [
-        {
-          name: 'License',
-          description: formValue.license.description || ''
-        },
-        ...termsFileTerms,
-        {
-          name: 'procurement',
-          description: formValue.procurementMode.mode
-        }
-      ]
-    };
-    this.applyDspOfferingFields(offer);
-
-    if (!this.bundleChecked && this.formType === 'create' && formValue.prodSpec?.id) {
-      offer.productSpecification = {
-        id: formValue.prodSpec.id,
-        href: formValue.prodSpec.href || formValue.prodSpec.id
-      };
-    }
+    const isNewOffer = this.formType === 'create' || this.isCustomOffer;
+    const offer = this.buildOfferPayload(formValue, prices, termsFileTerms, lifecycleStatus, isNewOffer);
 
     this.offerToCreate = offer;
 
-    const request$ = this.formType === 'create'
+    const request$ = isNewOffer
       ? this.api.postProductOffering(offer, catalogueId)
       : this.api.updateProductOffering(offer, this.offer.id);
 
@@ -3362,14 +3348,14 @@ export class OfferComponent implements OnInit, OnDestroy {
         console.log('product offer created:');
         console.log(data);
         this.loading = false;
-        if (this.formType === 'create') {
+        if (isNewOffer) {
           this.eventMessage.emitProviderStatsTransition({
             entity: 'productOffering',
             previousLifecycleStatus: null,
             nextLifecycleStatus: (offer.lifecycleStatus || 'Active') as LifecycleStatus
           });
         }
-        this.eventMessage.emitSpecCreated(this.translate.instant(this.formType === 'create' ? 'CREATE_OFFER._create_success' : 'UPDATE_OFFER._update_success'));
+        this.eventMessage.emitSpecCreated(this.translate.instant(isNewOffer ? 'CREATE_OFFER._create_success' : 'UPDATE_OFFER._update_success'));
         this.goBack();
       },
       error: (error) => {
@@ -3382,6 +3368,101 @@ export class OfferComponent implements OnInit, OnDestroy {
         setTimeout(() => (this.showError = false), 3000);
       }
     });
+  }
+
+  /**
+   * Builds the product offering body from the form. Shared by the final save and the draft save so
+   * both persist the same information: whatever has been filled in is saved.
+   */
+  private buildOfferPayload(
+    formValue: any,
+    prices: { id: string; href: string }[],
+    termsFileTerms: any[],
+    lifecycleStatus: string,
+    isNewOffer: boolean
+  ): any {
+    const generalInfo = formValue.generalInfo || {};
+    const procurement = formValue.procurementMode || {};
+
+    const seenCategoryIds = new Set<string>();
+    const categories = (Array.isArray(formValue.category) ? formValue.category : [])
+      .filter((cat: any) => {
+        if (!cat?.id || seenCategoryIds.has(cat.id)) return false;
+        seenCategoryIds.add(cat.id);
+        return true;
+      })
+      .map((cat: any) => ({ id: cat.id, href: cat.id }));
+
+    const offer: any = {
+      name: (generalInfo.name || '').trim(),
+      description: this.composeDescriptionWithTags(generalInfo.description || ''),
+      lifecycleStatus,
+      isBundle: this.bundleChecked,
+      bundledProductOffering: this.offersBundle,
+      place: [],
+      version: generalInfo.version || '0.1',
+      ...(procurement.extBillingEnabled && procurement.plaSpecId ? {
+        pricingLogicAlgorithm: [{ name: 'external billing', plaSpecId: procurement.plaSpecId }]
+      } : {}),
+      category: categories,
+      productOfferingPrice: prices,
+      validFor: {
+        startDateTime: new Date().toISOString()
+      },
+      productOfferingTerm: [
+        ...(formValue.license?.description ? [{ name: 'License', description: formValue.license.description }] : []),
+        ...termsFileTerms,
+        ...(procurement.mode ? [{ name: 'procurement', description: procurement.mode }] : [])
+      ]
+    };
+    this.applyDspOfferingFields(offer);
+
+    if (!this.bundleChecked && isNewOffer && formValue.prodSpec?.id) {
+      offer.productSpecification = {
+        id: formValue.prodSpec.id,
+        href: formValue.prodSpec.href || formValue.prodSpec.id
+      };
+    }
+
+    if (this.isCustomOffer) {
+      this.applyCustomOfferFields(offer, formValue.partyInfo);
+    }
+
+    return offer;
+  }
+
+  /**
+   * Sets the License term of an update payload. The existing term is edited in place (keeping its
+   * position and other properties); it is removed when no licence text is given.
+   */
+  private setLicenseTerm(payload: any, description: string | null | undefined): void {
+    const terms: any[] = payload.productOfferingTerm || [];
+    if (!description) {
+      payload.productOfferingTerm = terms.filter((term: any) => !this.isLicenseTerm(term));
+      return;
+    }
+    const existingLicense = terms.find((term: any) => this.isLicenseTerm(term));
+    if (existingLicense) {
+      existingLicense.description = description;
+    } else {
+      payload.productOfferingTerm = [{ name: 'License', description }, ...terms];
+    }
+  }
+
+  /** Makes the offer exclusive to the selected customer: not purchasable by others and named after them. */
+  private applyCustomOfferFields(offer: any, party: any): void {
+    const customerName = party?.tradingName;
+    if (customerName) {
+      offer.name = `${offer.name} - ${customerName}`;
+    }
+    offer.isSellable = false;
+    offer.relatedParty = [
+      {
+        role: environment.BUYER_ROLE,
+        href: party?.id,
+        id: party?.id
+      }
+    ];
   }
 
   goBack() {
@@ -3448,13 +3529,7 @@ export class OfferComponent implements OnInit, OnDestroy {
       };
     }
 
-    const licenseDesc = this.productOfferForm.get('license')?.value?.description ?? '';
-    const existingLicense = basePayload.productOfferingTerm.find((t: any) => this.isLicenseTerm(t));
-    if (existingLicense) {
-      existingLicense.description = licenseDesc;
-    } else {
-      basePayload.productOfferingTerm.unshift({ name: 'License', description: licenseDesc });
-    }
+    this.setLicenseTerm(basePayload, this.productOfferForm.get('license')?.value?.description);
 
     const procMode = this.productOfferForm.get('procurementMode')?.value?.mode;
     if (procMode) {
@@ -3479,17 +3554,7 @@ export class OfferComponent implements OnInit, OnDestroy {
           break;
 
         case 'license':
-          // Actualizar términos de licencia
-          const licenseTerm = basePayload.productOfferingTerm.find((term: any) => this.isLicenseTerm(term));
-          if (licenseTerm) {
-            licenseTerm.description = change.currentValue.description;
-          } else {
-            // Añadir el término de licencia al principio del array
-            basePayload.productOfferingTerm.unshift({
-              name: 'License',
-              description: change.currentValue.description
-            });
-          }
+          this.setLicenseTerm(basePayload, change.currentValue?.description);
           break;
 
         case 'pricePlans':

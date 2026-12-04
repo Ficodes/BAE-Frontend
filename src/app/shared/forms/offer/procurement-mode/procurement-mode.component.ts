@@ -152,7 +152,8 @@ export class ProcurementModeComponent implements ControlValueAccessor, AfterView
   }
 
   getInitialProcurementMode(): string {
-    if (this.formType === 'update' && this.data?.productOfferingTerm) {
+    // Updates and customer-specific (ad-hoc) offers start from the procurement mode of the existing offer
+    if ((this.formType === 'update' || this.formType === 'custom') && this.data?.productOfferingTerm) {
       const procurementTerm = this.data.productOfferingTerm.find(
         (term: any) => String(term?.name || '').toLowerCase() === 'procurement'
       );
