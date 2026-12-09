@@ -1,5 +1,5 @@
 import { Component, OnInit, ChangeDetectorRef, OnDestroy } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormControl } from '@angular/forms';
 import {components} from "src/app/models/product-catalog";
 type Catalog = components["schemas"]["Catalog"];
@@ -106,6 +106,7 @@ export class SellerOfferingsComponent implements OnInit, OnDestroy {
     private cdr: ChangeDetectorRef,
     private eventMessage: EventMessageService,
     private router: Router,
+    private route: ActivatedRoute,
     private quoteService: QuoteService,
     private api: ApiServiceService,
     private themeService: ThemeService,
@@ -220,7 +221,8 @@ export class SellerOfferingsComponent implements OnInit, OnDestroy {
     this.workspaceHelpAction = theme?.workspace?.sellerOfferingsHelp;
     this.userInitials = this.computeInitials(this.userInfo);
     const saved = localStorage.getItem('activeSection') as SellerWorkspaceSection | null;
-    const initialSection = this.normalizeSection(saved) || this.activeSection;
+    const requestedSection = this.route.snapshot.queryParamMap.get('section');
+    const initialSection = this.normalizeSection(requestedSection) || this.normalizeSection(saved) || this.activeSection;
     this.activeSection = initialSection;
 
     this.loadCounts();

@@ -9,6 +9,8 @@ import { OfferComponent } from './offer.component';
 import { availableFilters, searchCategoriesConfig } from 'src/app/data/availableFilters';
 import { ThemeService } from 'src/app/services/theme.service';
 import { AttachmentServiceService } from 'src/app/services/attachment-service.service';
+import { UsageServiceService } from 'src/app/services/usage-service.service';
+import { ProductSpecServiceService } from 'src/app/services/product-spec-service.service';
 import { environment } from 'src/environments/environment';
 
 describe('OfferComponent', () => {
@@ -228,6 +230,37 @@ describe('OfferComponent', () => {
     expect(getProductSpecSpy).not.toHaveBeenCalled();
   });
 
+  it('should offer product specification creation even for an empty list and refresh the list on return', async () => {
+    spyOnProperty(document, 'visibilityState').and.returnValue('visible');
+    component.partyId = 'seller-1';
+    component.generalInfoFormGroup.patchValue({ name: 'Unfinished offering' });
+    const getSpecs = spyOn(TestBed.inject(ProductSpecServiceService), 'getProdSpecByUser')
+      .and.resolveTo([]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const trigger: HTMLElement = fixture.nativeElement.querySelector('[data-cy="prodSpecTrigger"]');
+    trigger.click();
+    const picker = trigger.closest('details')!;
+    const link = picker.querySelector('a')!;
+    expect(link.pathname + link.search).toBe('/my-offerings?section=productspec');
+    expect(link.target).toBe('_blank');
+    expect(link.parentElement!.lastElementChild).toBe(link);
+    expect(link.getBoundingClientRect().height).toBeGreaterThan(0);
+    expect(picker.querySelector('select')!.options.length).toBe(1);
+    getSpecs.calls.reset();
+    getSpecs.and.resolveTo([{ id: 'spec-1', name: 'New specification' }]);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(getSpecs).toHaveBeenCalledOnceWith(0, ['Launched'], 'seller-1');
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('#prodSpecSelect');
+    expect(Array.from(select.options).map(option => option.value)).toEqual(['', 'spec-1']);
+    expect(component.selectedProdSpecId).toBe('');
+    expect(component.generalInfoFormGroup.get('name')?.value).toBe('Unfinished offering');
+  });
+
   it('should disable and ignore product specification changes when updating an offer', async () => {
     spyOn<any>(component, 'loadUsageSpecs').and.resolveTo();
     spyOn(component, 'loadAvailableProdSpecs').and.resolveTo();
@@ -257,6 +290,9 @@ describe('OfferComponent', () => {
     const select: HTMLSelectElement = fixture.nativeElement.querySelector('#prodSpecSelect');
     expect(select).not.toBeNull();
     expect(select.disabled).toBeTrue();
+    const picker = select.closest('details')!;
+    picker.querySelector('summary')!.click();
+    expect(picker.querySelector('a')!.getBoundingClientRect().height).toBeGreaterThan(0);
     expect(fixture.nativeElement.querySelector('[data-cy="productSpecUpdateLocked"]')).not.toBeNull();
 
     select.value = 'prod-spec-2';
@@ -912,6 +948,53 @@ describe('OfferComponent', () => {
     expect(component.getConfigProfileSelectedValue(0)).toBe(5);
     expect(component.getConfigProfileRangeDisplayValue(0)).toBe('5 GB');
   });
+
+  for (const fieldId of ['pcMetric', 'tierMetric']) {
+    it(`should keep the management link last in ${fieldId} and refresh metrics without resetting the price`, async () => {
+      spyOn(component, 'ngOnInit').and.resolveTo();
+      spyOnProperty(document, 'visibilityState').and.returnValue('visible');
+      component.partyId = 'seller-1';
+      component.showPriceComponentModal = true;
+      if (fieldId === 'tierMetric') {
+        component.pricePlanFormType = 'flex';
+        component.productOfferForm.patchValue({ prodSpec: { productSpecCharacteristic: [{
+          id: 'range', name: 'Storage', productSpecCharacteristicValue: [{ valueFrom: 1, valueTo: 10 }]
+        }] } });
+        component.priceComponentForm.patchValue({ configOption: 'range' });
+        component.addTier();
+      }
+      const form = fieldId === 'tierMetric' ? component.tierForm : component.priceComponentForm;
+      form.patchValue({ name: 'Usage charge', priceType: 'usage' });
+      fixture.detectChanges();
+
+      const trigger: HTMLElement = fixture.nativeElement.querySelector('#' + fieldId);
+      trigger.click();
+      const picker = trigger.closest('details')!;
+      const link = picker.querySelector('a')!;
+      expect(link.pathname + link.search).toBe('/my-offerings?section=usagespec');
+      expect(link.target).toBe('_blank');
+      expect(link.parentElement!.lastElementChild).toBe(link);
+      expect(link.getBoundingClientRect().height).toBeGreaterThan(0);
+
+      form.patchValue({ usageSpecId: 'spec-1', usageUnit: 'calls' });
+      const prior = form.getRawValue();
+      const getSpecs = spyOn(TestBed.inject(UsageServiceService), 'getUsageSpecsByStatus').and.resolveTo([
+        { id: 'spec-1', name: 'Requests', specCharacteristic: [{ name: 'calls' }, { name: 'minutes' }] }
+      ]);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(getSpecs).toHaveBeenCalledOnceWith(['Launched'], 'seller-1');
+      expect(form.getRawValue()).toEqual(prior);
+      const choice = picker.querySelector<HTMLInputElement>('input[value="minutes"]')!;
+      const optionText = choice.closest('label')!.querySelector('span')!;
+      optionText.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      await fixture.whenStable();
+      expect(form.get('usageUnit')?.value).toBe('minutes');
+      expect(form.dirty).toBeTrue();
+      expect(picker.open).toBeFalse();
+    });
+  }
 
   it('should allow saving a flex price component without a configuration option', () => {
     component.pricePlanFormType = 'flex';
