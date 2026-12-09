@@ -1,5 +1,6 @@
-import { DecimalPipe, LowerCasePipe, NgClass } from "@angular/common";
-import { Component, EventEmitter, Input, OnDestroy, OnInit, Output } from '@angular/core';
+import { DecimalPipe, LowerCasePipe, NgClass, NgTemplateOutlet } from "@angular/common";
+import { Component, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { AbstractControl, FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from "@angular/forms";
 import { TranslateModule, TranslateService } from "@ngx-translate/core";
 import moment from 'moment';
@@ -94,6 +95,8 @@ const NON_PRICE_CONFIG_VALUE_TYPES: string[] = [
     OfferSummaryComponent,
     EdcContractDefinitionComponent,
     NgClass,
+    NgTemplateOutlet,
+    RouterLink,
     DecimalPipe,
     LowerCasePipe
   ],
@@ -199,6 +202,7 @@ export class OfferComponent implements OnInit, OnDestroy {
   showPriceTypeDropdown = false;
   editingPriceComponentIndex: number | null = null;
   usageSpecs: any[] = [];
+  private usageSpecsRequest = 0;
   selectedUsageSpec: any = null;
   selectedTierUsageSpec: any = null;
 
@@ -356,6 +360,7 @@ export class OfferComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.usageSpecsRequest++;
     if (this.formSubscription) {
       this.formSubscription.unsubscribe();
     }
@@ -657,6 +662,15 @@ export class OfferComponent implements OnInit, OnDestroy {
     await lastValueFrom(this.api.postProductOffering(offer, catalogue.id));
   }
 
+  get selectedProdSpecLabel(): string {
+    return this.availableProdSpecs.find(spec => spec.id === this.selectedProdSpecId)?.name
+      || this.productOfferForm.get('prodSpec')?.value?.name || this.selectedProdSpecId;
+  }
+
+  get prodSpecListSize(): number {
+    return Math.max(2, Math.min(7, this.availableProdSpecs.length + 1));
+  }
+
   async loadAvailableProdSpecs(): Promise<void> {
     if (!this.partyId) return;
     this.loadingProdSpecs = true;
@@ -671,10 +685,13 @@ export class OfferComponent implements OnInit, OnDestroy {
         if (items.length < limit) break;
         offset += limit;
       }
+      const current = this.productOfferForm.get('prodSpec')?.value;
+      if (current?.id && !all.some(spec => spec.id === current.id)) {
+        all.push({ id: current.id, name: current.name || this.selectedProdSpecLabel || current.id });
+      }
       this.availableProdSpecs = all;
     } catch (err) {
       console.error('Failed to load product specs for selector', err);
-      this.availableProdSpecs = [];
     } finally {
       this.loadingProdSpecs = false;
     }
@@ -1569,14 +1586,52 @@ export class OfferComponent implements OnInit, OnDestroy {
     return value === true || value === false || value === 'true' || value === 'false';
   }
 
+  @HostListener('document:visibilitychange')
+  refreshLinkedSpecifications(): void {
+    if (document.visibilityState !== 'visible') return;
+    if (!this.showPriceComponentModal) {
+      if (this.formType === 'create' && this.isOfferStep('general') && !this.loadingProdSpecs) {
+        void this.loadAvailableProdSpecs();
+      }
+      return;
+    }
+    if (this.priceComponentForm.get('priceType')?.value === 'usage' ||
+        (this.showTierForm && this.tierForm.get('priceType')?.value === 'usage')) {
+      void this.loadUsageSpecs();
+    }
+  }
+
   private async loadUsageSpecs(): Promise<void> {
     if (!this.partyId) return;
+    const request = ++this.usageSpecsRequest;
     try {
       const data = await this.usageService.getUsageSpecsByStatus(['Launched'], this.partyId);
-      this.usageSpecs = Array.isArray(data) ? data : [];
+      if (request !== this.usageSpecsRequest || !Array.isArray(data)) return;
+      this.usageSpecs = data;
+      this.selectedUsageSpec = data.find(spec => spec.id === this.priceComponentForm.get('usageSpecId')?.value) ?? null;
+      this.selectedTierUsageSpec = data.find(spec => spec.id === this.tierForm.get('usageSpecId')?.value) ?? null;
     } catch {
-      this.usageSpecs = [];
+      // The current choices stay usable if refreshing the catalogue fails.
     }
+  }
+
+  metricNames(spec: any, current: string | null): string[] {
+    const names: string[] = (spec?.specCharacteristic ?? []).map((metric: { name: string }) => metric.name);
+    if (current && !names.includes(current)) names.unshift(current);
+    return ['', ...names];
+  }
+
+  onPickerFocusOut(picker: HTMLDetailsElement, event: FocusEvent): void {
+    if (event.relatedTarget instanceof Node && !picker.contains(event.relatedTarget)) picker.open = false;
+  }
+
+  onPickerOptionClick(event: MouseEvent, picker: HTMLDetailsElement, trigger: HTMLElement): void {
+    if (event.detail === 0) return;
+    // Let the label activate its radio before closing the menu.
+    queueMicrotask(() => {
+      picker.open = false;
+      trigger.focus();
+    });
   }
 
   onUsageSpecChange(event: Event): void {

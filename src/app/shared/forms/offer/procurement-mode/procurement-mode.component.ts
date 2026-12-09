@@ -39,19 +39,21 @@ export class ProcurementModeComponent implements ControlValueAccessor, AfterView
   @Input() data: any;
   @Output() formChange = new EventEmitter<FormChangeState>();
 
-  procurementModes = [{
+  private readonly manualMode = {
     id: 'manual',
     name: 'Manual',
     labelKey: 'FORMS.PROCUREMENT_MODE._manual'
+  };
+
+  readonly procurementModes = [{
+    id: 'automatic',
+    name: 'Automatic',
+    labelKey: 'FORMS.PROCUREMENT_MODE._automatic'
   }, {
     id: 'payment-automatic',
     name: 'Payment Automatic - Procurement Manual',
     labelKey: 'FORMS.PROCUREMENT_MODE._payment_automatic'
-  }, {
-    id: 'automatic',
-    name: 'Automatic',
-    labelKey: 'FORMS.PROCUREMENT_MODE._automatic'
-  }];
+  }, this.manualMode];
 
   procurementMode: string = 'manual';
   showProcurementDropdown: boolean = false;
@@ -211,7 +213,7 @@ export class ProcurementModeComponent implements ControlValueAccessor, AfterView
 
   get selectedProcurementNameKey(): string {
     return this.procurementModes.find(mode => mode.id === this.procurementMode)?.labelKey
-      || this.procurementModes[0].labelKey!;
+      || this.manualMode.labelKey;
   }
 
   private upsertControl(name: string, value: any, validators: any[] = []): void {
@@ -236,7 +238,7 @@ export class ProcurementModeComponent implements ControlValueAccessor, AfterView
     this.formGroup.patchValue({ mode: id });
 
     const settledId = this.formGroup.get('mode')?.value ?? 'manual';
-    const pm = this.procurementModes.find(mode => mode.id === settledId) || this.procurementModes[0];
+    const pm = this.procurementModes.find(mode => mode.id === settledId) || this.manualMode;
 
     this.procurementMode = pm.id;
     this.hasBeenModified = true;
@@ -284,7 +286,7 @@ export class ProcurementModeComponent implements ControlValueAccessor, AfterView
 
     this.clearProcurementModeError();
 
-    const mode = this.procurementModes.find(m => m.id === modeId) || this.procurementModes[0];
+    const mode = this.procurementModes.find(m => m.id === modeId) || this.manualMode;
     this.procurementMode = mode.id;
   }
 
