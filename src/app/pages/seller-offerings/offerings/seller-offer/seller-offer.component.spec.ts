@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, fakeAsync, flushMicrotasks, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
@@ -277,7 +277,7 @@ describe('SellerOfferComponent', () => {
     expect(component.loadStatusCounts).toHaveBeenCalled();
   });
 
-  describe('launch validation in the actions menu', () => {
+  describe('launch validation in the offer list', () => {
     const offer = {
       id: 'offer-1', name: 'Cloud storage', lifecycleStatus: 'Active',
       productSpecification: { id: 'spec-1' }, category: [{ id: 'category-1' }],
@@ -298,6 +298,12 @@ describe('SellerOfferComponent', () => {
 
     function button(selector: string): HTMLButtonElement {
       return fixture.nativeElement.querySelector('[data-cy="' + selector + '"]');
+    }
+
+    async function loadRows(items = component.offers, next = false): Promise<void> {
+      paginationSpy.getItemsPaginated.and.resolveTo({ items, nextItems: [], page_check: false, page: 1 });
+      await component.getOffers(next);
+      fixture.detectChanges();
     }
 
     function toggleRow(index = 0): void {
@@ -328,9 +334,10 @@ describe('SellerOfferComponent', () => {
       await renderResult();
     }
 
-    it('uses only the existing completeness checks when the feature is off', () => {
+    it('uses only the existing completeness checks when the feature is off', async () => {
       environment.LAUNCH_VALIDATION_ENABLED = false;
       component.offers = [offer, { ...offer, id: 'other', lifecycleStatus: 'Retired', category: [] }];
+      await loadRows();
       toggleRow();
       expect(button('offerPublish').disabled).toBeFalse();
       toggleRow(1);
@@ -339,11 +346,22 @@ describe('SellerOfferComponent', () => {
       expect(apiSpy.checkOfferingLaunch).not.toHaveBeenCalled();
     });
 
+    it('checks only newly displayed drafts and retired offers when loading more', async () => {
+      apiSpy.checkOfferingLaunch.and.resolveTo({ canBeLaunched: true, errors: [] });
+      await loadRows([offer, { ...offer, id: 'published', lifecycleStatus: 'Launched' }]);
+      await loadRows([...component.offers, { ...offer, id: 'retired', lifecycleStatus: 'Retired' },
+        { ...offer, id: 'deleted', lifecycleStatus: 'Obsolete' }], true);
+      expect(apiSpy.checkOfferingLaunch.calls.allArgs()).toEqual([[offer.id], ['retired']]);
+      expect(button('offerLaunchReasons')).toBeNull();
+    });
+
     it('keeps Publish disabled when only a local requirement is missing', async () => {
       component.offers = [{ ...offer, category: [] }];
       apiSpy.checkOfferingLaunch.and.resolveTo({ canBeLaunched: true, errors: [] });
-      toggleRow();
+      await loadRows();
       await renderResult();
+      expect(button('offerLaunchReasons').closest('[data-cy="offerStatus"]')).toBeTruthy();
+      toggleRow();
       expect(button('offerPublish').disabled).toBeTrue();
       expect(component.launchChecks.get(offer.id)?.groups).toEqual([{ section: 'offering', errors: ['missingCategory'] }]);
       component.publishOffer(component.offers[0]);
@@ -355,9 +373,11 @@ describe('SellerOfferComponent', () => {
       apiSpy.checkOfferingLaunch.and.resolveTo({
         canBeLaunched: false, errors: ['missingSignature', 'missingCertificate', 'missingSignature', 'missingOrganizationCountry']
       });
-      toggleRow();
-      expect(button('offerPublish').disabled).toBeTrue();
+      await loadRows();
       await renderResult();
+      const status = fixture.nativeElement.querySelector('[data-cy="offerStatus"]');
+      expect(status.textContent).toContain('OFFER_LAUNCH.notPublishable');
+      expect(component.openMenuIdx).toBeNull();
       button('offerLaunchReasons').click();
       const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
       expect(dialog.open).toBeTrue();
@@ -382,7 +402,7 @@ describe('SellerOfferComponent', () => {
       await clickRefresh();
       expect(dialog.open).toBeTrue();
       expect(component.launchChecks.get(offer.id)?.groups).toEqual([{ section: 'credential', errors: ['tokenExpired'] }]);
-      expect(button('offerPublish').disabled).toBeTrue();
+      expect(component.canPublish(offer)).toBeFalse();
 
       apiSpy.checkOfferingLaunch.and.resolveTo({ canBeLaunched: true, errors: [] });
       await clickRefresh();
@@ -390,30 +410,42 @@ describe('SellerOfferComponent', () => {
       expect(apiSpy.checkOfferingLaunch).toHaveBeenCalledTimes(3);
       expect(dialog.open).toBeFalse();
       expect(button('offerLaunchReasons')).toBeNull();
+      expect(status.textContent).toContain('Ready to be published');
+      expect(document.activeElement).toBe(status);
+      toggleRow();
       expect(button('offerPublish').disabled).toBeFalse();
-      expect(document.activeElement).toBe(button('offerPublish'));
       expect(apiSpy.updateProductOffering).not.toHaveBeenCalled();
       button('offerPublish').click();
       expect(apiSpy.updateProductOffering).toHaveBeenCalledOnceWith({ lifecycleStatus: 'Launched' }, offer.id);
     });
 
-    it('keeps a failed check retryable and applies the refreshed result to the retired offer only', async () => {
-      component.offers = [offer, { ...offer, id: 'retired', lifecycleStatus: 'Retired' }];
+    it('keeps out-of-order launch results with their respective rows', fakeAsync(() => {
+      const retired = { ...offer, id: 'retired', lifecycleStatus: 'Retired' };
       let finishFirst!: (result: OfferingLaunchValidation) => void;
       apiSpy.checkOfferingLaunch.and.callFake(id => id === offer.id
         ? new Promise(resolve => { finishFirst = resolve; })
         : Promise.reject(new Error('offline')));
-      toggleRow();
-      toggleRow(1);
+      void loadRows([offer, retired]);
+      flushMicrotasks();
+      fixture.detectChanges();
+      const rows = fixture.nativeElement.querySelectorAll('[data-cy="offerRow"]');
+      expect(button('offerLaunchReasons').closest('tr')).toBe(rows[1]);
+      expect(component.canPublish(offer)).toBeFalse();
       finishFirst({ canBeLaunched: true, errors: [] });
-      await renderResult();
+      flushMicrotasks();
       expect(component.canPublish(offer)).toBeTrue();
-      expect(button('offerRepublish').disabled).toBeTrue();
-      expect(component.launchChecks.get('retired')?.groups).toEqual([{ section: 'validation', errors: ['launchValidationUnavailable'] }]);
+      expect(component.canPublish(retired)).toBeFalse();
+      expect(component.launchChecks.get(retired.id)?.groups).toEqual([{ section: 'validation', errors: ['launchValidationUnavailable'] }]);
+    }));
 
+    it('enables republishing after retrying a failed check for a retired offer', async () => {
+      apiSpy.checkOfferingLaunch.and.rejectWith(new Error('offline'));
+      await loadRows([{ ...offer, lifecycleStatus: 'Retired' }]);
+      await renderResult();
       button('offerLaunchReasons').click();
       apiSpy.checkOfferingLaunch.and.resolveTo({ canBeLaunched: true, errors: [] });
       await clickRefresh();
+      toggleRow();
       expect(button('offerRepublish').disabled).toBeFalse();
       expect(apiSpy.updateProductOffering).not.toHaveBeenCalled();
     });
@@ -423,9 +455,12 @@ describe('SellerOfferComponent', () => {
       apiSpy.updateProductOffering.and.returnValue(throwError(() => ({
         status: 403, error: { errors: ['tokenExpired'] }
       })));
-      toggleRow();
+      await loadRows();
       await renderResult();
+      toggleRow();
       button('offerPublish').click();
+      fixture.detectChanges();
+      expect(button('offerLaunchReasons').closest('[data-cy="offerStatus"]')).toBeTruthy();
       toggleRow();
       expect(button('offerPublish').disabled).toBeTrue();
       expect(component.launchChecks.get(offer.id)?.groups).toEqual([{ section: 'credential', errors: ['tokenExpired'] }]);

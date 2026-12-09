@@ -64,7 +64,8 @@
     "_error": "Error"
   },
   "OFFER_LAUNCH": {
-    "viewReasons": "View reasons",
+    "notPublishable": "Not publishable",
+    "viewReasons": "See why",
     "title": "Why can’t I publish?",
     "refresh": "Refresh",
     "sections": {

@@ -56,7 +56,7 @@ export class SellerOfferComponent implements OnInit, OnDestroy {
   publishedDelta: number = 2;
   viewsDelta: number = 18;
   openMenuIdx: number | null = null;
-  readonly launchChecks = new Map<string, { loading: boolean; groups: LaunchErrorGroup[] }>();
+  launchChecks = new Map<string, { loading: boolean; groups: LaunchErrorGroup[] }>();
 
   get launchValidationEnabled(): boolean {
     return environment.LAUNCH_VALIDATION_ENABLED;
@@ -103,7 +103,7 @@ export class SellerOfferComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(){
-    this.launchChecks.clear();
+    this.launchChecks = new Map();
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -151,8 +151,8 @@ export class SellerOfferComponent implements OnInit, OnDestroy {
 
   async getOffers(next:boolean){
     this.openMenuIdx = null;
-    this.launchChecks.clear();
     if(next == false){
+      this.launchChecks = new Map();
       this.loading=true;
     }
 
@@ -163,8 +163,10 @@ export class SellerOfferComponent implements OnInit, OnDestroy {
       "isBundle": this.isBundle
     }
 
-    this.paginationService.getItemsPaginated(this.page, this.PROD_SPEC_LIMIT, next, this.offers,this.nextOffers, options,
+    const launchChecks = this.launchChecks;
+    return this.paginationService.getItemsPaginated(this.page, this.PROD_SPEC_LIMIT, next, this.offers,this.nextOffers, options,
       this.api.getProductOfferByOwner.bind(this.api)).then(async data => {
+      if (launchChecks !== this.launchChecks) return;
       this.page_check=data.page_check;
       this.offers=this.sortByName(data.items);
       this.nextOffers=this.sortByName(data.nextItems);
@@ -172,6 +174,13 @@ export class SellerOfferComponent implements OnInit, OnDestroy {
       this.loading=false;
       this.loading_more=false;
 
+      if (this.launchValidationEnabled) {
+        for (const offer of this.offers) {
+          if (offer?.id && (offer.lifecycleStatus === 'Active' || offer.lifecycleStatus === 'Retired') && !this.launchChecks.has(offer.id)) {
+            void this.checkLaunch(offer);
+          }
+        }
+      }
       this.customMap={}
       for (const offer of this.offers) {
         this.customMap[offer.id] = await this.priceService.isCustomOffering(offer);
@@ -209,12 +218,6 @@ export class SellerOfferComponent implements OnInit, OnDestroy {
   toggleMenu(idx: number, event: Event){
     event.stopPropagation();
     this.openMenuIdx = this.openMenuIdx === idx ? null : idx;
-    const offer = this.offers[idx];
-    if (this.openMenuIdx !== null && this.launchValidationEnabled && offer?.id &&
-        (offer.lifecycleStatus === 'Active' || offer.lifecycleStatus === 'Retired') &&
-        !this.launchChecks.has(offer.id)) {
-      void this.checkLaunch(offer);
-    }
   }
 
   @HostListener('document:click')
@@ -293,13 +296,13 @@ export class SellerOfferComponent implements OnInit, OnDestroy {
   }
 
   async refreshLaunchReasons(
-    offer: ProductOffering, dialog: HTMLDialogElement, publishButton: HTMLButtonElement, icon: Element
+    offer: ProductOffering, dialog: HTMLDialogElement, statusCell: HTMLTableCellElement, icon: Element
   ): Promise<void> {
     await this.checkLaunch(offer, icon);
     if (dialog.isConnected && dialog.open && this.canPublish(offer)) {
       dialog.close();
       this.cdr.detectChanges();
-      publishButton.focus();
+      statusCell.focus();
     }
   }
 

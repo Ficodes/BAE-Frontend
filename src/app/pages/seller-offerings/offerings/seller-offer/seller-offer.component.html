@@ -106,10 +106,20 @@
                 <td data-cy="offerTitle" [ngClass]="{'break-all': hasLongWord(offer.name, 20),'break-words': !hasLongWord(offer.name, 20), 'rounded-bl-2xl': last}" class="px-6 text-offerings-text dark:text-offerings-on-dark group-hover:bg-offerings-page dark:group-hover:bg-secondary-200">
                   {{ offer.name }}
                 </td>
-                <td data-cy="offerStatus" class="px-6 group-hover:bg-offerings-page dark:group-hover:bg-secondary-200">
-                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
-                    [style.background-color]="rowStatusBadge(offer).bg"
-                    [style.color]="rowStatusBadge(offer).color">{{ rowStatusBadge(offer).text }}</span>
+                <td #offerStatus tabindex="-1" data-cy="offerStatus" class="px-6 group-hover:bg-offerings-page dark:group-hover:bg-secondary-200">
+                  @if (!canPublish(offer) && launchChecks.get(offer.id)?.groups?.length) {
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span class="rounded-full bg-status-warning-bg px-2.5 py-0.5 text-xs font-medium text-status-warning-text">{{ 'OFFER_LAUNCH.notPublishable' | translate }}</span>
+                      <button data-cy="offerLaunchReasons" type="button" aria-haspopup="dialog" (click)="launchDialog.showModal()"
+                        class="rounded text-sm font-semibold text-primary-100 underline underline-offset-2 dark:text-primary-50">
+                        {{ 'OFFER_LAUNCH.viewReasons' | translate }}<span class="sr-only"> ({{ offer.name }})</span>
+                      </button>
+                    </div>
+                  } @else {
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
+                      [style.background-color]="rowStatusBadge(offer).bg"
+                      [style.color]="rowStatusBadge(offer).color">{{ rowStatusBadge(offer).text }}</span>
+                  }
                 </td>
                 <td class="hidden md:table-cell px-6 text-offerings-muted-text dark:text-offerings-on-dark-body whitespace-nowrap group-hover:bg-offerings-page dark:group-hover:bg-secondary-200">
                   {{ offer.lastUpdate | date:'dd/MM/yyyy - HH:mm' }}
@@ -160,7 +170,7 @@
                           </button>
                         }
                         @if (offer.lifecycleStatus === 'Active' || offer.lifecycleStatus === 'Retired') {
-                          <button #publishButton type="button" (click)="publishOffer(offer)" [disabled]="!canPublish(offer)"
+                          <button type="button" (click)="publishOffer(offer)" [disabled]="!canPublish(offer)"
                             [attr.data-cy]="offer.lifecycleStatus === 'Retired' ? 'offerRepublish' : 'offerPublish'"
                             class="w-full flex items-center gap-2 px-4 py-2 text-sm text-offerings-body dark:text-offerings-on-dark disabled:opacity-40 disabled:cursor-not-allowed enabled:hover:bg-offerings-page dark:enabled:hover:bg-secondary-300">
                             <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
@@ -169,54 +179,8 @@
                             </svg>
                             {{ 'OFFERINGS._publish' | translate }}
                           </button>
-                          @if (launchValidationEnabled) {
-                            @if (launchChecks.get(offer.id); as check) {
-                              @if (check.groups.length) {
-                                <button data-cy="offerLaunchReasons" type="button" aria-haspopup="dialog" (click)="launchDialog.showModal()"
-                                  class="w-full px-4 py-2 text-left text-sm font-semibold text-primary-100 dark:text-primary-50 hover:bg-offerings-page dark:hover:bg-secondary-300">
-                                  {{ 'OFFER_LAUNCH.viewReasons' | translate }}
-                                </button>
-                              } @else if (check.loading) {
-                                <span role="status" class="block px-4 py-2 text-sm text-offerings-muted-text dark:text-offerings-on-dark-body">{{ 'OFFERINGS._checking' | translate }}</span>
-                              }
-                              <dialog #launchDialog [attr.aria-labelledby]="'launch-reasons-title-' + offer.id"
-                                class="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-lg overflow-y-auto rounded-2xl border border-offerings-border bg-offerings-surface p-6 text-left text-offerings-body shadow-2xl backdrop:bg-black/50 dark:border-secondary-200 dark:bg-secondary-300 dark:text-offerings-on-dark-body">
-                                <header class="mb-2 flex items-center justify-between gap-3">
-                                  <h2 [id]="'launch-reasons-title-' + offer.id" tabindex="-1" autofocus
-                                    class="text-lg font-bold text-offerings-text dark:text-offerings-on-dark">{{ 'OFFER_LAUNCH.title' | translate }}</h2>
-                                  <button data-cy="refreshOfferLaunch" type="button" [disabled]="check.loading"
-                                    [attr.aria-label]="'OFFER_LAUNCH.refresh' | translate" [attr.aria-busy]="check.loading"
-                                    (click)="refreshLaunchReasons(offer, launchDialog, publishButton, refreshIcon)"
-                                    class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-primary-100 hover:bg-offerings-page focus-visible:outline focus-visible:outline-2 focus-visible:outline-current disabled:cursor-wait disabled:opacity-50 dark:text-primary-50 dark:hover:bg-secondary-200">
-                                    <svg #refreshIcon aria-hidden="true" focusable="false" class="h-5 w-5 origin-center"
-                                      xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                      <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M21.015 4.356v4.992m0 0h-4.992m4.993 0-3.181-3.183a8.25 8.25 0 0 0-13.803 3.7"/>
-                                    </svg>
-                                  </button>
-                                </header>
-                                <div [attr.aria-busy]="check.loading" class="divide-y divide-offerings-border dark:divide-secondary-200">
-                                  @for (group of check.groups; track group.section) {
-                                    <details>
-                                      <summary class="cursor-pointer py-3 text-sm font-semibold">
-                                        {{ ('OFFER_LAUNCH.sections.' + group.section) | translate }} ({{ group.errors.length }})
-                                      </summary>
-                                      <ul class="space-y-2 pb-3 pl-4">
-                                        @for (code of group.errors; track code) {
-                                          <li class="flex items-start gap-2 text-sm">
-                                            <span aria-hidden="true" class="shrink-0 font-bold text-status-danger-text">✕</span>
-                                            {{ ('OFFER_LAUNCH.errors.' + code) | translate }}
-                                          </li>
-                                        }
-                                      </ul>
-                                    </details>
-                                  }
-                                </div>
-                                <footer class="mt-5 flex justify-end">
-                                  <button type="button" (click)="launchDialog.close()"
-                                    class="h-10 rounded-lg border border-offerings-border-strong px-4 text-sm font-semibold hover:bg-offerings-page dark:hover:bg-secondary-200">{{ 'COMMON._close' | translate }}</button>
-                                </footer>
-                              </dialog>
-                            }
+                          @if (launchValidationEnabled && launchChecks.get(offer.id)?.loading) {
+                            <span role="status" class="block px-4 py-2 text-sm text-offerings-muted-text dark:text-offerings-on-dark-body">{{ 'OFFERINGS._checking' | translate }}</span>
                           }
                         }
                         <button type="button" (click)="deleteOffer(offer)" class="w-full flex items-center gap-2 px-4 py-2 text-sm text-offerings-body dark:text-offerings-on-dark hover:bg-offerings-page dark:hover:bg-secondary-300">
@@ -237,6 +201,45 @@
                       <span class="sr-only">{{ 'OFFERINGS._no_actions_available' | translate }}</span>
                     </span>
                   }
+                  <dialog #launchDialog [attr.aria-labelledby]="'launch-reasons-title-' + offer.id"
+                    class="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-lg overflow-y-auto rounded-2xl border border-offerings-border bg-offerings-surface p-6 text-left text-offerings-body shadow-2xl backdrop:bg-black/50 dark:border-secondary-200 dark:bg-secondary-300 dark:text-offerings-on-dark-body">
+                    @if (!canPublish(offer) && launchChecks.get(offer.id); as check) {
+                      <header class="mb-2 flex items-center justify-between gap-3">
+                        <h2 [id]="'launch-reasons-title-' + offer.id" tabindex="-1" autofocus
+                          class="text-lg font-bold text-offerings-text dark:text-offerings-on-dark">{{ 'OFFER_LAUNCH.title' | translate }}</h2>
+                        <button data-cy="refreshOfferLaunch" type="button" [disabled]="check.loading"
+                          [attr.aria-label]="'OFFER_LAUNCH.refresh' | translate" [attr.aria-busy]="check.loading"
+                          (click)="refreshLaunchReasons(offer, launchDialog, offerStatus, refreshIcon)"
+                          class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-primary-100 hover:bg-offerings-page focus-visible:outline focus-visible:outline-2 focus-visible:outline-current disabled:cursor-wait disabled:opacity-50 dark:text-primary-50 dark:hover:bg-secondary-200">
+                          <svg #refreshIcon aria-hidden="true" focusable="false" class="h-5 w-5 origin-center"
+                            xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M21.015 4.356v4.992m0 0h-4.992m4.993 0-3.181-3.183a8.25 8.25 0 0 0-13.803 3.7"/>
+                          </svg>
+                        </button>
+                      </header>
+                      <div [attr.aria-busy]="check.loading" class="divide-y divide-offerings-border dark:divide-secondary-200">
+                        @for (group of check.groups; track group.section) {
+                          <details>
+                            <summary class="cursor-pointer py-3 text-sm font-semibold">
+                              {{ ('OFFER_LAUNCH.sections.' + group.section) | translate }} ({{ group.errors.length }})
+                            </summary>
+                            <ul class="space-y-2 pb-3 pl-4">
+                              @for (code of group.errors; track code) {
+                                <li class="flex items-start gap-2 text-sm">
+                                  <span aria-hidden="true" class="shrink-0 font-bold text-status-danger-text">✕</span>
+                                  {{ ('OFFER_LAUNCH.errors.' + code) | translate }}
+                                </li>
+                              }
+                            </ul>
+                          </details>
+                        }
+                      </div>
+                      <footer class="mt-5 flex justify-end">
+                        <button type="button" (click)="launchDialog.close()"
+                          class="h-10 rounded-lg border border-offerings-border-strong px-4 text-sm font-semibold hover:bg-offerings-page dark:hover:bg-secondary-200">{{ 'COMMON._close' | translate }}</button>
+                      </footer>
+                    }
+                  </dialog>
                 </td>
               </tr>
             }
