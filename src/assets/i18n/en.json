@@ -3836,5 +3836,32 @@
     "_thanks": "Thank you for contacting DOME Marketplace.",
     "_footer_title": "How would you rate your overall experience with DOME?",
     "_footer_improve": "How can we improve DOME?"
+  },
+  "REQUEST_VALIDATION": {
+    "_title": "Request validation",
+    "_desc": "Requesting a validation will submit your certificates and self attestation to the compliance service for validation.",
+    "_close": "Close",
+    "_evidence_title": "Evidence to be submitted",
+    "_col_type": "Type",
+    "_col_name": "Name",
+    "_col_document": "Document",
+    "_download": "Download",
+    "_type_self_attestation": "Self attestation",
+    "_type_third_party": "Third-party certification",
+    "_type_additional": "Additional certification",
+    "_not_provided": "Not provided",
+    "_organization_title": "Organization info",
+    "_org_name": "Organization name",
+    "_org_vat": "Organization VAT",
+    "_org_address": "Organization address",
+    "_org_country": "Organization country",
+    "_org_website": "Organization website",
+    "_org_email": "Organization email",
+    "_missing_org_info": "Some information of your organization required for the validation process is missing. Please update your organization profile.",
+    "_spec_not_available": "Product specification information is not available.",
+    "_request_error": "Error: {{message}}",
+    "_request_error_generic": "Error: there was a problem requesting the validation.",
+    "_cancel": "Cancel",
+    "_submit": "Request validation"
   }
 }

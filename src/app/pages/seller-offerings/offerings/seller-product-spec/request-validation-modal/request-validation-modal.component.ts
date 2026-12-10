@@ -1,4 +1,5 @@
 import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
 import { LoginInfo } from 'src/app/models/interfaces';
 import { AccountServiceService } from 'src/app/services/account-service.service';
 import { LocalStorageService } from 'src/app/services/local-storage.service';
@@ -18,6 +19,7 @@ type OrganizationInfo = {
   organizationWebsite: string;
   organizationEmail: string;
 };
+type OrganizationField = { key: keyof OrganizationInfo; label: string };
 
 @Component({
   selector: 'request-validation-modal',
@@ -33,13 +35,22 @@ export class RequestValidationModalComponent implements OnChanges {
   requestValidationLoading: boolean = false;
   requestValidationError: string = '';
   organizationInfo: OrganizationInfo = this.getEmptyOrganizationInfo();
+  readonly organizationFields: OrganizationField[] = [
+    { key: 'organizationName', label: 'REQUEST_VALIDATION._org_name' },
+    { key: 'organizationVat', label: 'REQUEST_VALIDATION._org_vat' },
+    { key: 'organizationAddress', label: 'REQUEST_VALIDATION._org_address' },
+    { key: 'organizationCountry', label: 'REQUEST_VALIDATION._org_country' },
+    { key: 'organizationWebsite', label: 'REQUEST_VALIDATION._org_website' },
+    { key: 'organizationEmail', label: 'REQUEST_VALIDATION._org_email' }
+  ];
 
   @Output() closeModal = new EventEmitter<void>();
 
   constructor(
     private localStorage: LocalStorageService,
     private accountService: AccountServiceService,
-    private prodSpecService: ProductSpecServiceService
+    private prodSpecService: ProductSpecServiceService,
+    private translate: TranslateService
   ) {}
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -54,8 +65,8 @@ export class RequestValidationModalComponent implements OnChanges {
     const selfAttestationValue = this.selfAtt?.productSpecCharacteristicValue?.[0]?.value ?? '';
 
     rows.push({
-      type: 'Self attestation',
-      name: 'Self attestation',
+      type: 'REQUEST_VALIDATION._type_self_attestation',
+      name: '',
       value: selfAttestationValue,
       missing: !selfAttestationValue
     });
@@ -63,7 +74,7 @@ export class RequestValidationModalComponent implements OnChanges {
     for (const certification of this.selectedISOS) {
       const value = certification?.url ?? '';
       rows.push({
-        type: 'Third-party certification',
+        type: 'REQUEST_VALIDATION._type_third_party',
         name: this.normalizeName(certification?.name),
         value,
         missing: !value
@@ -73,7 +84,7 @@ export class RequestValidationModalComponent implements OnChanges {
     for (const certification of this.additionalISOS) {
       const value = certification?.url ?? '';
       rows.push({
-        type: 'Additional certification',
+        type: 'REQUEST_VALIDATION._type_additional',
         name: this.normalizeName(certification?.name),
         value,
         missing: !value
@@ -92,14 +103,11 @@ export class RequestValidationModalComponent implements OnChanges {
   }
 
   hasMissingOrganizationInfo(): boolean {
-    return [
-      this.organizationInfo.organizationName,
-      this.organizationInfo.organizationVat,
-      this.organizationInfo.organizationAddress,
-      this.organizationInfo.organizationCountry,
-      this.organizationInfo.organizationWebsite,
-      this.organizationInfo.organizationEmail
-    ].some((value) => this.isMissing(value));
+    return this.organizationFields.some(field => this.isMissing(this.organizationInfo[field.key]));
+  }
+
+  canSubmit(): boolean {
+    return !!this.productSpec && !this.hasMissingOrganizationInfo() && !this.requestValidationLoading;
   }
 
   isMissing(value?: string): boolean {
@@ -112,7 +120,7 @@ export class RequestValidationModalComponent implements OnChanges {
     }
 
     if (!this.productSpec) {
-      this.requestValidationError = 'Product specification information is not available.';
+      this.requestValidationError = this.translate.instant('REQUEST_VALIDATION._spec_not_available');
       return;
     }
 
@@ -231,6 +239,8 @@ export class RequestValidationModalComponent implements OnChanges {
 
   private extractErrorMessage(error: any): string {
     const message = error?.error?.error ?? error?.error?.message ?? error?.message;
-    return message ? `Error: ${message}` : 'Error: there was a problem requesting the validation.';
+    return message
+      ? this.translate.instant('REQUEST_VALIDATION._request_error', { message })
+      : this.translate.instant('REQUEST_VALIDATION._request_error_generic');
   }
 }

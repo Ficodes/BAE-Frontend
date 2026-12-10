@@ -1652,14 +1652,15 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   requestValidation(){
-    if (!this.hasSelfAttestation() || this.uploadingCompliance || this.loading) return;
-    // The certificate request is built from the saved spec, so save the
-    // compliance documents first.
-    if (this.isPersisted && this.hasUnsavedChanges()) {
-      this.saveSpec(() => { this.showRequestValidationModal = true; });
-      return;
-    }
-    this.showRequestValidationModal = true;
+    if (!this.canRequestValidation()) return;
+    // The certificate request is built from the saved spec (it needs its id),
+    // so save the current data first. saveSpec skips the request when nothing
+    // changed since the last save.
+    this.saveSpec(() => { this.showRequestValidationModal = true; });
+  }
+
+  canRequestValidation(): boolean {
+    return this.hasSelfAttestation() && !this.loading && !this.isUploading();
   }
 
   closeRequestValidationModal(){

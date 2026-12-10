@@ -764,19 +764,7 @@
 
             <!-- Compliance panel -->
             <div class="rounded-2xl border border-offerings-border-strong p-4 sm:px-6 sm:pb-6 flex flex-col gap-6" style="background-color: rgb(var(--theme-offerings-page-bg));">
-              <!-- Description + Request validation -->
-              <div class="flex flex-col sm:flex-row sm:items-start gap-4 sm:gap-6">
-                <p class="flex-1 text-base text-offerings-body">{{ 'CREATE_PROD_SPEC._compliance_panel_desc' | translate }}</p>
-                <button data-cy="requestComplianceValidation" type="button" (click)="requestValidation()"
-                  [disabled]="!hasSelfAttestation() || uploadingCompliance"
-                  [ngClass]="!hasSelfAttestation() || uploadingCompliance ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50/10'"
-                  class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2 border border-primary-100 rounded-lg text-sm font-semibold text-primary-100 transition-colors">
-                  <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-                    <path fill-rule="evenodd" d="M8.603 3.799A4.49 4.49 0 0112 2.25c1.357 0 2.573.6 3.397 1.549a4.49 4.49 0 013.498 1.307 4.491 4.491 0 011.307 3.497A4.49 4.49 0 0121.75 12a4.49 4.49 0 01-1.549 3.397 4.491 4.491 0 01-1.307 3.497 4.491 4.491 0 01-3.497 1.307A4.49 4.49 0 0112 21.75a4.49 4.49 0 01-3.397-1.549 4.49 4.49 0 01-3.498-1.306 4.491 4.491 0 01-1.307-3.498A4.49 4.49 0 012.25 12c0-1.357.6-2.573 1.549-3.397a4.49 4.49 0 011.307-3.497 4.49 4.49 0 013.497-1.307zm7.007 6.387a.75.75 0 10-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.14-.094l3.75-5.25z" clip-rule="evenodd"/>
-                  </svg>
-                  {{ 'CREATE_PROD_SPEC._request_validation' | translate }}
-                </button>
-              </div>
+              <p class="text-base text-offerings-body">{{ 'CREATE_PROD_SPEC._compliance_panel_desc' | translate }}</p>
 
               <!-- Upload self attestation -->
               <div class="flex flex-col gap-2">
@@ -917,15 +905,28 @@
             {{ (stepRequiresSave() ? 'CREATE_PROD_SPEC._save_continue' : 'CREATE_PROD_SPEC._continue') | translate }}
           </button>
         } @else {
-          <button data-cy="prodSpecFinish" type="button" (click)="finishProduct()"
-            [disabled]="loading || isUploading()"
-            [ngClass]="loading || isUploading() ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50'"
-            class="h-10 px-5 bg-primary-100 text-offerings-on-dark rounded-lg text-sm font-semibold flex items-center justify-center gap-2">
-            @if(loading){
-              <ng-container *ngTemplateOutlet="savingSpinner"></ng-container>
+          <div class="flex items-center gap-3">
+            <button data-cy="prodSpecFinish" type="button" (click)="finishProduct()"
+              [disabled]="loading || isUploading()"
+              [ngClass]="loading || isUploading() ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50'"
+              class="h-10 px-5 bg-primary-100 text-offerings-on-dark rounded-lg text-sm font-semibold flex items-center justify-center gap-2">
+              @if(loading){
+                <ng-container *ngTemplateOutlet="savingSpinner"></ng-container>
+              }
+              {{ (isEditMode ? 'CREATE_PROD_SPEC._save_changes' : 'CREATE_PROD_SPEC._save_finish') | translate }}
+            </button>
+            @if (isCurrentStep('compliance')) {
+              <button data-cy="requestComplianceValidation" type="button" (click)="requestValidation()"
+                [disabled]="!canRequestValidation()"
+                [ngClass]="!canRequestValidation() ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50/10'"
+                class="h-10 shrink-0 inline-flex items-center justify-center gap-2 px-5 border border-primary-100 rounded-lg text-sm font-semibold text-primary-100 transition-colors">
+                <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                  <path fill-rule="evenodd" d="M8.603 3.799A4.49 4.49 0 0112 2.25c1.357 0 2.573.6 3.397 1.549a4.49 4.49 0 013.498 1.307 4.491 4.491 0 011.307 3.497A4.49 4.49 0 0121.75 12a4.49 4.49 0 01-1.549 3.397 4.491 4.491 0 01-1.307 3.497 4.491 4.491 0 01-3.497 1.307A4.49 4.49 0 0112 21.75a4.49 4.49 0 01-3.397-1.549 4.49 4.49 0 01-3.498-1.306 4.491 4.491 0 01-1.307-3.498A4.49 4.49 0 012.25 12c0-1.357.6-2.573 1.549-3.397a4.49 4.49 0 011.307-3.497 4.49 4.49 0 013.497-1.307zm7.007 6.387a.75.75 0 10-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.14-.094l3.75-5.25z" clip-rule="evenodd"/>
+                </svg>
+                {{ 'CREATE_PROD_SPEC._request_validation' | translate }}
+              </button>
             }
-            {{ (isEditMode ? 'CREATE_PROD_SPEC._save_changes' : 'CREATE_PROD_SPEC._save_finish') | translate }}
-          </button>
+          </div>
         }
       </div>
     </div>

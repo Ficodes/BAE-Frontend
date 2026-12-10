@@ -570,6 +570,77 @@ describe('CreateProductSpecComponent', () => {
       component.saveAndContinue();
     }
 
+    describe('compliance validation request', () => {
+      const SELF_ATT = { name: 'self.pdf', url: 'https://files.test/self.pdf' };
+
+      function goToCompliance() {
+        component.currentStep = stepIndex('compliance');
+        component.highestStep = component.currentStep;
+      }
+
+      it('should show the request button next to the final save button only on the compliance step', () => {
+        fillMandatoryInfo();
+        component.currentStep = stepIndex('faqs');
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('[data-cy="requestComplianceValidation"]')).toBeNull();
+
+        goToCompliance();
+        fixture.detectChanges();
+        const finish: HTMLElement = fixture.nativeElement.querySelector('[data-cy="prodSpecFinish"]');
+        const request: HTMLButtonElement = fixture.nativeElement.querySelector('[data-cy="requestComplianceValidation"]');
+        expect(finish.nextElementSibling).toBe(request);
+        expect(request.disabled).toBeTrue();
+
+        component.selfAttestationFile = { ...SELF_ATT };
+        fixture.detectChanges();
+        expect(request.disabled).toBeFalse();
+      });
+
+      it('should save pending changes in create mode and open the modal with the saved spec', () => {
+        const post = respondToPost();
+        persistAfterMandatorySteps();
+        const update = spyOn(prodSpecService, 'updateProdSpec').and.callFake((body: any) => of(savedSpec(body)) as any);
+        goToCompliance();
+        component.selfAttestationFile = { ...SELF_ATT };
+
+        component.requestValidation();
+
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(update).toHaveBeenCalledTimes(1);
+        expect(component.prod.id).toBe('prod-1');
+        expect(component.prod.productSpecCharacteristic.some((c: any) => c.name === 'Compliance:SelfAtt')).toBeTrue();
+        expect(component.showRequestValidationModal).toBeTrue();
+      });
+
+      it('should open the modal without a request when everything is saved', () => {
+        respondToPost();
+        persistAfterMandatorySteps();
+        const update = spyOn(prodSpecService, 'updateProdSpec').and.callFake((body: any) => of(savedSpec(body)) as any);
+        goToCompliance();
+        component.selfAttestationFile = { ...SELF_ATT };
+        component.finishProduct();
+        update.calls.reset();
+        component.showSuccessModal = false;
+
+        component.requestValidation();
+
+        expect(update).not.toHaveBeenCalled();
+        expect(component.showRequestValidationModal).toBeTrue();
+      });
+
+      it('should not open the modal when saving fails', () => {
+        respondToPost();
+        persistAfterMandatorySteps();
+        spyOn(prodSpecService, 'updateProdSpec').and.returnValue(throwError(() => ({ error: { error: 'Boom' } })));
+        goToCompliance();
+        component.selfAttestationFile = { ...SELF_ATT };
+
+        component.requestValidation();
+
+        expect(component.showRequestValidationModal).toBeFalse();
+      });
+    });
+
     it('should not store anything when continuing from the general info step', () => {
       const post = spyOn(prodSpecService, 'postProdSpec');
       fillMandatoryInfo();

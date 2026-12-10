@@ -148,7 +148,10 @@ describe('Compliance document uploads', () => {
       expect(component.canSaveDraftProductSpec()).toBeTrue();
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('[data-cy="prodSpecFinish"]').disabled).toBeFalse();
+      expect(fixture.nativeElement.querySelector('[data-cy="requestComplianceValidation"]').disabled).toBeFalse();
+      create.and.returnValue(of({ id: 'urn:spec:1', lifecycleStatus: 'Active' }));
       component.requestValidation();
+      expect(create).toHaveBeenCalledTimes(1);
       expect(component.showRequestValidationModal).toBeTrue();
     });
 
