@@ -1,6 +1,4 @@
 import { Component } from '@angular/core';
-import {faCircleNodes} from "@fortawesome/pro-solid-svg-icons";
-import {faCloudArrowDown} from "@fortawesome/pro-regular-svg-icons";
 import { Router } from '@angular/router';
 
 @Component({
@@ -9,8 +7,6 @@ import { Router } from '@angular/router';
   styleUrl: './how-it-works.component.css'
 })
 export class HowItWorksComponent {
-  protected readonly faCircleNodes = faCircleNodes;
-  protected readonly faCloudArrowDown = faCloudArrowDown;
 
   constructor(
     private router: Router

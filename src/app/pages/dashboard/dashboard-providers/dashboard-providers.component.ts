@@ -1,7 +1,6 @@
 import { Component, input } from "@angular/core";
-import { FontAwesomeModule } from "@fortawesome/angular-fontawesome";
-import { faEarthEurope, faHandshake, faLayerGroup, faScrewdriverWrench } from "@fortawesome/free-solid-svg-icons";
 import { TranslateModule } from "@ngx-translate/core";
+import { IconComponent } from 'src/app/shared/icon/icon.component';
 
 type FeatureCard = { html: string; hoverText: string; icon: any };
 type Step = { num: string; title: string; desc: string };
@@ -9,7 +8,7 @@ type Step = { num: string; title: string; desc: string };
 @Component({
   selector: "app-dashboard-providers",
   standalone: true,
-  imports: [FontAwesomeModule, TranslateModule],
+  imports: [IconComponent, TranslateModule],
   templateUrl: "./dashboard-providers.component.html",
   styleUrl: "./dashboard-providers.component.css",
 })
@@ -20,22 +19,22 @@ export class DashboardProvidersComponent {
     {
       html: "DASHBOARD.providers.features.market.title",
       hoverText: "DASHBOARD.providers.features.market.desc",
-      icon: faEarthEurope
+      icon: 'world'
     },
     {
       html: "DASHBOARD.providers.features.trust.title",
       hoverText: "DASHBOARD.providers.features.trust.desc",
-      icon: faHandshake
+      icon: 'heart-handshake'
     },
     {
       html: "DASHBOARD.providers.features.tools.title",
       hoverText: "DASHBOARD.providers.features.tools.desc",
-      icon: faScrewdriverWrench
+      icon: 'tools'
     },
     {
       html: "DASHBOARD.providers.features.portfolio.title",
       hoverText: "DASHBOARD.providers.features.portfolio.desc",
-      icon: faLayerGroup
+      icon: 'stack-2'
     }
   ];
 

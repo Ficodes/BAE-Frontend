@@ -2,7 +2,7 @@
   <div class="vertical-snap-scroll-arrow-slot">
     @if (canScrollUp) {
     <button type="button" class="vertical-snap-scroll-arrow" (click)="scrollPrev()" aria-label="Scroll up">
-      <fa-icon [icon]="faChevronUp"></fa-icon>
+      <app-icon name="chevron-up"></app-icon>
     </button>
     }
   </div>
@@ -35,7 +35,7 @@
   <div class="vertical-snap-scroll-arrow-slot">
     @if (canScrollDown) {
     <button type="button" class="vertical-snap-scroll-arrow" (click)="scrollNext()" aria-label="Scroll down">
-      <fa-icon [icon]="faChevronDown"></fa-icon>
+      <app-icon name="chevron-down"></app-icon>
     </button>
     }
   </div>

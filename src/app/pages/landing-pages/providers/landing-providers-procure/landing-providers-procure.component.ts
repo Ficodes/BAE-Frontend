@@ -1,7 +1,6 @@
 import { Component, input } from '@angular/core';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faBagShopping, faHandshake, faMagnifyingGlass, faUser } from '@fortawesome/pro-solid-svg-icons';
 import { TranslateModule } from '@ngx-translate/core';
+import { IconComponent } from 'src/app/shared/icon/icon.component';
 
 type ProcureStep = {
   number: number;
@@ -12,7 +11,7 @@ type ProcureStep = {
 @Component({
   selector: "app-landing-page-providers-procure",
   standalone: true,
-  imports: [TranslateModule, FontAwesomeModule],
+  imports: [TranslateModule, IconComponent],
   templateUrl: "./landing-providers-procure.component.html",
   styleUrl: "./landing-providers-procure.component.css"
 })
@@ -23,22 +22,22 @@ export class LandingPageProvidersProcureComponent {
     {
       number: 1,
       textKey: 'LANDINGPAGE.providers.procureSteps.steps.step1',
-      icon: faUser
+      icon: 'user'
     },
     {
       number: 2,
       textKey: 'LANDINGPAGE.providers.procureSteps.steps.step2',
-      icon: faMagnifyingGlass
+      icon: 'search'
     },
     {
       number: 3,
       textKey: 'LANDINGPAGE.providers.procureSteps.steps.step3',
-      icon: faBagShopping
+      icon: 'shopping-bag'
     },
     {
       number: 4,
       textKey: 'LANDINGPAGE.providers.procureSteps.steps.step4',
-      icon: faHandshake
+      icon: 'heart-handshake'
     }
   ];
 }

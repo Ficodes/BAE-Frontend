@@ -32,7 +32,7 @@
     <div class="flex w-full flex-col items-center lg:flex-row justify-between">
         <div class="p-8 w-full">
             <div class="flex flex-row mb-1">
-                <fa-icon [icon]="faSwatchbook" class="fa-base text-primary-100 align-middle mr-2"></fa-icon>
+                <app-icon name="color-swatch" class="text-primary-100 align-middle mr-2"></app-icon>
                 <h2 class="text-base dark:text-white font-bold">{{ 'PRODUCT_ORDERS._filter_action' | translate }}</h2>
             </div>
             <button id="dropdownActionButton" data-dropdown-toggle="dropdownAction" (click)="$event.stopPropagation();"
@@ -77,7 +77,7 @@
         </div>
         <div class="p-8 w-full">
             <div class="flex flex-row mb-1">
-                <fa-icon [icon]="faSwatchbook" class="fa-base text-primary-100 align-middle mr-2"></fa-icon>
+                <app-icon name="color-swatch" class="text-primary-100 align-middle mr-2"></app-icon>
                 <h2 class="text-base dark:text-white font-bold">{{ 'PRODUCT_ORDERS._filter_state' | translate }}</h2>
             </div>
             <button id="dropdownStateButton" data-dropdown-toggle="dropdown" (click)="$event.stopPropagation();"

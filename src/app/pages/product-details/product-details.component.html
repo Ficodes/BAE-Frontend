@@ -385,7 +385,7 @@
               <div class="rounded-2xl bg-offerings-surface dark:bg-secondary-100 border border-offerings-border dark:border-secondary-200 p-6 flex items-center justify-between">
                 <h3 [ngClass]="{'break-all': hasLongWord(doc.name, 20), 'break-words': !hasLongWord(doc.name, 20)}" class="text-[18px] font-bold text-secondary-100 dark:text-offerings-on-dark break-words">{{ doc.isSelfAtt ? ('PRODUCT_DETAILS._self_attestation_doc' | translate) : doc.name }}</h3>
                 <button (click)="goToLink(doc.url)" class="flex items-center justify-center h-10 w-10 rounded-full bg-offerings-icon-bg hover:bg-secondary-50 dark:hover:bg-secondary-300 transition-colors text-offerings-link dark:text-primary-50 shrink-0 ml-4">
-                  <fa-icon [icon]="faDownload" class="text-lg"></fa-icon>
+                  <app-icon name="download" class="text-lg"></app-icon>
                 </button>
               </div>
             }
@@ -399,7 +399,7 @@
             @if(licenseTerm && licenseTerm?.description != ''){
               <div class="rounded-2xl bg-offerings-surface dark:bg-secondary-100 border border-offerings-separator dark:border-secondary-200 p-8" [ngClass]="termsFileAttachments.length > 0 ? 'mb-4' : 'mb-8'">
                 <div class="flex justify-end mb-4">
-                  <fa-icon [icon]="faScaleBalanced" class="text-2xl text-primary-100 dark:text-primary-50"></fa-icon>
+                  <app-icon name="scale" class="text-2xl text-primary-100 dark:text-primary-50"></app-icon>
                 </div>
                 <div #termsText [class.line-clamp-5]="!showTermsMore" class="overflow-hidden">
                   <markdown [ngClass]="{
@@ -422,7 +422,7 @@
                     <h3 [ngClass]="{'break-all': hasLongWord(att.name, 20), 'break-words': !hasLongWord(att.name, 20)}"
                       class="text-[18px] font-bold text-secondary-100 dark:text-offerings-on-dark break-words">{{att.name}}</h3>
                     <button (click)="goToLink(att.url)" class="flex items-center justify-center h-10 w-10 rounded-full bg-secondary-50 dark:bg-secondary-200 hover:bg-secondary-50/80 dark:hover:bg-secondary-300 transition-colors text-primary-100 dark:text-primary-50 shrink-0 ml-4">
-                      <fa-icon [icon]="faDownload" class="text-lg"></fa-icon>
+                      <app-icon name="download" class="text-lg"></app-icon>
                     </button>
                   </div>
                 }

@@ -183,7 +183,7 @@
                     @if(complianceLevel=='NL'){
                       <a class="text-xs font-medium inline-flex items-center px-2.5 py-0.5 rounded-md mb-2 mr-2"
                       [ngClass]="complianceLevel == 'NL' ? 'bg-status-danger-bg text-status-danger-text' : complianceLevel == 'BL' ? 'bg-status-warning-bg text-status-warning-text' : complianceLevel == 'P' ? 'bg-status-warning-bg text-status-warning-text' : 'bg-status-success-bg text-status-success-text'">
-                      <fa-icon [icon]="faAtom" class="mr-2" [ngClass]="complianceLevel == 'NL' ? 'text-status-danger-text' : complianceLevel == 'BL' ? 'text-status-warning-text' : complianceLevel == 'P' ? 'text-status-warning-text' : 'text-status-success-text'"></fa-icon>
+                      <app-icon name="atom" class="mr-2" [ngClass]="complianceLevel == 'NL' ? 'text-status-danger-text' : complianceLevel == 'BL' ? 'text-status-warning-text' : complianceLevel == 'P' ? 'text-status-warning-text' : 'text-status-success-text'"></app-icon>
                           No level
                       </a>
                     }@else if(complianceLevel=='BL'){
@@ -203,12 +203,12 @@
                       }
                       @if(checkMoreCats){
                         <a (click)="loadMoreCategories()" class="cursor-pointer text-xs font-medium inline-flex items-center px-2.5 py-0.5 rounded-md text-secondary-50 bg-primary-100 dark:bg-secondary-50 dark:text-primary-100 mb-2">
-                          <fa-icon [icon]="faEllipsis" class="text-secondary-50 dark:text-primary-100"></fa-icon>
+                          <app-icon name="dots" class="text-secondary-50 dark:text-primary-100"></app-icon>
                         </a>
                       }
                       @if(closeCats){
                         <a (click)="closeCategories()" class="cursor-pointer text-xs font-medium inline-flex items-center px-2.5 py-0.5 rounded-md text-secondary-50 bg-primary-100 dark:bg-secondary-50 dark:text-primary-100 mb-2">
-                          <fa-icon [icon]="faClose" class="text-secondary-50 dark:text-primary-100"></fa-icon>
+                          <app-icon name="x" class="text-secondary-50 dark:text-primary-100"></app-icon>
                         </a>
                       }
                   </div>

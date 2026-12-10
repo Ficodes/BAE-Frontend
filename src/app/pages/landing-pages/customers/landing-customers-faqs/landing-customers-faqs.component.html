@@ -15,8 +15,8 @@
             </span>
 
             <span class="faq-icon" [class.faq-icon--open]="isOpen(faq.id)">
-              <fa-icon [icon]="isOpen(faq.id) ? faMinus : faPlus">
-              </fa-icon>
+              <app-icon [name]="isOpen(faq.id) ? 'minus' : 'plus'">
+              </app-icon>
             </span>
           </button>
 

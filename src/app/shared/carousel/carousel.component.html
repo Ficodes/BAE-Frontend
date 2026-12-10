@@ -2,8 +2,8 @@
 
   <button (click)="prev()" [disabled]="!loop && index === 0" [class]="leftButtonClass">
 
-    <fa-icon [icon]="faChevronLeft">
-    </fa-icon>
+    <app-icon name="chevron-left">
+    </app-icon>
 
   </button>
 
@@ -26,8 +26,8 @@
 
   <button (click)="next()" [disabled]="!loop && index === maxIndex" [class]="rightButtonClass">
 
-    <fa-icon [icon]="faChevronRight">
-    </fa-icon>
+    <app-icon name="chevron-right">
+    </app-icon>
 
   </button>
 
