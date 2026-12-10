@@ -45,6 +45,8 @@ export class RequestValidationModalComponent implements OnChanges {
   ];
 
   @Output() closeModal = new EventEmitter<void>();
+  /** A validation is now in progress: emits when it was requested, or null if unknown. */
+  @Output() validationRequested = new EventEmitter<string | null>();
 
   constructor(
     private localStorage: LocalStorageService,
@@ -130,11 +132,18 @@ export class RequestValidationModalComponent implements OnChanges {
     this.prodSpecService.requestComplianceCertificate(this.buildRequestPayload(this.productSpec)).subscribe({
       next: () => {
         this.requestValidationLoading = false;
+        this.validationRequested.emit(new Date().toISOString());
         this.closeModal.emit();
       },
       error: (error) => {
         console.error('There was an error while requesting validation!', error);
         this.requestValidationLoading = false;
+        if (error?.status === 409) {
+          // Already requested (e.g. from another tab or by a colleague)
+          this.requestValidationError = this.translate.instant('REQUEST_VALIDATION._already_requested');
+          this.validationRequested.emit(null);
+          return;
+        }
         this.requestValidationError = this.extractErrorMessage(error);
       }
     });

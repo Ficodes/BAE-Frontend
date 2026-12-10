@@ -108,6 +108,40 @@ describe('RequestValidationModalComponent', () => {
     expect(el('requestValidationError')!.textContent).toContain('REQUEST_VALIDATION._request_error');
   });
 
+  it('should report the request as in progress when it succeeds', () => {
+    spyOn(prodSpecService, 'requestComplianceCertificate').and.returnValue(of({}) as any);
+    const requested = spyOn(component.validationRequested, 'emit');
+    component.organizationInfo = { ...COMPLETE_ORG };
+
+    component.submitRequestValidation();
+
+    expect(requested).toHaveBeenCalledWith(jasmine.any(String));
+  });
+
+  it('should explain and report it when a validation was already requested', () => {
+    spyOn(prodSpecService, 'requestComplianceCertificate').and.returnValue(throwError(() => ({ status: 409, error: { error: 'Product specification validation already in progress' } })));
+    const requested = spyOn(component.validationRequested, 'emit');
+    const close = spyOn(component.closeModal, 'emit');
+    component.organizationInfo = { ...COMPLETE_ORG };
+
+    component.submitRequestValidation();
+    fixture.detectChanges();
+
+    expect(requested).toHaveBeenCalledWith(null);
+    expect(close).not.toHaveBeenCalled();
+    expect(el('requestValidationError')!.textContent).toContain('REQUEST_VALIDATION._already_requested');
+  });
+
+  it('should not report a validation in progress when the request fails', () => {
+    spyOn(prodSpecService, 'requestComplianceCertificate').and.returnValue(throwError(() => ({ status: 500, error: { error: 'Boom' } })));
+    const requested = spyOn(component.validationRequested, 'emit');
+    component.organizationInfo = { ...COMPLETE_ORG };
+
+    component.submitRequestValidation();
+
+    expect(requested).not.toHaveBeenCalled();
+  });
+
   it('should clear a previous error when opened again', () => {
     component.requestValidationError = 'old';
     component.showModal = true;

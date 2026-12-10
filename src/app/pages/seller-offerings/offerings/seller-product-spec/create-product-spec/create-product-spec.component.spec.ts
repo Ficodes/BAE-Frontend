@@ -570,6 +570,176 @@ describe('CreateProductSpecComponent', () => {
       component.saveAndContinue();
     }
 
+    describe('compliance level', () => {
+      function credential(level: string) {
+        const encode = (value: any) => btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+        const token = `${encode({ alg: 'none', typ: 'JWT' })}.${encode({ vc: { credentialSubject: { 'gx:labelLevel': level } } })}.`;
+        return { id: 'vc-1', name: 'Compliance:VC', productSpecCharacteristicValue: [{ isDefault: true, value: token }] };
+      }
+
+      function openSpec(chars: any[]) {
+        component.prod = {
+          id: 'prod-1',
+          name: 'Product',
+          description: 'Overview',
+          lifecycleStatus: 'Active',
+          attachment: [{ ...IMAGE }],
+          productSpecCharacteristic: chars
+        };
+        component.ngOnInit();
+        component.currentStep = stepIndex('compliance');
+        fixture.detectChanges();
+      }
+
+      function levelCard(): HTMLElement | null {
+        return fixture.nativeElement.querySelector('[data-cy="complianceLevel"]');
+      }
+
+      [
+        ['BL', 'PRODUCT_DETAILS._compliance_baseline', 'PRODUCT_DETAILS._compliance_baseline_desc'],
+        ['P', 'PRODUCT_DETAILS._compliance_professional', 'PRODUCT_DETAILS._compliance_professional_desc'],
+        ['PP', 'PRODUCT_DETAILS._compliance_professional_plus', 'PRODUCT_DETAILS._compliance_professional_plus_desc']
+      ].forEach(([level, name, description]) => {
+        it(`should show the ${level} level reached on the compliance step`, () => {
+          openSpec([credential(level)]);
+          expect(levelCard()!.textContent).toContain(name);
+          expect(levelCard()!.textContent).toContain(description);
+        });
+      });
+
+      it('should not show a level when the spec has no compliance credential', () => {
+        openSpec([]);
+        expect(component.complianceLevel).toBeNull();
+        expect(levelCard()).toBeNull();
+      });
+
+      it('should not show a level when the credential cannot be read', () => {
+        openSpec([{ id: 'vc-1', name: 'Compliance:VC', productSpecCharacteristicValue: [{ value: 'not-a-jwt' }] }]);
+        expect(levelCard()).toBeNull();
+      });
+
+      it('should send the credential back untouched and keep the level after saving', () => {
+        const vc = credential('P');
+        openSpec([vc]);
+        component.howItWorks = 'How it works';
+        component.generalForm.patchValue({ name: 'Renamed' });
+        const update = spyOn(prodSpecService, 'updateProdSpec').and.callFake((body: any) => of(savedSpec(body)) as any);
+
+        component.finishProduct();
+
+        const sent = update.calls.mostRecent().args[0].productSpecCharacteristic;
+        expect(sent.filter((char: any) => char.name === 'Compliance:VC')).toEqual([vc]);
+        expect(component.complianceLevel?.level).toBe('P');
+      });
+    });
+
+    describe('validation already in progress', () => {
+      const SELF_ATT_CHAR = { id: 'sa-1', name: 'Compliance:SelfAtt', productSpecCharacteristicValue: [{ isDefault: true, value: 'https://files.test/self.pdf' }] };
+
+      function openSpec() {
+        component.prod = {
+          id: 'prod-1',
+          name: 'Product',
+          description: 'Overview',
+          lifecycleStatus: 'Active',
+          attachment: [{ ...IMAGE }],
+          productSpecCharacteristic: [SELF_ATT_CHAR]
+        };
+        component.ngOnInit();
+        component.currentStep = stepIndex('compliance');
+        fixture.detectChanges();
+      }
+
+      function requestButton(): HTMLButtonElement {
+        return fixture.nativeElement.querySelector('[data-cy="requestComplianceValidation"]');
+      }
+
+      function notice(): HTMLElement | null {
+        return fixture.nativeElement.querySelector('[data-cy="complianceValidationInProgress"]');
+      }
+
+      it('should disable the request and explain why when a validation is in progress', () => {
+        const status = spyOn(prodSpecService, 'getComplianceValidationStatus')
+          .and.returnValue(of({ specId: 'prod-1', inProgress: true, requestedAt: '2026-12-01T10:00:00Z' }));
+
+        openSpec();
+
+        expect(status).toHaveBeenCalledWith('prod-1');
+        expect(requestButton().disabled).toBeTrue();
+        expect(requestButton().title).toBe('CREATE_PROD_SPEC._validation_in_progress_title');
+        expect(notice()!.textContent).toContain('CREATE_PROD_SPEC._validation_in_progress_title');
+        expect(notice()!.textContent).toContain('CREATE_PROD_SPEC._validation_in_progress_desc_date');
+      });
+
+      it('should allow the request when no validation is in progress', () => {
+        spyOn(prodSpecService, 'getComplianceValidationStatus').and.returnValue(of({ specId: 'prod-1', inProgress: false }));
+
+        openSpec();
+
+        expect(notice()).toBeNull();
+        expect(requestButton().disabled).toBeFalse();
+      });
+
+      it('should keep the request available when the status cannot be checked', () => {
+        spyOn(console, 'error');
+        spyOn(prodSpecService, 'getComplianceValidationStatus').and.returnValue(throwError(() => ({ status: 500 })));
+
+        openSpec();
+
+        expect(notice()).toBeNull();
+        expect(requestButton().disabled).toBeFalse();
+      });
+
+      it('should not check the status of a spec being created', () => {
+        const status = spyOn(prodSpecService, 'getComplianceValidationStatus');
+        respondToPost();
+
+        persistAfterMandatorySteps();
+
+        expect(status).not.toHaveBeenCalled();
+      });
+
+      it('should keep the request disabled after requesting it while creating the spec', () => {
+        const status = spyOn(prodSpecService, 'getComplianceValidationStatus');
+        respondToPost();
+        spyOn(prodSpecService, 'updateProdSpec').and.callFake((body: any) => of(savedSpec(body)) as any);
+        persistAfterMandatorySteps();
+        component.currentStep = stepIndex('compliance');
+        component.highestStep = component.currentStep;
+        component.selfAttestationFile = { name: 'self.pdf', url: 'https://files.test/self.pdf' };
+        fixture.detectChanges();
+        expect(requestButton().disabled).toBeFalse();
+
+        component.requestValidation();
+        component.onValidationRequested('2026-12-10T10:00:00Z');
+        component.closeRequestValidationModal();
+        fixture.detectChanges();
+
+        expect(component.isEditMode).toBeFalse();
+        expect(requestButton().disabled).toBeTrue();
+        expect(notice()).not.toBeNull();
+
+        // Later saves do not enable it again
+        component.howItWorks = 'Changed';
+        component.finishProduct();
+        component.showSuccessModal = false;
+        fixture.detectChanges();
+        expect(requestButton().disabled).toBeTrue();
+        expect(status).not.toHaveBeenCalled();
+      });
+
+      it('should disable the request once it has been sent from the drawer', () => {
+        spyOn(prodSpecService, 'getComplianceValidationStatus').and.returnValue(of({ specId: 'prod-1', inProgress: false }));
+        openSpec();
+
+        component.onValidationRequested('2026-12-10T10:00:00Z');
+        fixture.detectChanges();
+
+        expect(requestButton().disabled).toBeTrue();
+        expect(notice()).not.toBeNull();
+      });
+    });
+
     describe('compliance validation request', () => {
       const SELF_ATT = { name: 'self.pdf', url: 'https://files.test/self.pdf' };
 

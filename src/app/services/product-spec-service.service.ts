@@ -8,6 +8,12 @@ type ProductOffering = components["schemas"]["ProductOffering"];
 import {LocalStorageService} from "./local-storage.service";
 import moment from 'moment';
 
+export interface ComplianceValidationStatus {
+  specId: string;
+  inProgress: boolean;
+  requestedAt?: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -103,5 +109,14 @@ export class ProductSpecServiceService {
   requestComplianceCertificate(productSpecification: any){
     let url = `${ProductSpecServiceService.BASE_URL}/compliance/certificate`;
     return this.http.post<any>(url, productSpecification);
+  }
+
+  /**
+   * Whether a compliance validation requested by the current organization is
+   * still in progress for the given product specification.
+   */
+  getComplianceValidationStatus(specId: string){
+    let url = `${ProductSpecServiceService.BASE_URL}/compliance/certificate/${encodeURIComponent(specId)}`;
+    return this.http.get<ComplianceValidationStatus>(url);
   }
 }

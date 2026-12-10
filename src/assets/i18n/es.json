@@ -1959,7 +1959,7 @@
     "_compliance_no_level_desc": "No level. This product hasn't reached any compliance level yet.",
     "_compliance_baseline_desc": "Basic level. Reached when the provider signs the \"self attestation\" document (attached below).",
     "_compliance_professional_desc": "Professional level. The provider has signed the \"self attestation\" document (attached below) and the product includes the following certifications: BSI-C5, CISPE, EU Cloud CoC, CSA CCM, ISO/IEC 27001, TISAX and SWIPO.",
-    "_compliance_professional_plus_desc": "Professional level. The provider has signed the \"self attestation\" document (attached below) and the product includes the following certifications: BSI-C5, CISPE, EU Cloud CoC, CSA CCM, ISO/IEC 27001, TISAX, SWIPO and CNDCP (Climate Neutral Data Centre Pact).",
+    "_compliance_professional_plus_desc": "Professional+ level. The provider has signed the \"self attestation\" document (attached below) and the product includes the following certifications: BSI-C5, CISPE, EU Cloud CoC, CSA CCM, ISO/IEC 27001, TISAX, SWIPO and CNDCP (Climate Neutral Data Centre Pact).",
     "_key_capabilities": "Key Capabilities",
     "_additional_certifications": "Additional certifications",
     "_compliance_profile": "Compliance Profile",
@@ -2442,6 +2442,10 @@
     "_faqs": "FAQs",
     "_faqs_desc": "Add frequently asked questions for your product.",
     "_compliance_step": "Compliance profile",
+    "_compliance_level": "Compliance level",
+    "_validation_in_progress_title": "Validation already requested",
+    "_validation_in_progress_desc": "The compliance service is processing the validation of this product specification. You cannot request a new one until it finishes.",
+    "_validation_in_progress_desc_date": "The compliance service is processing the validation requested on {{date}}. You cannot request a new one until it finishes.",
     "_compliance_desc": "Upload security certifications and compliance documents to demonstrate your product's reliability and meet European market standards.",
     "_self_attestation_title": "Self attestation",
     "_compliance_panel_desc": "Download and complete the self-attestation, then upload it here. You can also add any additional compliance documents in \"Additional Files.\" Once done, submit everything for verification.",
@@ -3861,6 +3865,7 @@
     "_spec_not_available": "Product specification information is not available.",
     "_request_error": "Error: {{message}}",
     "_request_error_generic": "Error: there was a problem requesting the validation.",
+    "_already_requested": "A validation of this product specification has already been requested and is still in progress.",
     "_cancel": "Cancel",
     "_submit": "Request validation"
   }

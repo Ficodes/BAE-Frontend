@@ -19,6 +19,7 @@ import {components} from "src/app/models/product-catalog";
 import { environment } from 'src/environments/environment';
 import { PRODUCT_DETAILS_END, PRODUCT_DETAILS_START, parseProductSpecDescription } from 'src/app/shared/product-spec/product-spec-description';
 import { isProductSpecValidatable } from 'src/app/shared/product-spec/product-spec-completeness';
+import { ComplianceLevelInfo, complianceLevelInfo, extractComplianceLevelFromVcToken } from 'src/app/shared/compliance-credential.utils';
 type ProductSpecification_Create = components["schemas"]["ProductSpecification_Create"];
 type ProductSpecification_Update = components["schemas"]["ProductSpecification_Update"];
 type CharacteristicValueSpecification = components["schemas"]["CharacteristicValueSpecification"];
@@ -316,6 +317,7 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
       this.dspExternalId = this.prod.externalId || null;
       this.highestStep = 1;
       this.lastSavedBody = this.serializeSaveBody();
+      this.loadComplianceValidationStatus();
     }
     this.generalForm.get('dspCompatible')?.valueChanges
       .pipe(takeUntil(this.destroy$))
@@ -632,6 +634,10 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
       this.createdProdId = saved.id;
       this.prod = saved;
       this.syncAttachmentsFromProd();
+      const credential = Array.isArray(saved.productSpecCharacteristic)
+        ? saved.productSpecCharacteristic.find((char: any) => char?.name === 'Compliance:VC')
+        : null;
+      this.setComplianceCredential(credential || null);
     }
     this.lastSavedBody = this.serializeSaveBody();
     if (isNew) {
@@ -1553,8 +1559,13 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
   private selfAttId: string | null = null;
   private selfAttOriginalChar: any = null;
   private complianceVCChar: any = null;
+  /** Level of the compliance credential, null when the spec has none. */
+  complianceLevel: ComplianceLevelInfo | null = null;
 
   showRequestValidationModal: boolean = false;
+  /** Pending compliance validation (requested and not finished yet), if any. */
+  validationInProgress: { requestedAt: string | null } | null = null;
+  checkingValidationStatus = false;
   selectedISOS: any[] = [];
 
   get selfAtt(): any {
@@ -1608,7 +1619,7 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
         this.selfAttOriginalChar = JSON.parse(JSON.stringify(char));
         if (value) this.selfAttestationFile = { name: this.fileNameFromValue(value), url: value, id: char.id };
       } else if (name === 'Compliance:VC') {
-        this.complianceVCChar = JSON.parse(JSON.stringify(char));
+        this.setComplianceCredential(char);
       } else if (name.startsWith('Compliance:')) {
         this.complianceFiles.push({
           name: this.fileNameFromValue(value),
@@ -1619,6 +1630,16 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
         });
       }
     }
+  }
+
+  /**
+   * The compliance credential is issued by the compliance service. It is kept
+   * as is (and sent back untouched in each PATCH); only its level is read.
+   */
+  private setComplianceCredential(char: any): void {
+    this.complianceVCChar = char ? JSON.parse(JSON.stringify(char)) : null;
+    const token = this.complianceVCChar?.productSpecCharacteristicValue?.[0]?.value;
+    this.complianceLevel = complianceLevelInfo(extractComplianceLevelFromVcToken(token));
   }
 
   private newCharacteristicId(): string {
@@ -1660,11 +1681,37 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   canRequestValidation(): boolean {
-    return this.hasSelfAttestation() && !this.loading && !this.isUploading();
+    return this.hasSelfAttestation() && !this.loading && !this.isUploading()
+      && !this.checkingValidationStatus && !this.validationInProgress;
   }
 
   closeRequestValidationModal(){
     this.showRequestValidationModal = false;
+  }
+
+  /** The drawer sent the request, or the proxy said one is already in progress. */
+  onValidationRequested(requestedAt: string | null){
+    this.validationInProgress = { requestedAt };
+  }
+
+  /**
+   * Asks the proxy whether a validation of this spec is already in progress.
+   * A new spec cannot have one, so this is only needed for existing specs. If
+   * the check fails the button stays enabled: the proxy still rejects a
+   * duplicate request (409), which the drawer reports.
+   */
+  private loadComplianceValidationStatus(){
+    const specId = this.createdProdId;
+    if (!specId) return;
+    this.checkingValidationStatus = true;
+    this.prodSpecService.getComplianceValidationStatus(specId)
+      .pipe(takeUntil(this.destroy$), finalize(() => this.checkingValidationStatus = false))
+      .subscribe({
+        next: status => {
+          this.validationInProgress = status?.inProgress ? { requestedAt: status.requestedAt || null } : null;
+        },
+        error: error => console.error('There was an error while checking the compliance validation status!', error)
+      });
   }
 
   private complianceDocumentType(file: File): string | null {

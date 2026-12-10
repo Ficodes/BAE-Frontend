@@ -747,6 +747,41 @@
           <p class="text-sm text-offerings-muted-text mb-6">{{ 'CREATE_PROD_SPEC._compliance_desc' | translate }}</p>
 
           <div class="flex flex-col gap-4">
+            @if (validationInProgress) {
+              <!-- A validation was requested and has not finished yet -->
+              <div data-cy="complianceValidationInProgress" role="status" class="flex items-start gap-3 px-4 py-3 rounded-2xl border border-status-ready-border bg-status-ready-bg text-status-ready-text">
+                <svg class="w-6 h-6 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                </svg>
+                <div class="text-sm">
+                  <p class="font-semibold">{{ 'CREATE_PROD_SPEC._validation_in_progress_title' | translate }}</p>
+                  <p>
+                    @if (validationInProgress.requestedAt) {
+                      {{ 'CREATE_PROD_SPEC._validation_in_progress_desc_date' | translate: { date: (validationInProgress.requestedAt | date:'dd/MM/yyyy - HH:mm') } }}
+                    } @else {
+                      {{ 'CREATE_PROD_SPEC._validation_in_progress_desc' | translate }}
+                    }
+                  </p>
+                </div>
+              </div>
+            }
+            @if (complianceLevel) {
+              <!-- Compliance level reached (from the compliance credential) -->
+              <div data-cy="complianceLevel" class="rounded-2xl border border-offerings-border-strong bg-offerings-surface p-4 sm:px-6">
+                <div class="flex items-center gap-4">
+                  <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-100">
+                    <svg class="h-5 w-5 text-offerings-on-dark" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                    </svg>
+                  </div>
+                  <div>
+                    <p class="text-xs font-semibold uppercase tracking-[0.5px] text-offerings-muted-text">{{ 'CREATE_PROD_SPEC._compliance_level' | translate }}</p>
+                    <h3 class="text-lg font-bold text-offerings-text">{{ complianceLevel.nameKey | translate }}</h3>
+                    <p class="text-sm text-offerings-muted-text">{{ complianceLevel.descriptionKey | translate }}</p>
+                  </div>
+                </div>
+              </div>
+            }
             <!-- Self attestation template (download) -->
             <button type="button" (click)="downloadSelfAttestationTemplate()"
               class="flex items-center justify-between gap-2 w-full max-w-[400px] px-4 py-3 border border-offerings-border-strong rounded-2xl hover:bg-offerings-page transition-colors">
@@ -917,6 +952,7 @@
             </button>
             @if (isCurrentStep('compliance')) {
               <button data-cy="requestComplianceValidation" type="button" (click)="requestValidation()"
+                [title]="validationInProgress ? ('CREATE_PROD_SPEC._validation_in_progress_title' | translate) : ''"
                 [disabled]="!canRequestValidation()"
                 [ngClass]="!canRequestValidation() ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50/10'"
                 class="h-10 shrink-0 inline-flex items-center justify-center gap-2 px-5 border border-primary-100 rounded-lg text-sm font-semibold text-primary-100 transition-colors">
@@ -1293,6 +1329,7 @@
   [selfAtt]="selfAtt"
   [selectedISOS]="selectedISOS"
   [additionalISOS]="additionalISOS"
+  (validationRequested)="onValidationRequested($event)"
   (closeModal)="closeRequestValidationModal()">
 </request-validation-modal>
 
