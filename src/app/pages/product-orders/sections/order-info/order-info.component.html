@@ -1,4 +1,4 @@
-<div class="border-b border-gray-200 dark:border-gray-700 mb-2">
+<div [inert]="savingOrder" class="border-b border-gray-200 dark:border-gray-700 mb-2">
     <ul class="flex flex-wrap -mb-px text-sm font-medium text-center text-gray-500 dark:text-gray-400">
         <li class="me-2">
             <a data-cy="asCustomerTab" (click)="onRoleChange(buyerRole)"
@@ -28,7 +28,7 @@
 </div>
 
 <!-- FILTERS -->
-<div class="w-full h-fit mb-4 flex flex-col">
+<div [inert]="savingOrder" class="w-full h-fit mb-4 flex flex-col">
     <div class="flex w-full flex-col items-center lg:flex-row justify-between">
         <div class="p-8 w-full">
             <div class="flex flex-row mb-1">
@@ -186,7 +186,7 @@
               <span class="sr-only">Loading...</span>
             </div>
         } @else {
-                <div class="">
+                <div [inert]="savingOrder">
                     <!-- <h2 class="md:text-3xl lg:text-4xl font-bold text-primary-100 ml-4 dark:text-white m-4">{{ 'PROFILE._order_list' | translate }}</h2>
                     <hr class="h-px mr-4 ml-4 bg-primary-100 dark:bg-white border-0">-->
                         <div class="m-4 relative overflow-x-auto border border-primary-100 dark:border-secondary-50 sm:rounded-lg">
@@ -242,7 +242,7 @@
                                                 {{order?.orderDate | date:'EEEE, dd/MM/yy, HH:mm'}}
                                             </td>
                                             <td class="px-6 py-4 text-center align-middle">
-                                                <button data-cy="viewOrderDetails" (click)="toggleShowDetails(order);$event.stopPropagation();" type="button" class="text-white bg-primary-100 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-full text-sm p-2.5 text-center inline-flex items-center me-2">
+                                                <button data-cy="viewOrderDetails" [disabled]="orderActionsDisabled" (click)="toggleShowDetails(order);$event.stopPropagation();" type="button" class="text-white bg-primary-100 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-full text-sm p-2.5 text-center inline-flex items-center me-2">
                                                     <svg class="w-[18px] h-[18px] text-white" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 14">
                                                         <g stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
                                                             <path d="M10 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/>
@@ -301,7 +301,7 @@
 
         <!-- ORDER DETAILS modal -->
         @if (showOrderDetails){
-            <div id="order-details-modal" [ngClass]="showOrderDetails ? 'backdrop-blur-sm': ''" tabindex="-1" aria-hidden="true" class="flex justify-center overflow-y-auto overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 h-[calc(100%)] max-h-full shadow-2xl">
+            <div id="order-details-modal" [inert]="orderActionsDisabled" [ngClass]="showOrderDetails ? 'backdrop-blur-sm': ''" tabindex="-1" aria-hidden="true" class="flex justify-center overflow-y-auto overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 h-[calc(100%)] max-h-full shadow-2xl">
                 <div class="w-full md:w-3/4 lg:w-1/2 relative bg-secondary-50 dark:bg-secondary-100 border border-secondary-50 dark:border-gray-800 rounded-lg shadow bg-cover bg-right-bottom" (click)="$event.stopPropagation();">
                     <!-- Modal header -->
                     <div class="flex items-center justify-between p-2 rounded-t dark:border-gray-600 shadow-lg">
@@ -534,6 +534,7 @@
 
 <!-- Confirm Modal -->
 <div #confirmModal id="confirmModal" tabindex="-1" aria-hidden="true"
+     [attr.aria-busy]="savingOrder" (click)="$event.target === confirmModal && closeModal()"
      class="fixed top-0 left-0 right-0 z-50 hidden w-full p-4 overflow-x-hidden overflow-y-auto md:inset-0 h-[calc(100%-1rem)] max-h-full bg-black bg-opacity-50">
   <div class="relative w-full max-w-md max-h-full">
     <!-- Contenedor del modal -->
@@ -543,27 +544,34 @@
         <h3 class="text-xl font-semibold text-secondary-50 dark:text-white">
           Confirm Action
         </h3>
-        <button type="button" class="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900
-          rounded-lg text-sm w-8 h-8 ml-auto inline-flex justify-center items-center dark:hover:bg-gray-600
+        <button type="button" [disabled]="savingOrder" aria-label="Close" class="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900
+          disabled:opacity-50 rounded-lg text-sm w-8 h-8 ml-auto inline-flex justify-center items-center dark:hover:bg-gray-600
           dark:hover:text-white" (click)="closeModal()">
           ✖
         </button>
       </div>
       <!-- Cuerpo del modal -->
       <div class="p-6 text-center">
-        <p class="text-gray-500 dark:text-gray-300">
-          Are you sure you want to update this order item to <strong>{{ actionType }}</strong> status?
-        </p>
+        @if (savingOrder) {
+          <div role="progressbar" aria-label="Saving order" class="inline-flex items-center gap-2">
+            <span aria-hidden="true" class="h-4 w-4 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin"></span>
+            Saving…
+          </div>
+        } @else {
+          <p class="text-gray-500 dark:text-gray-300">
+            Are you sure you want to update this order item to <strong>{{ actionType }}</strong> status?
+          </p>
+        }
       </div>
       <!-- Botones de acción -->
       <div class="flex items-center p-6 space-x-4 border-t border-gray-200 rounded-b dark:border-gray-600">
-        <button data-cy="confirmActionBtn" type="button" (click)="confirmAction()"
-                class="text-white bg-blue-600 hover:bg-blue-800 focus:ring-4 focus:ring-blue-300 font-medium
+        <button data-cy="confirmActionBtn" type="button" [disabled]="orderActionsDisabled" (click)="confirmAction()"
+                class="disabled:opacity-50 text-white bg-blue-600 hover:bg-blue-800 focus:ring-4 focus:ring-blue-300 font-medium
           rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-500 dark:hover:bg-blue-700 dark:focus:ring-blue-800">
           Yes, Confirm
         </button>
-        <button data-cy="cancelActionBtn" type="button" (click)="closeModal()"
-                class="text-gray-500 bg-white border border-gray-300 focus:outline-none hover:bg-gray-100
+        <button data-cy="cancelActionBtn" type="button" [disabled]="savingOrder" (click)="closeModal()"
+                class="disabled:opacity-50 text-gray-500 bg-white border border-gray-300 focus:outline-none hover:bg-gray-100
           focus:ring-4 focus:ring-gray-200 font-medium rounded-lg text-sm px-5 py-2.5 dark:bg-gray-700
           dark:text-gray-300 dark:border-gray-500 dark:hover:bg-gray-600 dark:focus:ring-gray-600">
           Cancel
