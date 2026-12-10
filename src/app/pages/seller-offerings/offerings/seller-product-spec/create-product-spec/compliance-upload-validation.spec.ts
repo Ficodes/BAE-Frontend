@@ -128,8 +128,8 @@ describe('Compliance document uploads', () => {
 
       expect(component.uploadingCompliance).toBeTrue();
       expect(component.canSaveDraftProductSpec()).toBeFalse();
-      component.createProduct();
-      component.finishAsDraft();
+      component.finishProduct();
+      component.saveAndContinue();
       component.validateProduct();
       component.confirmLeave();
       component.requestValidation();

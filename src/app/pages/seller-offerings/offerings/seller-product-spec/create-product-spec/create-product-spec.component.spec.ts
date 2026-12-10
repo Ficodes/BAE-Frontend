@@ -5,7 +5,8 @@ import { TranslateModule } from '@ngx-translate/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { RouterTestingModule } from '@angular/router/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { environment } from 'src/environments/environment';
 import { ProductSpecServiceService } from 'src/app/services/product-spec-service.service';
 import { AttachmentServiceService } from 'src/app/services/attachment-service.service';
 import { EventMessageService } from 'src/app/services/event-message.service';
@@ -348,13 +349,35 @@ describe('CreateProductSpecComponent', () => {
     const serviceIndex = component.steps.indexOf((component as any).stepLabels.service);
 
     expect(component.isOptionalStep(configIndex)).toBeTrue();
+    component.isEditMode = true;
     expect(component.canNavigate(serviceIndex)).toBeTrue();
+  });
+
+  it('should not let the stepper jump to steps not reached yet when creating', () => {
+    spyOn(prodSpecService, 'postProdSpec').and.callThrough();
+    component.productImageRef = {
+      name: 'Profile Picture',
+      url: 'https://example.test/image.png',
+      attachmentType: 'image/png'
+    };
+    component.generalForm.patchValue({ name: 'Product', description: 'Product overview' });
+    component.howItWorks = 'How it works';
+    component.currentStep = 0;
+    component.highestStep = 1;
+
+    const configIndex = component.steps.indexOf((component as any).stepLabels.config);
+    expect(component.canNavigate(1)).toBeTrue();
+    expect(component.canNavigate(configIndex)).toBeFalse();
+
+    component.handleStepClick(configIndex);
+    expect(component.currentStep).toBe(0);
+    expect(prodSpecService.postProdSpec).not.toHaveBeenCalled();
   });
 
   it('should not open the ready modal when creating without a product image', () => {
     component.generalForm.patchValue({ name: 'Product' });
 
-    component.createProduct();
+    component.finishProduct();
 
     expect(component.showSuccessModal).toBeFalse();
     expect(component.productImageTouched).toBeTrue();
@@ -399,28 +422,31 @@ describe('CreateProductSpecComponent', () => {
     expect(patch.resourceSpecification[1].href).toBe('resource-without-id');
   });
 
-  it('should call update with the update patch and no create defaults', () => {
+  it('should call update with the update patch and no create defaults when saving a step in edit mode', () => {
     const updateSpy = spyOn(prodSpecService, 'updateProdSpec').and.returnValue(of({}));
     component.prod = {
       id: 'prod-1',
       name: 'Product',
-      description: '',
+      description: 'Overview',
       version: '2.5',
       brand: 'Existing brand',
-      productNumber: 'PN-9'
+      productNumber: 'PN-9',
+      attachment: [{ name: 'Profile Picture', url: 'https://example.test/image.png', attachmentType: 'image/png' }]
     };
     component.ngOnInit();
+    component.howItWorks = 'How it works';
     component.generalForm.patchValue({ name: 'Updated product' });
 
-    component.validateProduct();
+    component.saveAndContinue();
 
     const body = updateSpy.calls.mostRecent().args[0] as any;
     expect(updateSpy).toHaveBeenCalledWith(jasmine.any(Object), 'prod-1');
     expect(body.name).toBe('Updated product');
-    expect(body.lifecycleStatus).toBe('Launched');
+    expect(body.lifecycleStatus).toBeUndefined();
     expect(body.version).toBeUndefined();
     expect(body.brand).toBeUndefined();
     expect(body.productNumber).toBeUndefined();
+    expect(component.currentStep).toBe(1);
   });
 
   it('should leave directly when leaving product spec creation without draft data', () => {
@@ -508,5 +534,307 @@ describe('CreateProductSpecComponent', () => {
     eventMessage.emitLeaveProductSpecEditorRequest();
 
     expect(component.showLeaveModal).toBeTrue();
+  });
+
+  describe('step by step saving', () => {
+    const IMAGE = { name: 'Profile Picture', url: 'https://example.test/image.png', attachmentType: 'image/png' };
+
+    function stepIndex(key: string): number {
+      return component.steps.indexOf((component as any).stepLabels[key]);
+    }
+
+    function fillMandatoryInfo() {
+      component.generalForm.patchValue({ name: 'Product', description: 'Overview' });
+      component.productImageRef = { ...IMAGE };
+      component.howItWorks = 'How it works';
+    }
+
+    function savedSpec(body: any, extra: any = {}) {
+      return {
+        ...body,
+        id: 'prod-1',
+        href: 'urn:prod-1',
+        lastUpdate: '2026-12-10T10:00:00Z',
+        relatedParty: [{ id: 'party-1', role: 'Seller', name: 'Filled by the backend' }],
+        ...extra
+      };
+    }
+
+    function respondToPost() {
+      return spyOn(prodSpecService, 'postProdSpec').and.callFake((body: any) => of(savedSpec(body)) as any);
+    }
+
+    function persistAfterMandatorySteps() {
+      fillMandatoryInfo();
+      component.currentStep = stepIndex('details');
+      component.saveAndContinue();
+    }
+
+    it('should not store anything when continuing from the general info step', () => {
+      const post = spyOn(prodSpecService, 'postProdSpec');
+      fillMandatoryInfo();
+
+      component.saveAndContinue();
+
+      expect(post).not.toHaveBeenCalled();
+      expect(component.currentStep).toBe(1);
+      expect(component.isPersisted).toBeFalse();
+      expect(component.stepRequiresSave()).toBeTrue();
+    });
+
+    it('should create the spec as Active when the mandatory steps are saved', () => {
+      const post = respondToPost();
+      const stats = spyOn(eventMessage, 'emitProviderStatsTransition');
+      const back = spyOn(eventMessage, 'emitSellerProductSpec');
+
+      persistAfterMandatorySteps();
+
+      expect(post).toHaveBeenCalledOnceWith(jasmine.objectContaining({ name: 'Product', lifecycleStatus: 'Active' }) as any);
+      expect(component.isPersisted).toBeTrue();
+      expect(component.prod.relatedParty[0].name).toBe('Filled by the backend');
+      expect(component.currentStep).toBe(stepIndex('details') + 1);
+      expect(stats).toHaveBeenCalledWith({ entity: 'productSpecification', previousLifecycleStatus: null, nextLifecycleStatus: 'Active' });
+      expect(back).not.toHaveBeenCalled();
+    });
+
+    it('should patch the saved spec on later steps without backend managed fields', () => {
+      respondToPost();
+      const update = spyOn(prodSpecService, 'updateProdSpec').and.callFake((body: any) => of(savedSpec(body)) as any);
+      persistAfterMandatorySteps();
+      component.faqs = [{ question: 'Q', answer: 'A', expanded: false }];
+
+      component.saveAndContinue();
+
+      expect(update).toHaveBeenCalledTimes(1);
+      const [body, id] = update.calls.mostRecent().args as any[];
+      expect(id).toBe('prod-1');
+      expect(body.description).toContain('data-q="Q"');
+      for (const key of ['id', 'href', 'lastUpdate', 'relatedParty', 'lifecycleStatus', 'version', 'brand']) {
+        expect(body[key]).withContext(key).toBeUndefined();
+      }
+    });
+
+    it('should skip the request when nothing changed since the last save', () => {
+      respondToPost();
+      const update = spyOn(prodSpecService, 'updateProdSpec').and.callFake((body: any) => of(savedSpec(body)) as any);
+      persistAfterMandatorySteps();
+      const step = component.currentStep;
+
+      component.saveAndContinue();
+
+      expect(update).not.toHaveBeenCalled();
+      expect(component.currentStep).toBe(step + 1);
+    });
+
+    it('should stay on the step when the save fails', () => {
+      spyOn(prodSpecService, 'postProdSpec').and.returnValue(throwError(() => ({ error: { error: 'Boom' } })) as any);
+      fillMandatoryInfo();
+      component.currentStep = stepIndex('details');
+
+      component.saveAndContinue();
+
+      expect(component.currentStep).toBe(stepIndex('details'));
+      expect(component.isPersisted).toBeFalse();
+      expect(component.showError).toBeTrue();
+      expect(component.loading).toBeFalse();
+    });
+
+    it('should keep characteristic ids stable across saves', () => {
+      respondToPost();
+      const update = spyOn(prodSpecService, 'updateProdSpec').and.callFake((body: any) => of(savedSpec(body)) as any);
+      component.selfAttestationFile = { name: 'self.pdf', url: 'https://files.test/self.pdf' };
+      persistAfterMandatorySteps();
+      const postedChar = (prodSpecService.postProdSpec as jasmine.Spy).calls.mostRecent().args[0]
+        .productSpecCharacteristic.find((char: any) => char.name === 'Compliance:SelfAtt');
+      component.faqs = [{ question: 'Q', answer: 'A', expanded: false }];
+
+      component.saveAndContinue();
+
+      const patchedChar = update.calls.mostRecent().args[0].productSpecCharacteristic
+        .find((char: any) => char.name === 'Compliance:SelfAtt');
+      expect(postedChar.id).toMatch(/^urn:ngsi-ld:characteristic:/);
+      expect(patchedChar.id).toBe(postedChar.id);
+    });
+
+    it('should save the last step and ask whether to validate', () => {
+      respondToPost();
+      persistAfterMandatorySteps();
+      component.currentStep = component.steps.length - 1;
+
+      component.finishProduct();
+
+      expect(component.showSuccessModal).toBeTrue();
+      expect(component.canValidateProduct()).toBeTrue();
+    });
+
+    it('should only send the lifecycle status when validating from the modal', () => {
+      respondToPost();
+      const update = spyOn(prodSpecService, 'updateProdSpec').and.returnValue(of({}) as any);
+      const stats = spyOn(eventMessage, 'emitProviderStatsTransition');
+      const back = spyOn(eventMessage, 'emitSellerProductSpec');
+      persistAfterMandatorySteps();
+      component.currentStep = component.steps.length - 1;
+      component.finishProduct();
+
+      component.validateProduct();
+
+      expect(update).toHaveBeenCalledOnceWith({ lifecycleStatus: 'Launched' }, 'prod-1');
+      expect(stats).toHaveBeenCalledWith({ entity: 'productSpecification', previousLifecycleStatus: 'Active', nextLifecycleStatus: 'Launched' });
+      expect(back).toHaveBeenCalledWith(true);
+    });
+
+    it('should go back to the list without requests when choosing later', () => {
+      respondToPost();
+      const update = spyOn(prodSpecService, 'updateProdSpec');
+      const toast = spyOn(eventMessage, 'emitSpecCreated');
+      const back = spyOn(eventMessage, 'emitSellerProductSpec');
+      persistAfterMandatorySteps();
+      component.currentStep = component.steps.length - 1;
+      component.finishProduct();
+
+      component.closeReadyModal();
+
+      expect(update).not.toHaveBeenCalled();
+      expect(component.showSuccessModal).toBeFalse();
+      expect(toast).toHaveBeenCalledWith('CREATE_PROD_SPEC._draft_saved');
+      expect(back).toHaveBeenCalledWith(true);
+    });
+
+    it('should not offer validation when finishing the edit of a validated spec', () => {
+      spyOn(prodSpecService, 'updateProdSpec').and.callFake((body: any) => of(savedSpec(body, { lifecycleStatus: 'Launched' })) as any);
+      const back = spyOn(eventMessage, 'emitSellerProductSpec');
+      component.prod = { id: 'prod-1', name: 'Product', description: 'Overview', lifecycleStatus: 'Launched', attachment: [IMAGE] };
+      component.ngOnInit();
+      component.howItWorks = 'How it works';
+      component.currentStep = component.steps.length - 1;
+
+      component.finishProduct();
+
+      expect(component.showSuccessModal).toBeFalse();
+      expect(back).toHaveBeenCalledWith(true);
+    });
+
+    it('should leave an opened spec directly when nothing changed and warn otherwise', () => {
+      const back = spyOn(eventMessage, 'emitSellerProductSpec');
+      component.prod = { id: 'prod-1', name: 'Product', description: 'Overview', attachment: [IMAGE] };
+      component.ngOnInit();
+
+      component.onBackClick();
+      expect(back).toHaveBeenCalledWith(true);
+      expect(component.showLeaveModal).toBeFalse();
+
+      back.calls.reset();
+      component.generalForm.patchValue({ name: 'Renamed' });
+      component.onBackClick();
+      expect(back).not.toHaveBeenCalled();
+      expect(component.showLeaveModal).toBeTrue();
+    });
+
+    it('should save pending changes when leaving a saved spec', () => {
+      respondToPost();
+      const update = spyOn(prodSpecService, 'updateProdSpec').and.callFake((body: any) => of(savedSpec(body)) as any);
+      const back = spyOn(eventMessage, 'emitSellerProductSpec');
+      persistAfterMandatorySteps();
+      component.faqs = [{ question: 'Q', answer: 'A', expanded: false }];
+      component.onBackClick();
+      expect(component.showLeaveModal).toBeTrue();
+
+      component.confirmLeave();
+
+      expect(update).toHaveBeenCalledTimes(1);
+      expect(back).toHaveBeenCalledWith(true);
+    });
+
+    it('should only navigate with the stepper in edit mode', () => {
+      const update = spyOn(prodSpecService, 'updateProdSpec');
+      component.prod = { id: 'prod-1', name: 'Product', description: 'Overview', attachment: [IMAGE] };
+      component.ngOnInit();
+      component.howItWorks = 'How it works';
+      component.generalForm.patchValue({ name: 'Renamed' });
+
+      component.handleStepClick(stepIndex('faqs'));
+
+      expect(update).not.toHaveBeenCalled();
+      expect(component.currentStep).toBe(stepIndex('faqs'));
+    });
+
+    it('should move forward to an already reached step without saving in create mode', () => {
+      const post = respondToPost();
+      fillMandatoryInfo();
+      component.currentStep = stepIndex('details');
+      component.highestStep = stepIndex('faqs');
+
+      component.handleStepClick(stepIndex('faqs'));
+
+      expect(post).not.toHaveBeenCalled();
+      expect(component.currentStep).toBe(stepIndex('faqs'));
+    });
+
+    it('should ignore stepper clicks on steps not reached yet in create mode', () => {
+      const post = respondToPost();
+      fillMandatoryInfo();
+      component.currentStep = stepIndex('details');
+      component.highestStep = stepIndex('details');
+
+      component.handleStepClick(stepIndex('faqs'));
+
+      expect(post).not.toHaveBeenCalled();
+      expect(component.currentStep).toBe(stepIndex('details'));
+    });
+
+    describe('with DSP enabled', () => {
+      let originalDsp: boolean;
+
+      beforeEach(() => {
+        originalDsp = (environment as any).DSP_ENABLED;
+        (environment as any).DSP_ENABLED = true;
+        component.DATA_SPACE_ENABLED = true;
+        component.steps = (component as any).getFormSteps();
+      });
+
+      afterEach(() => {
+        (environment as any).DSP_ENABLED = originalDsp;
+      });
+
+      it('should create the external id once, when the spec is marked as DSP compatible', () => {
+        respondToPost();
+        const update = spyOn(prodSpecService, 'updateProdSpec').and.callFake((body: any) => of(savedSpec(body)) as any);
+        component.generalForm.patchValue({ dspCompatible: true });
+        const externalId = component.dspExternalId;
+        expect(externalId).toBeTruthy();
+
+        persistAfterMandatorySteps();
+        component.faqs = [{ question: 'Q', answer: 'A', expanded: false }];
+        component.saveAndContinue();
+
+        const posted = (prodSpecService.postProdSpec as jasmine.Spy).calls.mostRecent().args[0];
+        expect(posted.externalId).toBe(externalId);
+        expect(update.calls.mostRecent().args[0].externalId).toBe(externalId);
+      });
+
+      it('should save before the dataspace configuration is filled in, without config characteristics', () => {
+        const post = respondToPost();
+        component.generalForm.patchValue({ dspCompatible: true });
+
+        persistAfterMandatorySteps();
+
+        const chars = post.calls.mostRecent().args[0].productSpecCharacteristic;
+        expect(chars.some((char: any) => char.valueType === 'upstreamAddress')).toBeFalse();
+        expect(component.canValidateProduct()).toBeFalse();
+      });
+
+      it('should block saving while the dataspace configuration is partially filled', () => {
+        const post = respondToPost();
+        component.generalForm.patchValue({ dspCompatible: true });
+        component.dspConfigForm.patchValue({ upstreamAddress: 'https://upstream.test' });
+        fillMandatoryInfo();
+        component.currentStep = stepIndex('details');
+
+        component.saveAndContinue();
+
+        expect(post).not.toHaveBeenCalled();
+        expect(component.currentStep).toBe(stepIndex('dataspace'));
+      });
+    });
   });
 });

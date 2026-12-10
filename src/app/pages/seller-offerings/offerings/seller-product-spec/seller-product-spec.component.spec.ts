@@ -181,11 +181,37 @@ describe('SellerProductSpecComponent', () => {
       return `Reason: ${params.reason}`;
     });
 
-    component.validateProd({ id: 'prod-6' });
+    component.validateProd(validatableSpec());
 
     expect(emitSpy).toHaveBeenCalledWith(
       `There was an error while validating the product!\nReason: ${proxyReason}`,
       'error'
     );
+  });
+
+  function validatableSpec(extra: any = {}): any {
+    return {
+      id: 'prod-6',
+      name: 'Product',
+      lifecycleStatus: 'Active',
+      description: 'Overview\n<!--dome:details:start-->\n<section data-dome-section="how-it-works" data-text="It works"></section>\n<!--dome:details:end-->',
+      attachment: [{ name: 'Profile Picture', url: 'https://files.test/image.png', attachmentType: 'image/png' }],
+      ...extra
+    };
+  }
+
+  it('should mark an Active spec as ready to be validated only when its mandatory info is saved', () => {
+    expect(component.rowStatusBadge(validatableSpec()).text).toBe('Ready to be validated');
+    expect(component.rowStatusBadge(validatableSpec({ productSpecCharacteristic: [] })).text).toBe('Ready to be validated');
+    expect(component.rowStatusBadge(validatableSpec({ attachment: [], productSpecCharacteristic: [{ name: 'Speed' }] })).text).toBe('Not completed');
+    expect(component.rowStatusBadge(validatableSpec({ lifecycleStatus: 'Launched' })).text).toBe('Validated');
+  });
+
+  it('should not validate an incomplete spec from the list', () => {
+    const update = spyOn(productSpecService, 'updateProdSpec');
+
+    component.validateProd(validatableSpec({ description: 'Overview only' }));
+
+    expect(update).not.toHaveBeenCalled();
   });
 });
