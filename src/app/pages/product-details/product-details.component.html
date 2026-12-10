@@ -279,7 +279,7 @@
                   <div class="flex items-start justify-between gap-4">
                     <h3 [ngClass]="{'break-all': hasLongWord(char.name, 20), 'break-words': !hasLongWord(char.name, 20)}"
                       class="text-[18px] font-bold text-secondary-100 dark:text-offerings-on-dark break-words">{{char.name}}</h3>
-                    @if (isOptionalCharacteristic(char)) {
+                    @if (char.optional) {
                       <span class="shrink-0 inline-flex items-center rounded-md bg-secondary-50 dark:bg-secondary-200 px-2 py-1 text-xs font-medium text-primary-100 dark:text-primary-50 border border-offerings-dashed-border dark:border-secondary-200">
                         {{ 'PRODUCT_DETAILS._optional' | translate }}
                       </span>
@@ -289,7 +289,7 @@
                     <markdown [ngClass]="{'break-all': hasLongWord(char.description, 20), 'break-words': !hasLongWord(char.description, 20)}"
                       class="mt-2 block text-[13px] leading-[20px] text-offerings-description-text dark:text-offerings-on-dark-body" [data]="char.description"></markdown>
                   }
-                  @if (char.productSpecCharacteristicValue?.length > 0) {
+                  @if (char.productSpecCharacteristicValue?.length) {
                     <div class="mt-4 flex flex-col gap-2">
                       @if (isBooleanCharacteristic(char)) {
                         <div class="flex items-center gap-2">
@@ -315,7 +315,7 @@
                               } @else {
                                 <span [title]="getCharacteristicRangeLabel(val)" class="block text-sm text-offerings-description-text dark:text-offerings-on-dark-body break-all">{{ getCharacteristicRangePreview(val) }}</span>
                               }
-                              @if(val?.isDefault && val.value !== undefined && val.value !== null && char.productSpecCharacteristicValue.length > 1) {
+                              @if(val?.isDefault && val.value !== undefined && val.value !== null && $count > 1) {
                                 <span class="mt-1 inline-flex items-center text-[11px] font-medium text-primary-100 dark:text-primary-50">
                                   {{ 'PRODUCT_DETAILS._default' | translate }}
                                 </span>
