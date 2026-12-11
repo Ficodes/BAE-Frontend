@@ -20,7 +20,7 @@ describe('/my-offerings',{
         loginAcc()
     })
 
-    it('should create a offering correctly', () => {
+    it('should create a quoted offer', () => {
 
         const newCatalog = { id: 'test', href: 'test',name: 'catalogTest', description: '', lifecycleStatus: 'Launched', relatedParty: [{
             id: local_items.partyId,
@@ -44,9 +44,16 @@ describe('/my-offerings',{
         fillGeneralInfo(productOffering, productSpec, newCatalog)
         fillCategory(category_dft)
         fillTermsAndConditions('description test')
-        selectFreePricing()
+        cy.getBySel('offerKinds').children('button').should('have.length', 2)
+        cy.getBySel('offerKind-online').should('be.visible')
+        cy.getBySel('offerKind-tailored').click()
+        cy.getBySel('addPricePlan').click()
+        cy.getBySel('ppName').type('Custom quote')
+        cy.getBySel('ppSave').click()
+        cy.getBySel('offerNext').click()
         fillProcurementAndSubmit()
 
+        cy.wait('@offPricePOST').its('request.body.priceType').should('eq', 'custom')
         cy.wait('@offPOST').then((interception) => {
             const payload = interception.request.body
             expect(payload).to.have.property('name', productOffering.name).and.be.a('string')
@@ -341,19 +348,11 @@ const interceptors = (productSpec:any, productOfferingPOST:any, newCatalog:any, 
                 body: offPricePOST.usage
             })
         }).as('usageGET')
-        cy.intercept({method: 'POST', url: '**/catalog/productOfferingPrice'}, (req) => {
-            const id = `urn:ngsi-ld:product-offering-price:${priceCreateCalls++}`
-            req.reply({
-                statusCode: 201,
-                body: {
-                    ...req.body,
-                    id,
-                    href: id
-                }
-            })
-        }).as('offPricePOST')
-
     }
+    cy.intercept({method: 'POST', url: '**/catalog/productOfferingPrice'}, (req) => {
+        const id = `urn:ngsi-ld:product-offering-price:${priceCreateCalls++}`
+        req.reply({ statusCode: 201, body: { ...req.body, id, href: id } })
+    }).as('offPricePOST')
 
 }
 
@@ -389,15 +388,10 @@ const fillTermsAndConditions = (description: string) => {
     cy.getBySel('offerNext').click()
 }
 
-const selectFreePricing = () => {
-    cy.contains('button.plan-card', 'Free').click()
-    cy.getBySel('offerNext').click()
-}
-
 const addOnlinePaidPricePlan = (pricePlan:any, priceComponent:PriceComponent) => {
-    cy.contains('button.plan-card', 'Online paid price').click()
-    cy.getBySel('addPricePlan').first().click()
-    cy.contains('button.plan-card', 'Flex plan').click()
+    cy.getBySel('offerKind-online').click()
+    cy.getBySel('addPricePlan').click()
+    cy.getBySel('flexPlanType').click()
     cy.getBySel('selectPlanTypeContinue').click()
 
     cy.getBySel('paidName').type(pricePlan.name)

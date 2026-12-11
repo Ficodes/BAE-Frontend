@@ -168,8 +168,7 @@ export class OfferComponent implements OnInit, OnDestroy {
   categoryHelpMessage: WorkspaceInfoMessageConfig | null = null;
 
   selectedPriceTier: '' | 'free' | 'tailored' | 'online' = '';
-  readonly priceTiers: { id: 'free' | 'tailored' | 'online', titleKey: string, descKey: string }[] = [
-    { id: 'free', titleKey: 'CREATE_OFFER._price_tier_free', descKey: 'CREATE_OFFER._price_tier_free_desc' },
+  readonly priceTiers: { id: 'tailored' | 'online', titleKey: string, descKey: string }[] = [
     { id: 'tailored', titleKey: 'CREATE_OFFER._price_tier_tailored', descKey: 'CREATE_OFFER._price_tier_tailored_desc' },
     { id: 'online', titleKey: 'CREATE_OFFER._price_tier_online', descKey: 'CREATE_OFFER._price_tier_online_desc' }
   ];
@@ -433,7 +432,7 @@ export class OfferComponent implements OnInit, OnDestroy {
   }
 
   private isPriceStepValid(): boolean {
-    if (this.selectedPriceTier === 'free') return true;
+    if (this.selectedPriceTier === 'free') return this.formType === 'update';
     if (this.selectedPriceTier === 'tailored') return this.tailoredPricePlans.length > 0;
     if (this.selectedPriceTier === 'online') return this.onlinePaidPricePlans.length > 0;
     return false;
@@ -460,7 +459,7 @@ export class OfferComponent implements OnInit, OnDestroy {
     return this.steps[this.currentStep] === this.stepLabels[key];
   }
 
-  private stepKeyAt(index: number): OfferStepKey | null {
+  stepKeyAt(index: number): OfferStepKey | null {
     const label = this.steps[index];
     return (Object.keys(this.stepLabels) as OfferStepKey[])
       .find(key => this.stepLabels[key] === label) || null;
@@ -968,7 +967,7 @@ export class OfferComponent implements OnInit, OnDestroy {
     return [];
   }
 
-  selectPriceTier(id: 'free' | 'tailored' | 'online'): void {
+  selectPriceTier(id: 'tailored' | 'online'): void {
     if (this.selectedPriceTier === id) return;
     if (this.currentTierPricePlans.length > 0) {
       return;
@@ -2700,7 +2699,8 @@ export class OfferComponent implements OnInit, OnDestroy {
     } else if (this.pricePlans.some((p: any) => p.paymentOnline)) {
       this.selectedPriceTier = 'online';
     } else {
-      this.selectedPriceTier = 'free';
+      // Preserve the pricing of existing offers when editing their other details.
+      this.selectedPriceTier = this.formType === 'update' ? 'free' : '';
     }
   }
 
