@@ -2209,6 +2209,40 @@ describe('OfferComponent', () => {
       }), 'plan-1');
     });
 
+    it('should not store an untouched plan again after opening and saving it in the plan form', async () => {
+      persisted();
+      echoPatch();
+      let created = 0;
+      const postPrice = spyOn(api, 'postOfferingPrice').and.callFake((body: any) => of({ id: `price-${++created}`, name: body.name }));
+      const updatePrice = spyOn(api, 'updateOfferingPrice').and.callFake((body: any, id: string) => of({ id, name: body.name }));
+      component.productOfferForm.patchValue({ pricePlans: [{
+        id: 'temp-id:1', name: 'Paid', description: 'Plan', currency: 'EUR', priceType: 'one time',
+        paymentOnline: true, lifecycleStatus: 'Active', planSubType: 'flex',
+        productProfile: { selectedValues: [] }, forbiddenCharacteristic: [],
+        priceComponents: [{ id: 'temp-id:c1', name: 'Setup', price: 10, priceType: 'one time',
+          discountValue: 5, discountUnit: 'percentage', discountDuration: 1, discountDurationUnit: 'month' }]
+      }] });
+      await (component as any).saveOffer(() => {});
+      const createdCalls = postPrice.calls.count();
+
+      // Open the stored plan in the plan form and save it without changes
+      component.startEditPaidPricePlan(component.productOfferForm.get('pricePlans')?.value[0]);
+      component.savePaidPricePlan();
+      await (component as any).saveOffer(() => {});
+      expect(postPrice.calls.count()).toBe(createdCalls);
+      expect(updatePrice).not.toHaveBeenCalled();
+
+      // Add a component: only the new one is created and the plan updated
+      component.startEditPaidPricePlan(component.productOfferForm.get('pricePlans')?.value[0]);
+      component.paidPriceComponents = [...component.paidPriceComponents, { id: 'temp-id:c2', name: 'Monthly', price: 5, priceType: 'one time' }];
+      component.savePaidPricePlan();
+      await (component as any).saveOffer(() => {});
+
+      expect(postPrice.calls.count()).toBe(createdCalls + 1);
+      expect(updatePrice).toHaveBeenCalledTimes(1);
+      expect(updatePrice.calls.mostRecent().args[1]).toBe('price-3');
+    });
+
     it('should not update the unchanged components of a changed plan', async () => {
       const component1 = {
         id: 'comp-1', name: 'Fee', price: 10, priceType: 'one time',

@@ -3146,15 +3146,49 @@ export class OfferComponent implements OnInit, OnDestroy {
   }
 
   /** Serializable copy of a plan, used to detect changes since its last save. */
+  /**
+   * What is stored for a plan, to detect changes since its last save. Only the data sent to
+   * the API counts: editing a plan adds UI fields (sub type, normalized components) that
+   * must not make an untouched plan look changed.
+   */
   private planSnapshot(plan: any): string {
     const productProfile = plan?.productProfile instanceof FormGroup
       ? plan.productProfile.getRawValue()
       : plan?.productProfile;
-    return JSON.stringify({ ...plan, productProfile: productProfile ?? null });
+    const currency = plan?.currency || 'EUR';
+    return JSON.stringify({
+      name: plan?.name ?? null,
+      description: plan?.description ?? null,
+      lifecycleStatus: plan?.lifecycleStatus ?? null,
+      priceType: plan?.priceType ?? null,
+      isBundle: plan?.isBundle ?? null,
+      currency,
+      forbiddenCharacteristic: this.getPlanForbiddenCharacteristics(plan),
+      productProfile: productProfile?.selectedValues ?? null,
+      components: this.expandPriceComponentsForApi(plan?.priceComponents || [])
+        .map((component: any) => [component?.id ?? null, this.componentSnapshot(component, currency)])
+    });
   }
 
+  /** The data sent to the API for a price component (see createPriceComponent). */
   private componentSnapshot(component: any, currency: string): string {
-    return JSON.stringify({ component, currency });
+    const value = component?.newValue || component;
+    const recurring = ['recurring', 'recurring-prepaid'].includes(value?.priceType);
+    const usage = value?.priceType === 'usage';
+    const hasDiscount = value?.discountValue != null;
+    return JSON.stringify({
+      name: value?.name ?? null,
+      description: value?.description ?? null,
+      lifecycleStatus: value?.lifecycleStatus ?? 'Active',
+      priceType: value?.priceType ?? null,
+      price: value?.price ?? null,
+      currency,
+      recurringPeriod: recurring ? value?.recurringPeriod ?? null : null,
+      usageUnit: usage ? value?.usageUnit ?? null : null,
+      usageSpecId: usage ? value?.usageSpecId ?? null : null,
+      selectedCharacteristic: value?.selectedCharacteristic ?? null,
+      discount: hasDiscount ? [value.discountValue, value.discountUnit ?? null, value.discountDuration ?? null, value.discountDurationUnit ?? null] : null
+    });
   }
 
   private rememberSavedPlan(plan: any): void {
