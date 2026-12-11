@@ -121,6 +121,7 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
 
   availableServiceSpecs: any[] = [];
   availableResourceSpecs: any[] = [];
+  private specListRequest = { service: 0, resource: 0 };
   linkedServiceSpecIds: string[] = [];
   linkedResourceSpecIds: string[] = [];
   serviceDropdownOpen: boolean = false;
@@ -277,7 +278,8 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
   ngOnInit() {
     this.steps = this.getFormSteps();
     this.initPartyInfo();
-    this.loadValidatedSpecs();
+    this.loadValidatedSpecs('service');
+    this.loadValidatedSpecs('resource');
     if(this.prod){
       this.isEditMode = true;
       this.createdProdId = this.prod.id;
@@ -339,6 +341,8 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   ngOnDestroy(){
+    this.specListRequest.service++;
+    this.specListRequest.resource++;
     document.body.style.overflow = '';
     this.destroy$.next();
     this.destroy$.complete();
@@ -1909,16 +1913,35 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
     return 'text-offerings-body';
   }
 
-  async loadValidatedSpecs(){
+  @HostListener('document:visibilitychange')
+  refreshCurrentSpecList(){
+    if (document.visibilityState !== 'visible') return;
+    if (this.isCurrentStep('service')) this.loadValidatedSpecs('service');
+    if (this.isCurrentStep('resource')) this.loadValidatedSpecs('resource');
+  }
+
+  private async loadValidatedSpecs(kind: 'service' | 'resource'){
+    const request = ++this.specListRequest[kind];
+    const isService = kind === 'service';
     try {
-      const services = await this.servSpecService.getServiceSpecByUser(0, ['Launched'], this.partyId, undefined);
-      this.availableServiceSpecs = Array.isArray(services) ? services : [];
-    } catch { this.availableServiceSpecs = []; }
-    try {
-      const resources = await this.resSpecService.getResourceSpecByUser(0, ['Launched'], this.partyId);
-      this.availableResourceSpecs = Array.isArray(resources) ? resources : [];
-    } catch { this.availableResourceSpecs = []; }
-    this.cdr.detectChanges();
+      const specs = isService
+        ? await this.servSpecService.getServiceSpecByUser(0, ['Launched'], this.partyId, '-lastUpdate')
+        : await this.resSpecService.getResourceSpecByUser(0, ['Launched'], this.partyId, '-lastUpdate');
+      if (request !== this.specListRequest[kind] || !Array.isArray(specs)) return;
+
+      const selectedIds = isService ? this.linkedServiceSpecIds : this.linkedResourceSpecIds;
+      const previous = isService ? this.availableServiceSpecs : this.availableResourceSpecs;
+      const original = isService ? this.prod?.serviceSpecification : this.prod?.resourceSpecification;
+      const options = new Map(specs.map(spec => [spec.id, spec]));
+      for (const spec of [...previous, ...(original || [])]) {
+        if (spec?.id && selectedIds.includes(spec.id) && !options.has(spec.id)) options.set(spec.id, spec);
+      }
+      if (isService) this.availableServiceSpecs = Array.from(options.values());
+      else this.availableResourceSpecs = Array.from(options.values());
+      this.cdr.detectChanges();
+    } catch {
+      // Keep the current options and their selection when a refresh fails.
+    }
   }
 
   openServiceDropdown(event: Event){

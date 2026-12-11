@@ -363,7 +363,9 @@ const fillGeneralInfo = (productOffering: any, productSpec: any, catalog: any) =
     cy.wait('@defaultCatalog').its('response.statusCode').should('eq', 200)
     cy.wait('@defaultCategory').its('response.statusCode').should('eq', 200)
     cy.getBySel('offerName').type(productOffering.name)
+    cy.getBySel('prodSpecTrigger').click()
     cy.get('#prodSpecSelect').should('be.enabled').select(productSpec.id)
+    cy.getBySel('prodSpecTrigger').trigger('keydown', { key: 'Escape' })
     cy.wait('@productSpecDetail').its('response.statusCode').should('eq', 200)
     cy.get('#prodSpecSelect').should('have.value', productSpec.id)
     cy.getBySel('offerCatalogSelect').select(catalog.id)
@@ -414,7 +416,9 @@ const addOnlinePaidPricePlan = (pricePlan:any, priceComponent:PriceComponent) =>
     else if (priceComponent.usageInput){
         cy.wait('@usageGET')
         cy.getBySel('pcUsageSpec').select(priceComponent.usageInput[0])
-        cy.getBySel('pcMetric').select(priceComponent.usageInput[1])
+        const metric = priceComponent.usageInput[1]
+        cy.getBySel('pcMetric').click()
+        cy.getBySel('pcMetricOption').filter((_, option) => (option as HTMLInputElement).value === metric).click()
     }
     cy.getBySel('pcSave').click()
     cy.getBySel('ppSave').should('not.be.disabled').click()
