@@ -37,7 +37,7 @@ describe('SellerUsageSpecComponent', () => {
   }
 
   beforeEach(async () => {
-    usageService = jasmine.createSpyObj('UsageServiceService', ['getUsageSpecs', 'updateUsageSpec', 'resetFilteredPaginationToken']);
+    usageService = jasmine.createSpyObj('UsageServiceService', ['getUsageSpecs', 'updateUsageSpec', 'deleteUsageSpec', 'resetFilteredPaginationToken']);
     paginationService = jasmine.createSpyObj('PaginationService', ['getItemsPaginated']);
     api = jasmine.createSpyObj('ApiServiceService', [
       'getOfferingPricesByUsageSpecId',
@@ -191,6 +191,56 @@ describe('SellerUsageSpecComponent', () => {
     expect(component.deleteLoading).toBeFalse();
     expect(getUsageSpecsSpy).toHaveBeenCalledOnceWith(false);
     expect(loadCountsSpy).not.toHaveBeenCalled();
+  });
+
+  it('should permanently delete a draft usage spec and only remove it from the draft counter', async () => {
+    const usageSpec = { id: 'usage-draft', name: 'Draft metric', lifecycleStatus: 'Active' };
+    usageService.deleteUsageSpec.and.returnValue(of(undefined) as any);
+    const toastSpy = spyOn(eventMessage, 'emitSpecCreated');
+    const transitionSpy = spyOn(eventMessage, 'emitProviderStatsTransition').and.callThrough();
+    spyOn(component, 'getUsageSpecs').and.resolveTo(undefined);
+    eventMessage.emitProviderStatsLoaded(providerStatsFixture({ Active: 2, Launched: 3, Retired: 1 }));
+
+    component.deleteUsageSpec(usageSpec);
+    await flushPromises();
+    expect(component.deleteIsPermanent).toBeTrue();
+    component.confirmDeleteUsageSpec();
+
+    expect(usageService.deleteUsageSpec).toHaveBeenCalledOnceWith('usage-draft');
+    expect(usageService.updateUsageSpec).not.toHaveBeenCalled();
+    expect(toastSpy).toHaveBeenCalledWith('OFFERINGS._usage_spec_delete_permanent_success', 'success', false);
+    expect(transitionSpy).toHaveBeenCalledOnceWith({
+      entity: 'usageSpecification', previousLifecycleStatus: 'Active', nextLifecycleStatus: null
+    });
+    expect(component.statusCounts).toEqual({ Draft: 1, Validated: 3, Deleted: 1 });
+  });
+
+  it('should warn that deleting a draft usage spec is permanent', async () => {
+    component.deleteUsageSpec({ id: 'usage-draft', name: 'Draft metric', lifecycleStatus: 'Active' });
+    await flushPromises();
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('OFFERINGS._delete_usage_spec_permanent_title');
+    expect(text).toContain('OFFERINGS._delete_usage_spec_permanent_desc');
+    expect(text).toContain('OFFERINGS._delete_permanently');
+  });
+
+  it('should explain why a draft usage spec cannot be deleted', async () => {
+    usageService.deleteUsageSpec.and.returnValue(throwError(() => ({
+      status: 409, error: { error: 'The usage spec cannot be deleted because it is used by product offering prices' }
+    })) as any);
+    const toastSpy = spyOn(eventMessage, 'emitSpecCreated');
+    const transitionSpy = spyOn(eventMessage, 'emitProviderStatsTransition');
+
+    component.deleteUsageSpec({ id: 'usage-draft', lifecycleStatus: 'Active' });
+    await flushPromises();
+    component.confirmDeleteUsageSpec();
+
+    const [message, type] = toastSpy.calls.mostRecent().args;
+    expect(message).toContain('OFFERINGS._usage_spec_delete_permanent_error');
+    expect(message).toContain('ERRORS._reason');
+    expect(type).toBe('error');
+    expect(transitionSpy).not.toHaveBeenCalled();
   });
 
   it('should not update counters or refresh the current tab when delete fails', async () => {

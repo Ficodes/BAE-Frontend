@@ -292,28 +292,41 @@ export class SellerProductSpecComponent implements OnInit, OnDestroy {
     this.deleteConfirmation = null;
   }
 
+  /** Drafts (Active) are deleted permanently; other states are only marked as deleted. */
+  get deleteIsPermanent(): boolean {
+    return this.deleteConfirmation?.lifecycleStatus === 'Active';
+  }
+
   private performDeleteProd(prod: any) {
+    const permanent = prod.lifecycleStatus === 'Active';
+    const lifecycleStatus: LifecycleStatus | null = permanent ? null : 'Retired';
     const onSuccess = () => {
-        this.clearDeleteConfirmation();
-        this.eventMessage.emitSpecCreated(this.translate.instant('OFFERINGS._product_spec_delete_success'));
-        this.eventMessage.emitProviderStatsTransition({
-          entity: 'productSpecification',
-          previousLifecycleStatus: prod.lifecycleStatus as LifecycleStatus,
-          nextLifecycleStatus: lifecycleStatus as LifecycleStatus
-        });
-        this.getProdSpecs(false);
-        this.loadStatusCounts();
-      };
+      this.clearDeleteConfirmation();
+      this.eventMessage.emitSpecCreated(this.translate.instant(permanent
+        ? 'OFFERINGS._product_spec_delete_permanent_success'
+        : 'OFFERINGS._product_spec_delete_success'));
+      this.eventMessage.emitProviderStatsTransition({
+        entity: 'productSpecification',
+        previousLifecycleStatus: prod.lifecycleStatus as LifecycleStatus,
+        nextLifecycleStatus: lifecycleStatus
+      });
+      this.getProdSpecs(false);
+      this.loadStatusCounts();
+    };
     const onError = (err: any) => {
       this.clearDeleteConfirmation();
-      console.error('Product spec delete failed', err);
+      console.error('Prod spec delete failed', err);
       this.eventMessage.emitSpecCreated(
-        formatApiErrorMessage(this.translate, 'OFFERINGS._product_spec_delete_error', err),
+        formatApiErrorMessage(this.translate, permanent
+          ? 'OFFERINGS._product_spec_delete_permanent_error'
+          : 'OFFERINGS._product_spec_delete_error', err),
         'error'
       );
     };
-    const lifecycleStatus = prod.lifecycleStatus === 'Active' ? 'Obsolete' : 'Retired';
-    this.prodSpecService.updateProdSpec({ lifecycleStatus }, prod.id).subscribe({
+    const request$ = permanent
+      ? this.prodSpecService.deleteProdSpec(prod.id)
+      : this.prodSpecService.updateProdSpec({ lifecycleStatus }, prod.id);
+    request$.subscribe({
       next: onSuccess,
       error: onError
     });

@@ -512,6 +512,12 @@ export class ApiServiceService {
     return this.http.post<any>(url, prod);
   }
 
+  /** Permanently deletes an offer (and, in the backend, its prices); only allowed for drafts (Active). */
+  deleteProductOffering(id: string) {
+    const url = `${ApiServiceService.BASE_URL}${ApiServiceService.API_PRODUCT}/productOffering/${id}`;
+    return this.http.delete<void>(url);
+  }
+
   updateProductOffering(prod: any, id: any) {
     //POST - El item va en el body de la petición
     let url = `${ApiServiceService.BASE_URL}${ApiServiceService.API_PRODUCT}/productOffering/${id}`;

@@ -101,6 +101,12 @@ export class ProductSpecServiceService {
     return this.http.post<any>(url, body);
   }
 
+  /** Permanently deletes a product spec; the backend only allows it for drafts (Active). */
+  deleteProdSpec(id: string) {
+    const url = `${ProductSpecServiceService.BASE_URL}${ProductSpecServiceService.API_PRODUCT_CATALOG}${ProductSpecServiceService.API_PRODUCT_SPEC}/${id}`;
+    return this.http.delete<void>(url);
+  }
+
   updateProdSpec(body:any,id:any){
     let url = `${ProductSpecServiceService.BASE_URL}${ProductSpecServiceService.API_PRODUCT_CATALOG}${ProductSpecServiceService.API_PRODUCT_SPEC}/${id}`;
     return this.http.patch<any>(url, body);
