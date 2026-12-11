@@ -28,6 +28,7 @@
         @for (step of steps; track i; let i = $index; let last = $last) {
           <li class="relative">
             <button type="button" (click)="handleStepClick(i)"
+              [attr.data-cy]="'offerStep-' + stepKeyAt(i)"
               [disabled]="!canNavigate(i)"
               [class.cursor-not-allowed]="!canNavigate(i)"
               class="w-full flex items-center gap-3 py-3 pl-3 pr-2 rounded-lg text-left">
@@ -589,13 +590,15 @@
             } @else {
               <div class="flex flex-col gap-5">
                 <div>
-                  <h2 class="dome-heading-6">{{ 'CREATE_OFFER._price_plans' | translate }}</h2>
+                  <h2 class="dome-heading-6">{{ 'CREATE_OFFER._step_price_plans' | translate }}</h2>
                   <p class="dome-body-small mt-2">{{ 'CREATE_OFFER._step4_subtitle' | translate }}</p>
                 </div>
 
-                <div class="grid grid-cols-1 gap-6" [ngClass]="availablePriceTiers.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-3'">
+                <div data-cy="offerKinds" class="grid grid-cols-1 gap-6" [ngClass]="{'md:grid-cols-2': availablePriceTiers.length === 2}">
                   @for(tier of availablePriceTiers; track tier.id){
                     <button type="button" (click)="selectPriceTier(tier.id)"
+                      [attr.data-cy]="'offerKind-' + tier.id"
+                      [attr.aria-pressed]="selectedPriceTier === tier.id"
                       class="plan-card text-left rounded-2xl border p-6"
                       [class.bg-offerings-surface]="selectedPriceTier !== tier.id"
                       [class.border-offerings-border]="selectedPriceTier !== tier.id"
@@ -613,10 +616,13 @@
                     <div class="flex items-start justify-between gap-4">
                       <div>
                         <h3 class="dome-heading-6">
-                          {{ (selectedPriceTier === 'tailored' ? 'CREATE_OFFER._tailored_price_plans' : 'CREATE_OFFER._online_paid_price_plans') | translate }}
+                          {{ (selectedPriceTier === 'tailored' ? 'CREATE_OFFER._price_tier_tailored' : 'CREATE_OFFER._price_tier_online') | translate }}
                         </h3>
                         <p class="dome-body-small mt-2">
-                          {{ (selectedPriceTier === 'tailored' ? 'CREATE_OFFER._tailored_price_plans_hint' : 'CREATE_OFFER._online_paid_price_plans_hint') | translate }}
+                          {{ (selectedPriceTier === 'tailored' ? 'CREATE_OFFER._quoted_offer_selected' : 'CREATE_OFFER._online_offer_selected') | translate }}
+                          @if(!isCustomOffer){
+                            {{ 'CREATE_OFFER._change_offer_kind_hint' | translate }}
+                          }
                         </p>
                       </div>
                       <button data-cy="addPricePlan" type="button"
@@ -639,7 +645,7 @@
                         </div>
                         <p class="dome-heading-6">{{ 'CREATE_OFFER._no_price_plans_yet' | translate }}</p>
                         <p class="dome-body-small mt-2">{{ 'CREATE_OFFER._no_price_plans_yet_subtitle' | translate }}</p>
-                        <button data-cy="addPricePlan" type="button"
+                        <button data-cy="addFirstPricePlan" type="button"
                           (click)="selectedPriceTier === 'tailored' ? openAddTailoredPricePlan() : openSelectPlanTypeModal()"
                           class="mt-4 inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-primary-100 rounded-lg border border-primary-100 hover:bg-primary-50/10">
                           <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
@@ -721,7 +727,7 @@
       @if(!loading){
         <div class="flex items-center justify-end gap-3 pb-2">
           @if(isOfferStep('price') && pricePlanFormMode === 'form'){
-            <button type="button" (click)="cancelCurrentPricePlanForm()"
+            <button data-cy="ppCancel" type="button" (click)="cancelCurrentPricePlanForm()"
               class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-offerings-body rounded-lg hover:bg-offerings-page">
               {{ 'CREATE_OFFER._pp_go_back' | translate }}
             </button>
@@ -876,7 +882,7 @@
             </p>
           }
         </button>
-        <button type="button" (click)="selectedNewPlanType = 'flex'"
+        <button data-cy="flexPlanType" type="button" (click)="selectedNewPlanType = 'flex'"
           class="plan-card text-left rounded-2xl border p-6"
           [class.bg-offerings-surface]="selectedNewPlanType !== 'flex'"
           [class.border-offerings-border]="selectedNewPlanType !== 'flex'"
