@@ -103,7 +103,7 @@
                         </svg>
                         {{ 'OFFERINGS._edit' | translate }}
                       </button>
-                      @if(prod.lifecycleStatus === 'Active'){
+                      @if(canValidateProd(prod)){
                         <button type="button" (click)="validateProd(prod)" class="w-full flex items-center gap-2 px-4 py-2 text-sm text-offerings-body dark:text-offerings-on-dark hover:bg-offerings-page dark:hover:bg-secondary-300">
                           <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
@@ -150,14 +150,14 @@
             </svg>
           </div>
           <div class="min-w-0">
-            <h2 class="text-lg font-bold text-offerings-text dark:text-offerings-on-dark">{{ 'OFFERINGS._delete_product_spec_title' | translate }}</h2>
-            <p class="mt-2 text-sm leading-6 text-offerings-body dark:text-offerings-on-dark-body">{{ 'OFFERINGS._delete_product_spec_desc' | translate:{ name: deleteProdName } }}</p>
+            <h2 class="text-lg font-bold text-offerings-text dark:text-offerings-on-dark">{{ (deleteIsPermanent ? 'OFFERINGS._delete_product_spec_permanent_title' : 'OFFERINGS._delete_product_spec_title') | translate }}</h2>
+            <p class="mt-2 text-sm leading-6 text-offerings-body dark:text-offerings-on-dark-body">{{ (deleteIsPermanent ? 'OFFERINGS._delete_product_spec_permanent_desc' : 'OFFERINGS._delete_product_spec_desc') | translate:{ name: deleteProdName } }}</p>
           </div>
         </div>
         <div class="mt-6 flex justify-end gap-3">
           <button type="button" (click)="cancelDeleteProd()" [disabled]="deleteLoading" class="h-10 px-4 rounded-lg border border-offerings-border-strong dark:border-secondary-200 text-sm font-semibold text-offerings-body dark:text-offerings-on-dark-body hover:bg-offerings-page dark:hover:bg-secondary-200 disabled:opacity-50">{{ 'OFFERINGS._cancel' | translate }}</button>
           <button data-cy="confirmDeleteProdSpec" type="button" (click)="confirmDeleteProd()" [disabled]="deleteLoading" class="h-10 px-4 rounded-lg bg-status-danger-border text-sm font-semibold text-offerings-on-dark hover:bg-status-danger-text disabled:opacity-50">
-            {{ (deleteLoading ? 'OFFERINGS._deleting' : 'OFFERINGS._delete') | translate }}
+            {{ (deleteLoading ? 'OFFERINGS._deleting' : (deleteIsPermanent ? 'OFFERINGS._delete_permanently' : 'OFFERINGS._delete')) | translate }}
           </button>
         </div>
       </div>

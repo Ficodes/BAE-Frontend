@@ -94,16 +94,59 @@ describe('SellerProductSpecComponent', () => {
     expect(component.deleteLoading).toBeFalse();
   });
 
-  it('deleteProd should archive an active product spec as obsolete with one request', () => {
-    const updateSpy = spyOn(productSpecService, 'updateProdSpec').and.returnValue(of({}) as any);
-    spyOn(eventMessage, 'emitSpecCreated');
+  it('deleteProd should permanently delete a draft with a DELETE request', () => {
+    const deleteSpy = spyOn(productSpecService, 'deleteProdSpec').and.returnValue(of(undefined) as any);
+    const updateSpy = spyOn(productSpecService, 'updateProdSpec');
+    const toastSpy = spyOn(eventMessage, 'emitSpecCreated');
+    const statsSpy = spyOn(eventMessage, 'emitProviderStatsTransition');
     spyOn(component, 'getProdSpecs');
     spyOn(component, 'loadStatusCounts');
+
+    component.deleteProd({ id: 'prod-active', name: 'Draft', lifecycleStatus: 'Active' });
+    expect(component.deleteIsPermanent).toBeTrue();
+    component.confirmDeleteProd();
+
+    expect(deleteSpy).toHaveBeenCalledOnceWith('prod-active');
+    expect(updateSpy).not.toHaveBeenCalled();
+    expect(toastSpy).toHaveBeenCalledWith('OFFERINGS._product_spec_delete_permanent_success');
+    expect(statsSpy).toHaveBeenCalledOnceWith({
+      entity: 'productSpecification', previousLifecycleStatus: 'Active', nextLifecycleStatus: null
+    });
+    expect(component.getProdSpecs).toHaveBeenCalled();
+  });
+
+  it('deleteProd should warn that deleting a draft is permanent', () => {
+    component.deleteProd({ id: 'prod-active', name: 'Draft', lifecycleStatus: 'Active' });
+    fixture.detectChanges();
+    let text = fixture.nativeElement.textContent;
+    expect(text).toContain('OFFERINGS._delete_product_spec_permanent_title');
+    expect(text).toContain('OFFERINGS._delete_product_spec_permanent_desc');
+    expect(text).toContain('OFFERINGS._delete_permanently');
+
+    component.cancelDeleteProd();
+    component.deleteProd({ id: 'prod-launched', name: 'Validated', lifecycleStatus: 'Launched' });
+    fixture.detectChanges();
+    text = fixture.nativeElement.textContent;
+    expect(component.deleteIsPermanent).toBeFalse();
+    expect(text).toContain('OFFERINGS._delete_product_spec_title');
+    expect(text).not.toContain('_permanent');
+  });
+
+  it('deleteProd should explain why a draft cannot be deleted', () => {
+    const reason = 'The spec cannot be deleted because it is used by product offerings';
+    spyOn(productSpecService, 'deleteProdSpec').and.returnValue(throwError(() => ({ status: 409, error: { error: reason } })) as any);
+    const toastSpy = spyOn(eventMessage, 'emitSpecCreated');
+    const statsSpy = spyOn(eventMessage, 'emitProviderStatsTransition');
 
     component.deleteProd({ id: 'prod-active', lifecycleStatus: 'Active' });
     component.confirmDeleteProd();
 
-    expect(updateSpy).toHaveBeenCalledOnceWith({ lifecycleStatus: 'Obsolete' }, 'prod-active');
+    const [message, type] = toastSpy.calls.mostRecent().args;
+    expect(message).toContain('OFFERINGS._product_spec_delete_permanent_error');
+    expect(message).toContain('ERRORS._reason');
+    expect(type).toBe('error');
+    expect(statsSpy).not.toHaveBeenCalled();
+    expect(component.deleteConfirmation).toBeNull();
   });
 
   it('should only show actions for draft and validated product specs', () => {
@@ -181,11 +224,37 @@ describe('SellerProductSpecComponent', () => {
       return `Reason: ${params.reason}`;
     });
 
-    component.validateProd({ id: 'prod-6' });
+    component.validateProd(validatableSpec());
 
     expect(emitSpy).toHaveBeenCalledWith(
       `There was an error while validating the product!\nReason: ${proxyReason}`,
       'error'
     );
+  });
+
+  function validatableSpec(extra: any = {}): any {
+    return {
+      id: 'prod-6',
+      name: 'Product',
+      lifecycleStatus: 'Active',
+      description: 'Overview\n<!--dome:details:start-->\n<section data-dome-section="how-it-works" data-text="It works"></section>\n<!--dome:details:end-->',
+      attachment: [{ name: 'Profile Picture', url: 'https://files.test/image.png', attachmentType: 'image/png' }],
+      ...extra
+    };
+  }
+
+  it('should mark an Active spec as ready to be validated only when its mandatory info is saved', () => {
+    expect(component.rowStatusBadge(validatableSpec()).text).toBe('Ready to be validated');
+    expect(component.rowStatusBadge(validatableSpec({ productSpecCharacteristic: [] })).text).toBe('Ready to be validated');
+    expect(component.rowStatusBadge(validatableSpec({ attachment: [], productSpecCharacteristic: [{ name: 'Speed' }] })).text).toBe('Not completed');
+    expect(component.rowStatusBadge(validatableSpec({ lifecycleStatus: 'Launched' })).text).toBe('Validated');
+  });
+
+  it('should not validate an incomplete spec from the list', () => {
+    const update = spyOn(productSpecService, 'updateProdSpec');
+
+    component.validateProd(validatableSpec({ description: 'Overview only' }));
+
+    expect(update).not.toHaveBeenCalled();
   });
 });

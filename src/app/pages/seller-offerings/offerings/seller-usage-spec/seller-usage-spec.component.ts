@@ -162,11 +162,12 @@ export class SellerUsageSpecComponent implements OnInit, OnDestroy {
     this.cdr.detectChanges();
   }
 
-  private applyStatusChangeToCurrentTab(usageSpec: any, nextStatus: string): void {
+  /** nextStatus is null when the usage spec has been permanently deleted. */
+  private applyStatusChangeToCurrentTab(usageSpec: any, nextStatus: string | null): void {
     this.eventMessage.emitProviderStatsTransition({
       entity: 'usageSpecification',
       previousLifecycleStatus: usageSpec.lifecycleStatus as LifecycleStatus,
-      nextLifecycleStatus: nextStatus as LifecycleStatus
+      nextLifecycleStatus: nextStatus as LifecycleStatus | null
     });
   }
 
@@ -334,24 +335,37 @@ export class SellerUsageSpecComponent implements OnInit, OnDestroy {
     return normalized === 'retired' || normalized === 'obsolete';
   }
 
+  /** Drafts (Active) are deleted permanently; other states are only marked as deleted. */
+  get deleteIsPermanent(): boolean {
+    return this.deleteConfirmation?.lifecycleStatus === 'Active';
+  }
+
   private performDeleteUsageSpec(usageSpec: any){
-    const onSuccess = (lifecycleStatus: string) => {
+    const permanent = usageSpec.lifecycleStatus === 'Active';
+    const lifecycleStatus = permanent ? null : 'Retired';
+    const onSuccess = () => {
       this.clearDeleteConfirmation();
-      this.eventMessage.emitSpecCreated(this.translate.instant('OFFERINGS._usage_spec_delete_success'), 'success', false);
+      this.eventMessage.emitSpecCreated(this.translate.instant(permanent
+        ? 'OFFERINGS._usage_spec_delete_permanent_success'
+        : 'OFFERINGS._usage_spec_delete_success'), 'success', false);
       this.applyStatusChangeToCurrentTab(usageSpec, lifecycleStatus);
     };
     const onError = (err: any) => {
       this.clearDeleteConfirmation();
       console.error('Usage spec delete failed', err);
       this.eventMessage.emitSpecCreated(
-        formatApiErrorMessage(this.translate, 'OFFERINGS._usage_spec_delete_error', err),
+        formatApiErrorMessage(this.translate, permanent
+          ? 'OFFERINGS._usage_spec_delete_permanent_error'
+          : 'OFFERINGS._usage_spec_delete_error', err),
         'error',
         false
       );
     };
-    const lifecycleStatus = usageSpec.lifecycleStatus === 'Active' ? 'Obsolete' : 'Retired';
-    this.usageService.updateUsageSpec({ lifecycleStatus }, usageSpec.id).subscribe({
-      next: () => onSuccess(lifecycleStatus),
+    const request$ = permanent
+      ? this.usageService.deleteUsageSpec(usageSpec.id)
+      : this.usageService.updateUsageSpec({ lifecycleStatus }, usageSpec.id);
+    request$.subscribe({
+      next: onSuccess,
       error: onError
     });
   }

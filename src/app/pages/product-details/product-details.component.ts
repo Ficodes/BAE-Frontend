@@ -23,6 +23,7 @@ import { UsageServiceService } from 'src/app/services/usage-service.service';
 import { environment } from 'src/environments/environment';
 import { cartProduct, LoginInfo, productSpecCharacteristicValueCart } from '../../models/interfaces';
 import { EventMessageService } from "../../services/event-message.service";
+import { complianceLevelInfo } from 'src/app/shared/compliance-credential.utils';
 
 interface UsageMetricCard {
   id: string;
@@ -535,18 +536,8 @@ export class ProductDetailsComponent implements OnInit, OnDestroy, AfterViewInit
   }
 
   getComplianceDescription(): string {
-    switch (this.complianceLevel) {
-      case 'NL':
-        return 'PRODUCT_DETAILS._compliance_no_level_desc';
-      case 'BL':
-        return 'PRODUCT_DETAILS._compliance_baseline_desc';
-      case 'P':
-        return 'PRODUCT_DETAILS._compliance_professional_desc';
-      case 'PP':
-        return 'PRODUCT_DETAILS._compliance_professional_plus_desc';
-      default:
-        return '';
-    }
+    if (this.complianceLevel === 'NL') return 'PRODUCT_DETAILS._compliance_no_level_desc';
+    return complianceLevelInfo(this.complianceLevel)?.descriptionKey ?? '';
   }
 
   isVerified(char: any) {

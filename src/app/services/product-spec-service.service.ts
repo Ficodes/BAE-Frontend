@@ -8,6 +8,12 @@ type ProductOffering = components["schemas"]["ProductOffering"];
 import {LocalStorageService} from "./local-storage.service";
 import moment from 'moment';
 
+export interface ComplianceValidationStatus {
+  specId: string;
+  inProgress: boolean;
+  requestedAt?: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -95,6 +101,12 @@ export class ProductSpecServiceService {
     return this.http.post<any>(url, body);
   }
 
+  /** Permanently deletes a product spec; the backend only allows it for drafts (Active). */
+  deleteProdSpec(id: string) {
+    const url = `${ProductSpecServiceService.BASE_URL}${ProductSpecServiceService.API_PRODUCT_CATALOG}${ProductSpecServiceService.API_PRODUCT_SPEC}/${id}`;
+    return this.http.delete<void>(url);
+  }
+
   updateProdSpec(body:any,id:any){
     let url = `${ProductSpecServiceService.BASE_URL}${ProductSpecServiceService.API_PRODUCT_CATALOG}${ProductSpecServiceService.API_PRODUCT_SPEC}/${id}`;
     return this.http.patch<any>(url, body);
@@ -103,5 +115,14 @@ export class ProductSpecServiceService {
   requestComplianceCertificate(productSpecification: any){
     let url = `${ProductSpecServiceService.BASE_URL}/compliance/certificate`;
     return this.http.post<any>(url, productSpecification);
+  }
+
+  /**
+   * Whether a compliance validation requested by the current organization is
+   * still in progress for the given product specification.
+   */
+  getComplianceValidationStatus(specId: string){
+    let url = `${ProductSpecServiceService.BASE_URL}/compliance/certificate/${encodeURIComponent(specId)}`;
+    return this.http.get<ComplianceValidationStatus>(url);
   }
 }

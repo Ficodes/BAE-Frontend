@@ -747,6 +747,41 @@
           <p class="text-sm text-offerings-muted-text mb-6">{{ 'CREATE_PROD_SPEC._compliance_desc' | translate }}</p>
 
           <div class="flex flex-col gap-4">
+            @if (validationInProgress) {
+              <!-- A validation was requested and has not finished yet -->
+              <div data-cy="complianceValidationInProgress" role="status" class="flex items-start gap-3 px-4 py-3 rounded-2xl border border-status-ready-border bg-status-ready-bg text-status-ready-text">
+                <svg class="w-6 h-6 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                </svg>
+                <div class="text-sm">
+                  <p class="font-semibold">{{ 'CREATE_PROD_SPEC._validation_in_progress_title' | translate }}</p>
+                  <p>
+                    @if (validationInProgress.requestedAt) {
+                      {{ 'CREATE_PROD_SPEC._validation_in_progress_desc_date' | translate: { date: (validationInProgress.requestedAt | date:'dd/MM/yyyy - HH:mm') } }}
+                    } @else {
+                      {{ 'CREATE_PROD_SPEC._validation_in_progress_desc' | translate }}
+                    }
+                  </p>
+                </div>
+              </div>
+            }
+            @if (complianceLevel) {
+              <!-- Compliance level reached (from the compliance credential) -->
+              <div data-cy="complianceLevel" class="rounded-2xl border border-offerings-border-strong bg-offerings-surface p-4 sm:px-6">
+                <div class="flex items-center gap-4">
+                  <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-100">
+                    <svg class="h-5 w-5 text-offerings-on-dark" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                    </svg>
+                  </div>
+                  <div>
+                    <p class="text-xs font-semibold uppercase tracking-[0.5px] text-offerings-muted-text">{{ 'CREATE_PROD_SPEC._compliance_level' | translate }}</p>
+                    <h3 class="text-lg font-bold text-offerings-text">{{ complianceLevel.nameKey | translate }}</h3>
+                    <p class="text-sm text-offerings-muted-text">{{ complianceLevel.descriptionKey | translate }}</p>
+                  </div>
+                </div>
+              </div>
+            }
             <!-- Self attestation template (download) -->
             <button type="button" (click)="downloadSelfAttestationTemplate()"
               class="flex items-center justify-between gap-2 w-full max-w-[400px] px-4 py-3 border border-offerings-border-strong rounded-2xl hover:bg-offerings-page transition-colors">
@@ -764,19 +799,7 @@
 
             <!-- Compliance panel -->
             <div class="rounded-2xl border border-offerings-border-strong p-4 sm:px-6 sm:pb-6 flex flex-col gap-6" style="background-color: rgb(var(--theme-offerings-page-bg));">
-              <!-- Description + Request validation -->
-              <div class="flex flex-col sm:flex-row sm:items-start gap-4 sm:gap-6">
-                <p class="flex-1 text-base text-offerings-body">{{ 'CREATE_PROD_SPEC._compliance_panel_desc' | translate }}</p>
-                <button data-cy="requestComplianceValidation" type="button" (click)="requestValidation()"
-                  [disabled]="!hasSelfAttestation() || uploadingCompliance"
-                  [ngClass]="!hasSelfAttestation() || uploadingCompliance ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50/10'"
-                  class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2 border border-primary-100 rounded-lg text-sm font-semibold text-primary-100 transition-colors">
-                  <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-                    <path fill-rule="evenodd" d="M8.603 3.799A4.49 4.49 0 0112 2.25c1.357 0 2.573.6 3.397 1.549a4.49 4.49 0 013.498 1.307 4.491 4.491 0 011.307 3.497A4.49 4.49 0 0121.75 12a4.49 4.49 0 01-1.549 3.397 4.491 4.491 0 01-1.307 3.497 4.491 4.491 0 01-3.497 1.307A4.49 4.49 0 0112 21.75a4.49 4.49 0 01-3.397-1.549 4.49 4.49 0 01-3.498-1.306 4.491 4.491 0 01-1.307-3.498A4.49 4.49 0 012.25 12c0-1.357.6-2.573 1.549-3.397a4.49 4.49 0 011.307-3.497 4.49 4.49 0 013.497-1.307zm7.007 6.387a.75.75 0 10-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.14-.094l3.75-5.25z" clip-rule="evenodd"/>
-                  </svg>
-                  {{ 'CREATE_PROD_SPEC._request_validation' | translate }}
-                </button>
-              </div>
+              <p class="text-base text-offerings-body">{{ 'CREATE_PROD_SPEC._compliance_panel_desc' | translate }}</p>
 
               <!-- Upload self attestation -->
               <div class="flex flex-col gap-2">
@@ -898,34 +921,48 @@
 
       <div class="flex justify-between items-center mt-6">
         @if (currentStep > 0) {
-          <button type="button" (click)="goToStep(currentStep - 1)" class="text-sm font-semibold text-primary-100 hover:underline px-2 py-2">
+          <button type="button" (click)="goToStep(currentStep - 1)" [disabled]="loading" class="text-sm font-semibold text-primary-100 hover:underline px-2 py-2 disabled:opacity-50">
             {{ 'CREATE_PROD_SPEC._back' | translate }}
           </button>
         } @else {
-          <button type="button" (click)="onBackClick()" class="text-sm font-semibold text-primary-100 hover:underline px-2 py-2">
+          <button type="button" (click)="onBackClick()" [disabled]="loading" class="text-sm font-semibold text-primary-100 hover:underline px-2 py-2 disabled:opacity-50">
             {{ 'CREATE_PROD_SPEC._cancel' | translate }}
           </button>
         }
         @if (currentStep < steps.length - 1) {
-          <button data-cy="prodSpecNext" type="button" (click)="goToStep(currentStep + 1)"
-            [disabled]="!validateCurrentStep()"
-            [ngClass]="!validateCurrentStep() ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50'"
-            class="h-10 px-5 bg-primary-100 text-offerings-on-dark rounded-lg text-sm font-semibold">
-            {{ 'CREATE_PROD_SPEC._save_continue' | translate }}
-          </button>
-        } @else {
-          <button data-cy="prodSpecFinish" type="button" (click)="createProduct()"
-            [disabled]="!allRequiredStepsComplete() || loading || uploadingAttachment || uploadingCompliance"
-            [ngClass]="loading || !allRequiredStepsComplete() || uploadingAttachment || uploadingCompliance ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50'"
+          <button data-cy="prodSpecNext" type="button" (click)="saveAndContinue()"
+            [disabled]="!validateCurrentStep() || loading || isUploading()"
+            [ngClass]="!validateCurrentStep() || loading || isUploading() ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50'"
             class="h-10 px-5 bg-primary-100 text-offerings-on-dark rounded-lg text-sm font-semibold flex items-center justify-center gap-2">
             @if(loading){
-              <svg class="w-4 h-4 animate-spin" viewBox="0 0 100 101" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z" fill="currentColor" opacity="0.3"/>
-                <path d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z" fill="currentFill"/>
-              </svg>
+              <ng-container *ngTemplateOutlet="savingSpinner"></ng-container>
             }
-            {{ (isEditMode ? 'CREATE_PROD_SPEC._save_changes' : 'CREATE_PROD_SPEC._save_create') | translate }}
+            {{ (stepRequiresSave() ? 'CREATE_PROD_SPEC._save_continue' : 'CREATE_PROD_SPEC._continue') | translate }}
           </button>
+        } @else {
+          <div class="flex items-center gap-3">
+            <button data-cy="prodSpecFinish" type="button" (click)="finishProduct()"
+              [disabled]="loading || isUploading()"
+              [ngClass]="loading || isUploading() ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50'"
+              class="h-10 px-5 bg-primary-100 text-offerings-on-dark rounded-lg text-sm font-semibold flex items-center justify-center gap-2">
+              @if(loading){
+                <ng-container *ngTemplateOutlet="savingSpinner"></ng-container>
+              }
+              {{ (isEditMode ? 'CREATE_PROD_SPEC._save_changes' : 'CREATE_PROD_SPEC._save_finish') | translate }}
+            </button>
+            @if (isCurrentStep('compliance')) {
+              <button data-cy="requestComplianceValidation" type="button" (click)="requestValidation()"
+                [title]="validationInProgress ? ('CREATE_PROD_SPEC._validation_in_progress_title' | translate) : ''"
+                [disabled]="!canRequestValidation()"
+                [ngClass]="!canRequestValidation() ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50/10'"
+                class="h-10 shrink-0 inline-flex items-center justify-center gap-2 px-5 border border-primary-100 rounded-lg text-sm font-semibold text-primary-100 transition-colors">
+                <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                  <path fill-rule="evenodd" d="M8.603 3.799A4.49 4.49 0 0112 2.25c1.357 0 2.573.6 3.397 1.549a4.49 4.49 0 013.498 1.307 4.491 4.491 0 011.307 3.497A4.49 4.49 0 0121.75 12a4.49 4.49 0 01-1.549 3.397 4.491 4.491 0 01-1.307 3.497 4.491 4.491 0 01-3.497 1.307A4.49 4.49 0 0112 21.75a4.49 4.49 0 01-3.397-1.549 4.49 4.49 0 01-3.498-1.306 4.491 4.491 0 01-1.307-3.498A4.49 4.49 0 012.25 12c0-1.357.6-2.573 1.549-3.397a4.49 4.49 0 011.307-3.497 4.49 4.49 0 013.497-1.307zm7.007 6.387a.75.75 0 10-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.14-.094l3.75-5.25z" clip-rule="evenodd"/>
+                </svg>
+                {{ 'CREATE_PROD_SPEC._request_validation' | translate }}
+              </button>
+            }
+          </div>
         }
       </div>
     </div>
@@ -948,8 +985,8 @@
             <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
           </svg>
         </div>
-        <h3 class="text-xl font-extrabold text-offerings-text mb-3">{{ 'CREATE_PROD_SPEC._leave_title' | translate }}</h3>
-        <p class="text-sm text-offerings-body mb-6">{{ 'CREATE_PROD_SPEC._leave_text' | translate }}</p>
+        <h3 class="text-xl font-extrabold text-offerings-text mb-3">{{ (isEditMode ? 'CREATE_PROD_SPEC._leave_title_edit' : 'CREATE_PROD_SPEC._leave_title') | translate }}</h3>
+        <p class="text-sm text-offerings-body mb-6">{{ (isPersisted ? 'CREATE_PROD_SPEC._leave_text_saved' : 'CREATE_PROD_SPEC._leave_text') | translate }}</p>
         @if(!canSaveDraftProductSpec()){
           <p class="text-xs text-status-warning-text bg-status-warning-bg border border-status-warning-bg rounded-lg px-3 py-2 mb-4 w-full">
             {{ 'CREATE_PROD_SPEC._draft_missing_required' | translate }}
@@ -962,11 +999,11 @@
           </button>
           <button type="button" (click)="discardLeave()"
             class="flex-1 px-4 py-2.5 text-sm font-semibold text-status-danger-text rounded-lg border border-status-danger-bg hover:bg-status-danger-bg">
-            {{ 'CREATE_PROD_SPEC._leave_discard' | translate }}
+            {{ (isPersisted ? 'CREATE_PROD_SPEC._leave_discard_unsaved' : 'CREATE_PROD_SPEC._leave_discard') | translate }}
           </button>
           <button type="button" (click)="confirmLeave()" [disabled]="!canSaveDraftProductSpec()"
             class="flex-1 px-4 py-2.5 text-sm font-semibold text-offerings-on-dark rounded-lg bg-primary-100 hover:bg-primary-50 disabled:bg-offerings-border-strong disabled:text-offerings-muted-text disabled:cursor-not-allowed disabled:hover:bg-offerings-border-strong">
-            {{ 'CREATE_PROD_SPEC._leave_save_draft' | translate }}
+            {{ (isPersisted ? 'CREATE_PROD_SPEC._leave_save_changes' : 'CREATE_PROD_SPEC._leave_save_draft') | translate }}
           </button>
         </div>
       </div>
@@ -1145,7 +1182,7 @@
 }
 
 @if(showSuccessModal){
-  <div (click)="finishAsDraft()" class="fixed inset-0 z-50 flex items-center justify-center px-4" style="background-color: rgb(var(--theme-offerings-backdrop) / 0.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);">
+  <div (click)="closeReadyModal()" class="fixed inset-0 z-50 flex items-center justify-center px-4" style="background-color: rgb(var(--theme-offerings-backdrop) / 0.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);">
     <div (click)="$event.stopPropagation()" class="bg-offerings-surface rounded-2xl shadow-xl w-full max-w-[560px]">
       <div class="p-10">
         <div class="flex justify-end mb-2">
@@ -1163,14 +1200,14 @@
               </svg>
             </div>
           </div>
-          <h2 class="text-2xl font-bold text-offerings-text mb-3">{{ 'CREATE_PROD_SPEC._ready_title' | translate }}</h2>
-          <p class="text-sm text-offerings-muted-text mb-8 max-w-md">{{ 'CREATE_PROD_SPEC._ready_desc' | translate }}</p>
+          <h2 class="text-2xl font-bold text-offerings-text mb-3">{{ (isEditMode ? 'CREATE_PROD_SPEC._saved_title_edit' : 'CREATE_PROD_SPEC._saved_title') | translate }}</h2>
+          <p class="text-sm text-offerings-muted-text mb-8 max-w-md">{{ (isEditMode ? 'CREATE_PROD_SPEC._saved_desc_edit' : 'CREATE_PROD_SPEC._saved_desc') | translate }}</p>
           <div class="flex flex-col sm:flex-row gap-3 w-full">
-            <button type="button" data-cy="prodSpecSaveDraft" (click)="finishAsDraft()" [disabled]="loading" class="flex-1 h-12 px-5 border border-primary-100 text-primary-100 rounded-lg text-sm font-semibold hover:bg-secondary-50/50 disabled:opacity-50">
-              {{ 'CREATE_PROD_SPEC._save_draft' | translate }}
+            <button type="button" data-cy="prodSpecLater" (click)="closeReadyModal()" [disabled]="loading" class="flex-1 h-12 px-5 border border-primary-100 text-primary-100 rounded-lg text-sm font-semibold hover:bg-secondary-50/50 disabled:opacity-50">
+              {{ 'CREATE_PROD_SPEC._later' | translate }}
             </button>
-            <button type="button" (click)="validateProduct()" [disabled]="loading || !allRequiredStepsComplete()"
-              [title]="!allRequiredStepsComplete() ? ('CREATE_PROD_SPEC._validate_requires_all' | translate) : ''"
+            <button type="button" data-cy="prodSpecValidate" (click)="validateProduct()" [disabled]="loading || !canValidateProduct()"
+              [title]="!canValidateProduct() ? ('CREATE_PROD_SPEC._validate_requires_all' | translate) : ''"
               class="flex-1 h-12 px-5 bg-primary-100 text-offerings-on-dark rounded-lg text-sm font-semibold hover:bg-primary-50 disabled:opacity-50 disabled:cursor-not-allowed">
               {{ 'CREATE_PROD_SPEC._validate_prod' | translate }}
             </button>
@@ -1292,5 +1329,13 @@
   [selfAtt]="selfAtt"
   [selectedISOS]="selectedISOS"
   [additionalISOS]="additionalISOS"
+  (validationRequested)="onValidationRequested($event)"
   (closeModal)="closeRequestValidationModal()">
 </request-validation-modal>
+
+<ng-template #savingSpinner>
+  <svg class="w-4 h-4 animate-spin" viewBox="0 0 100 101" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z" fill="currentColor" opacity="0.3"/>
+    <path d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z" fill="currentFill"/>
+  </svg>
+</ng-template>

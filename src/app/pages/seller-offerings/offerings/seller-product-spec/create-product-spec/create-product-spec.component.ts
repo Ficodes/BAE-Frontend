@@ -17,6 +17,9 @@ import { POPULAR_ICON_CATEGORIES, findIconByName, IconCategory } from 'src/app/c
 import { TranslateService } from '@ngx-translate/core';
 import {components} from "src/app/models/product-catalog";
 import { environment } from 'src/environments/environment';
+import { PRODUCT_DETAILS_END, PRODUCT_DETAILS_START, parseProductSpecDescription } from 'src/app/shared/product-spec/product-spec-description';
+import { isProductSpecValidatable } from 'src/app/shared/product-spec/product-spec-completeness';
+import { ComplianceLevelInfo, complianceLevelInfo, extractComplianceLevelFromVcToken } from 'src/app/shared/compliance-credential.utils';
 type ProductSpecification_Create = components["schemas"]["ProductSpecification_Create"];
 type ProductSpecification_Update = components["schemas"]["ProductSpecification_Update"];
 type CharacteristicValueSpecification = components["schemas"]["CharacteristicValueSpecification"];
@@ -203,6 +206,12 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
   showLeaveModal: boolean = false;
   showSuccessModal: boolean = false;
   createdProdId: string | null = null;
+  // Created when the seller marks the spec as DSP compatible, so every save
+  // sends the same value.
+  dspExternalId: string | null = null;
+  // Serialized body of the last successful save, used to detect unsaved
+  // changes and to skip PATCH requests that would not change anything.
+  private lastSavedBody: string | null = null;
 
   stringValue: string = '';
   numberValue: string = '';
@@ -305,7 +314,19 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
       this.linkedResourceSpecIds = (this.prod.resourceSpecification || []).map((r:any) => r?.id).filter(Boolean);
       this.loadAttachmentsFromProd();
       this.loadComplianceFromProd();
+      this.dspExternalId = this.prod.externalId || null;
       this.highestStep = 1;
+      this.lastSavedBody = this.serializeSaveBody();
+      this.loadComplianceValidationStatus();
+    }
+    this.generalForm.get('dspCompatible')?.valueChanges
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(() => this.ensureDspExternalId());
+  }
+
+  private ensureDspExternalId(): void {
+    if (this.isDspCompatibleSelected() && !this.dspExternalId) {
+      this.dspExternalId = uuidv4();
     }
   }
 
@@ -361,7 +382,7 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   onBackClick(): void {
-    if (!this.isEditMode && this.hasAnyDraftData()) {
+    if (this.hasUnsavedChanges()) {
       this.showLeaveModal = true;
     } else {
       this.goBack();
@@ -391,6 +412,17 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
     );
   }
 
+  /**
+   * Whether the form holds data that has not been stored in the backend yet.
+   * Before the first save any entered data counts; afterwards the current
+   * body is compared with the one sent in the last successful save.
+   */
+  hasUnsavedChanges(): boolean {
+    if (!this.isPersisted) return this.hasAnyDraftData();
+    const current = this.serializeSaveBody();
+    return current === null || current !== this.lastSavedBody;
+  }
+
   cancelLeave(): void {
     this.showLeaveModal = false;
   }
@@ -401,8 +433,8 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   canSaveDraftProductSpec(): boolean {
-    return !this.loading && !this.uploadingImage && !this.uploadingAttachment
-      && !this.uploadingCompliance && this.allRequiredStepsComplete();
+    return !this.loading && !this.isUploading() && this.hasMandatoryInfo()
+      && this.isDataspaceConfigSavable();
   }
 
   confirmLeave(): void {
@@ -413,68 +445,218 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
     }
 
     this.showLeaveModal = false;
-    this.buildProductToCreate();
-    this.finishAsDraft();
+    this.saveSpec(() => this.closeEditor(this.isEditMode ? 'CREATE_PROD_SPEC._update_success' : 'CREATE_PROD_SPEC._draft_saved'));
   }
 
-  finishAsDraft(){
-    this.persistSpec(false);
+  // ---------------------------------------------------------------------
+  // Step by step persistence
+  //
+  // Nothing is stored until the mandatory steps (general info and product
+  // details) are complete. Saving the product details step creates the spec
+  // with a POST (lifecycleStatus Active); every later save sends a PATCH.
+  // ---------------------------------------------------------------------
+
+  get isPersisted(): boolean {
+    return !!this.createdProdId;
   }
 
-  validateProduct(){
-    this.persistSpec(true);
+  /** Whether "Save and continue" on the current step stores data. */
+  stepRequiresSave(): boolean {
+    return this.isPersisted || this.currentStep >= this.steps.indexOf(this.stepLabels.details);
   }
 
-  closeReadyModal(){
-    this.showSuccessModal = false;
+  saveAndContinue(): void {
+    this.advanceTo(this.currentStep + 1);
   }
 
-  allRequiredStepsComplete(): boolean {
-    return this.steps.every((_: any, i: number) => this.isOptionalStep(i) || this.completedStep(i));
-  }
-
-  private persistSpec(launch: boolean){
-    if (this.uploadingCompliance) return;
-    this.loading = true;
-    if(this.isEditMode && this.createdProdId){
-      const body = this.buildProductUpdatePatch(launch);
-      this.prodSpecService.updateProdSpec(body, this.createdProdId).subscribe({
-        next: () => this.onPersistSuccess(launch),
-        error: (error: any) => this.onPersistError(error)
-      });
+  /** Moves forward to a step, saving the current data first when needed. */
+  private advanceTo(index: number): void {
+    if (this.loading) return;
+    if (!this.validateCurrentStep()) {
+      this.markCurrentStepTouched();
       return;
     }
-    this.prodSpecService.postProdSpec(this.productSpecToCreate).subscribe({
-      next: (data: any) => {
-        this.createdProdId = data?.id || null;
-        if(launch && this.createdProdId){
-          this.prodSpecService.updateProdSpec({ lifecycleStatus: 'Launched' }, this.createdProdId).subscribe({
-            next: () => this.onPersistSuccess(true),
-            error: (error: any) => this.onPersistError(error)
-          });
-        } else {
-          this.onPersistSuccess(false);
-        }
+    if (!this.stepRequiresSave()) {
+      this.goToStep(index);
+      return;
+    }
+    this.saveSpec(() => this.goToStep(index));
+  }
+
+  /** Saves the last step and asks whether to validate the spec now. */
+  finishProduct(): void {
+    if (this.loading || this.isUploading()) return;
+    this.productImageTouched = true;
+    if (!this.validateCurrentStep()) {
+      this.markCurrentStepTouched();
+      return;
+    }
+    this.saveSpec(() => {
+      if ((this.prod?.lifecycleStatus || 'Active') === 'Active') {
+        this.showSuccessModal = true;
+      } else {
+        this.closeEditor('CREATE_PROD_SPEC._update_success');
+      }
+    });
+  }
+
+  canValidateProduct(): boolean {
+    return this.isPersisted && isProductSpecValidatable(this.prod, this.dspEnable);
+  }
+
+  validateProduct(): void {
+    if (this.loading || !this.createdProdId || !this.canValidateProduct()) return;
+    this.loading = true;
+    this.prodSpecService.updateProdSpec({ lifecycleStatus: 'Launched' }, this.createdProdId).subscribe({
+      next: () => {
+        this.eventMessage.emitProviderStatsTransition({
+          entity: 'productSpecification',
+          previousLifecycleStatus: 'Active',
+          nextLifecycleStatus: 'Launched'
+        });
+        this.closeEditor('CREATE_PROD_SPEC._validate_success');
       },
       error: (error: any) => this.onPersistError(error)
     });
   }
 
-  private onPersistSuccess(launched: boolean){
+  /** "Later": everything is already saved, so just go back to the list. */
+  closeReadyModal(): void {
+    if (this.loading) return;
+    this.closeEditor(this.isEditMode ? 'CREATE_PROD_SPEC._update_success' : 'CREATE_PROD_SPEC._draft_saved');
+  }
+
+  private closeEditor(messageKey: string): void {
     this.loading = false;
     this.showSuccessModal = false;
-    const msg = this.translate.instant(launched
-      ? 'CREATE_PROD_SPEC._validate_success'
-      : (this.isEditMode ? 'CREATE_PROD_SPEC._update_success' : 'CREATE_PROD_SPEC._create_success'));
-    this.eventMessage.emitSpecCreated(msg);
-    if (!this.isEditMode) {
+    this.eventMessage.emitSpecCreated(this.translate.instant(messageKey));
+    this.eventMessage.emitSellerProductSpec(true);
+  }
+
+  isUploading(): boolean {
+    return this.uploadingImage || this.uploadingAttachment || this.uploadingCompliance;
+  }
+
+  private hasMandatoryInfo(): boolean {
+    return this.isGeneralInfoStepValid() && this.isProductDetailsStepValid();
+  }
+
+  private hasDspConfigInput(): boolean {
+    const value = this.dspConfigForm.value as any;
+    return ['upstreamAddress', 'transferPath', 'targetSpecification', 'serviceConfiguration', 'credentialsConfig', 'policyConfig']
+      .some(key => !!(value[key] ?? '').toString().trim());
+  }
+
+  /**
+   * DSP configuration is only sent once it is valid. A partially filled
+   * configuration would be silently dropped, so saving is blocked instead.
+   */
+  private isDataspaceConfigSavable(): boolean {
+    return !this.isDspCompatibleSelected() || this.dspConfigForm.valid || !this.hasDspConfigInput();
+  }
+
+  private markCurrentStepTouched(): void {
+    if (this.isCurrentStep('general')) {
+      this.productImageTouched = true;
+      this.generalForm.markAllAsTouched();
+    }
+    if (this.isCurrentStep('dataspace')) {
+      this.dspConfigForm.markAllAsTouched();
+    }
+  }
+
+  /** Sends the user to the step that prevents the spec from being saved. */
+  private showBlockingStep(): void {
+    let key: ProductSpecStepKey = 'dataspace';
+    if (!this.isGeneralInfoStepValid()) key = 'general';
+    else if (!this.isProductDetailsStepValid()) key = 'details';
+    const index = this.steps.indexOf(this.stepLabels[key]);
+    if (index === -1) return;
+    this.currentStep = index;
+    this.highestStep = Math.max(this.highestStep, index);
+    this.markCurrentStepTouched();
+  }
+
+  private buildSaveBody(): any {
+    if (this.isPersisted) return this.buildProductUpdatePatch(false);
+    this.buildProductToCreate();
+    return this.productSpecToCreate;
+  }
+
+  private serializeSaveBody(): string | null {
+    try {
+      return JSON.stringify(this.buildSaveBody());
+    } catch {
+      return null;
+    }
+  }
+
+  private saveSpec(onSaved: () => void): void {
+    if (this.loading || this.isUploading()) return;
+    if (!this.hasMandatoryInfo() || !this.isDataspaceConfigSavable()) {
+      this.showBlockingStep();
+      return;
+    }
+
+    let body: any;
+    try {
+      body = this.buildSaveBody();
+    } catch (error) {
+      this.onPersistError(error);
+      return;
+    }
+    if (this.isPersisted && JSON.stringify(body) === this.lastSavedBody) {
+      onSaved();
+      return;
+    }
+
+    const isNew = !this.isPersisted;
+    this.loading = true;
+    const request$ = isNew
+      ? this.prodSpecService.postProdSpec(body)
+      : this.prodSpecService.updateProdSpec(body, this.createdProdId);
+    request$.subscribe({
+      next: (saved: any) => {
+        this.onSpecSaved(saved, isNew);
+        onSaved();
+      },
+      error: (error: any) => this.onPersistError(error)
+    });
+  }
+
+  private onSpecSaved(saved: any, isNew: boolean): void {
+    this.loading = false;
+    if (saved?.id) {
+      // Keep the server version: it holds the fields the backend fills in
+      // (relatedParty, href, lastUpdate...) and is the base the next PATCH
+      // is merged with. The PATCH body itself is still built from an
+      // explicit list of fields, so those backend fields are never sent.
+      this.createdProdId = saved.id;
+      this.prod = saved;
+      this.syncAttachmentsFromProd();
+      const credential = Array.isArray(saved.productSpecCharacteristic)
+        ? saved.productSpecCharacteristic.find((char: any) => char?.name === 'Compliance:VC')
+        : null;
+      this.setComplianceCredential(credential || null);
+    }
+    this.lastSavedBody = this.serializeSaveBody();
+    if (isNew) {
       this.eventMessage.emitProviderStatsTransition({
         entity: 'productSpecification',
         previousLifecycleStatus: null,
-        nextLifecycleStatus: launched ? 'Launched' : 'Active'
+        nextLifecycleStatus: 'Active'
       });
     }
-    this.eventMessage.emitSellerProductSpec(true);
+  }
+
+  private syncAttachmentsFromProd(): void {
+    const saved: any[] = Array.isArray(this.prod?.attachment) ? this.prod.attachment : [];
+    const merge = (local: any) => {
+      const match = saved.find((attachment: any) => attachment?.url && attachment.url === local?.url);
+      return match ? { ...this.cloneValue(match), ...local } : local;
+    };
+    if (this.productImageRef?.url) this.productImageRef = merge(this.productImageRef);
+    this.attachments = this.attachments.map(merge);
   }
 
   private onPersistError(error: any){
@@ -774,7 +956,7 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
         ...cleanChars,
         ...dataspaceChars,
         ...this.buildComplianceChars(),
-        ...this.buildDspCharacteristics(false)
+        ...this.buildDspCharacteristics()
       ];
       const attachmentList = this.buildAttachmentPayload(false);
 
@@ -806,7 +988,8 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
       } as any;
 
       if (this.isDspCompatibleSelected()) {
-        (this.productSpecToCreate as any).externalId = uuidv4();
+        this.ensureDspExternalId();
+        (this.productSpecToCreate as any).externalId = this.dspExternalId;
         (this.productSpecToCreate as any)['@schemaLocation'] = environment.DSP_SCHEMA;
       }
     }
@@ -827,7 +1010,8 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
     }
 
     if (this.isDspCompatibleSelected()) {
-      (patch as any).externalId = this.prod?.externalId || uuidv4();
+      this.ensureDspExternalId();
+      (patch as any).externalId = this.dspExternalId;
       (patch as any)['@schemaLocation'] = environment.DSP_SCHEMA;
     }
 
@@ -839,7 +1023,7 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
     const normalChars = this.prodChars.map((char: any) => this.mergeCharacteristicForUpdate(char));
     const dataspaceChars = this.dataspaceChars.map((char: any) => this.mergeCharacteristicForUpdate(char));
     const complianceChars = this.buildComplianceChars().map((char: any) => this.mergeCharacteristicForUpdate(char));
-    const dspChars = this.buildDspCharacteristics(true).map((char: any) => this.mergeCharacteristicForUpdate(char));
+    const dspChars = this.buildDspCharacteristics().map((char: any) => this.mergeCharacteristicForUpdate(char));
     return [...normalChars, ...dataspaceChars, ...complianceChars, ...dspChars];
   }
 
@@ -997,12 +1181,14 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
     return typeof raw === 'string' ? JSON.parse(raw) : raw;
   }
 
-  private buildDspCharacteristics(preserveEndpointIds: boolean): any[] {
+  private buildDspCharacteristics(): any[] {
     if (!this.isDspCompatibleSelected()) return [];
 
     const dspValue = this.dspConfigForm.value;
+    // Endpoint ids are created when the endpoint is added (or loaded), so
+    // repeated saves keep the same characteristic ids.
     const chars: any[] = this.endpointUrls.map(endpoint => ({
-      id: preserveEndpointIds ? (endpoint.id || uuidv4()) : uuidv4(),
+      id: endpoint.id,
       description: endpoint.description,
       valueType: 'endpointUrl',
       name: endpoint.name,
@@ -1010,6 +1196,10 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
         { value: endpoint.url as any, isDefault: true }
       ]
     }));
+
+    // The spec can be saved before its dataspace step is filled in. The
+    // configuration characteristics are only sent once that config is valid.
+    if (!this.dspConfigForm.valid) return chars;
 
     chars.push(
       {
@@ -1088,7 +1278,7 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
       switch (char.valueType) {
         case 'endpointUrl':
           this.endpointUrls.push({
-            id: char.id,
+            id: char.id || uuidv4(),
             name: char.name || '',
             description: char.description || '',
             url: value
@@ -1110,24 +1300,6 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
       }
     });
     this.dspConfigForm.patchValue(patch);
-  }
-
-  createProduct(){
-    if (this.uploadingCompliance) return;
-    this.productImageTouched = true;
-    if (!this.allRequiredStepsComplete()) {
-      const firstInvalidRequiredStep = this.steps.findIndex((_: any, i: number) => !this.isOptionalStep(i) && !this.completedStep(i));
-      this.currentStep = firstInvalidRequiredStep === -1 ? 0 : firstInvalidRequiredStep;
-      this.highestStep = Math.max(this.highestStep, this.currentStep);
-      return;
-    }
-
-    if (this.isEditMode) {
-      this.productSpecToUpdate = this.buildProductUpdatePatch(false);
-    } else {
-      this.buildProductToCreate();
-    }
-    this.showSuccessModal = true;
   }
 
   refreshChars(){
@@ -1387,8 +1559,13 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
   private selfAttId: string | null = null;
   private selfAttOriginalChar: any = null;
   private complianceVCChar: any = null;
+  /** Level of the compliance credential, null when the spec has none. */
+  complianceLevel: ComplianceLevelInfo | null = null;
 
   showRequestValidationModal: boolean = false;
+  /** Pending compliance validation (requested and not finished yet), if any. */
+  validationInProgress: { requestedAt: string | null } | null = null;
+  checkingValidationStatus = false;
   selectedISOS: any[] = [];
 
   get selfAtt(): any {
@@ -1405,7 +1582,7 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
     if (this.selfAttestationFile?.url) {
       chars.push({
         ...(this.selfAttOriginalChar || {}),
-        id: this.selfAttId || `urn:ngsi-ld:characteristic:${uuidv4()}`,
+        id: this.selfAttId || (this.selfAttId = this.newCharacteristicId()),
         name: 'Compliance:SelfAtt',
         productSpecCharacteristicValue: this.mergeCharacteristicValues(
           this.selfAttOriginalChar?.productSpecCharacteristicValue || [],
@@ -1417,7 +1594,7 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
       if (f.url || f.originalChar) {
         chars.push({
           ...(f.originalChar || {}),
-          id: f.id || f.originalChar?.id || `urn:ngsi-ld:characteristic:${uuidv4()}`,
+          id: f.id || f.originalChar?.id || (f.id = this.newCharacteristicId()),
           name: f.charName || f.originalChar?.name || `Compliance:${f.name}`,
           productSpecCharacteristicValue: f.url
             ? this.mergeCharacteristicValues(
@@ -1438,21 +1615,35 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
       const name = char?.name || '';
       const value = char?.productSpecCharacteristicValue?.[0]?.value;
       if (name === 'Compliance:SelfAtt') {
-        this.selfAttId = char.id || null;
+        this.selfAttId = char.id || this.newCharacteristicId();
         this.selfAttOriginalChar = JSON.parse(JSON.stringify(char));
         if (value) this.selfAttestationFile = { name: this.fileNameFromValue(value), url: value, id: char.id };
       } else if (name === 'Compliance:VC') {
-        this.complianceVCChar = JSON.parse(JSON.stringify(char));
+        this.setComplianceCredential(char);
       } else if (name.startsWith('Compliance:')) {
         this.complianceFiles.push({
           name: this.fileNameFromValue(value),
           url: value,
-          id: char.id,
+          id: char.id || this.newCharacteristicId(),
           charName: name,
           originalChar: JSON.parse(JSON.stringify(char))
         });
       }
     }
+  }
+
+  /**
+   * The compliance credential is issued by the compliance service. It is kept
+   * as is (and sent back untouched in each PATCH); only its level is read.
+   */
+  private setComplianceCredential(char: any): void {
+    this.complianceVCChar = char ? JSON.parse(JSON.stringify(char)) : null;
+    const token = this.complianceVCChar?.productSpecCharacteristicValue?.[0]?.value;
+    this.complianceLevel = complianceLevelInfo(extractComplianceLevelFromVcToken(token));
+  }
+
+  private newCharacteristicId(): string {
+    return `urn:ngsi-ld:characteristic:${uuidv4()}`;
   }
 
   private fileNameFromValue(value: string): string {
@@ -1482,12 +1673,45 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   requestValidation(){
-    if (!this.hasSelfAttestation() || this.uploadingCompliance) return;
-    this.showRequestValidationModal = true;
+    if (!this.canRequestValidation()) return;
+    // The certificate request is built from the saved spec (it needs its id),
+    // so save the current data first. saveSpec skips the request when nothing
+    // changed since the last save.
+    this.saveSpec(() => { this.showRequestValidationModal = true; });
+  }
+
+  canRequestValidation(): boolean {
+    return this.hasSelfAttestation() && !this.loading && !this.isUploading()
+      && !this.checkingValidationStatus && !this.validationInProgress;
   }
 
   closeRequestValidationModal(){
     this.showRequestValidationModal = false;
+  }
+
+  /** The drawer sent the request, or the proxy said one is already in progress. */
+  onValidationRequested(requestedAt: string | null){
+    this.validationInProgress = { requestedAt };
+  }
+
+  /**
+   * Asks the proxy whether a validation of this spec is already in progress.
+   * A new spec cannot have one, so this is only needed for existing specs. If
+   * the check fails the button stays enabled: the proxy still rejects a
+   * duplicate request (409), which the drawer reports.
+   */
+  private loadComplianceValidationStatus(){
+    const specId = this.createdProdId;
+    if (!specId) return;
+    this.checkingValidationStatus = true;
+    this.prodSpecService.getComplianceValidationStatus(specId)
+      .pipe(takeUntil(this.destroy$), finalize(() => this.checkingValidationStatus = false))
+      .subscribe({
+        next: status => {
+          this.validationInProgress = status?.inProgress ? { requestedAt: status.requestedAt || null } : null;
+        },
+        error: error => console.error('There was an error while checking the compliance validation status!', error)
+      });
   }
 
   private complianceDocumentType(file: File): string | null {
@@ -1549,6 +1773,7 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
     }
 
     this.removeSelfAttestation();
+    this.selfAttId = this.newCharacteristicId();
     const entry: ComplianceFileEntry = { name: file.name, size: file.size, _uploading: true };
     this.selfAttestationFile = entry;
     const upload = new Subscription();
@@ -1596,7 +1821,7 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
         return;
       }
 
-      const entry: ComplianceFileEntry = { name: file.name, size: file.size, _uploading: true };
+      const entry: ComplianceFileEntry = { name: file.name, size: file.size, _uploading: true, id: this.newCharacteristicId() };
       this.complianceFiles.push(entry);
       const upload = new Subscription();
       this.complianceUploads.set(entry, upload);
@@ -1625,14 +1850,11 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
     this.complianceFiles.splice(idx, 1);
   }
 
-  private readonly DETAILS_START = '<!--dome:details:start-->';
-  private readonly DETAILS_END = '<!--dome:details:end-->';
-
   private composeDescription(): string {
     const overview = (this.generalForm.value.description ?? '').toString();
     const sections = this.serializeProductDetails();
     if (!sections) return overview;
-    return `${overview}\n${this.DETAILS_START}\n${sections}\n${this.DETAILS_END}`;
+    return `${overview}\n${PRODUCT_DETAILS_START}\n${sections}\n${PRODUCT_DETAILS_END}`;
   }
 
   private serializeProductDetails(): string {
@@ -1666,39 +1888,13 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private parseDescription(raw: string): string {
-    const text = (raw ?? '').toString();
-    const startIdx = text.indexOf(this.DETAILS_START);
-    if (startIdx === -1) return text;
-    const overview = text.slice(0, startIdx).replace(/\n+$/, '');
-    const endIdx = text.indexOf(this.DETAILS_END);
-    const inner = text.slice(startIdx + this.DETAILS_START.length, endIdx > -1 ? endIdx : undefined);
-    try {
-      const doc = new DOMParser().parseFromString(`<div>${inner}</div>`, 'text/html');
-      const how = doc.querySelector('[data-dome-section="how-it-works"]');
-      if (how) this.howItWorks = how.getAttribute('data-text') || how.querySelector('p')?.textContent || '';
-      this.keyFeatures = this.parseItemSection(doc, 'key-features', true);
-      this.businessBenefits = this.parseItemSection(doc, 'business-benefits', false);
-      this.useCases = this.parseItemSection(doc, 'use-cases', true);
-      const faqSection = doc.querySelector('[data-dome-section="faqs"]');
-      if (faqSection) {
-        this.faqs = Array.from(faqSection.querySelectorAll('li')).map(li => ({
-          question: li.getAttribute('data-q') || '',
-          answer: li.getAttribute('data-a') || '',
-          expanded: false
-        }));
-      }
-    } catch { }
-    return overview;
-  }
-
-  private parseItemSection(doc: Document, key: string, withIcon: boolean): any[] {
-    const section = doc.querySelector(`[data-dome-section="${key}"]`);
-    if (!section) return [];
-    return Array.from(section.querySelectorAll('li')).map(li => {
-      const name = li.getAttribute('data-name') || li.querySelector('strong')?.textContent || '';
-      const description = li.getAttribute('data-desc') || '';
-      return withIcon ? { name, description, icon: li.getAttribute('data-icon') || null } : { name, description };
-    });
+    const parsed = parseProductSpecDescription(raw);
+    this.howItWorks = parsed.howItWorks;
+    this.keyFeatures = parsed.keyFeatures;
+    this.businessBenefits = parsed.businessBenefits;
+    this.useCases = parsed.useCases;
+    this.faqs = parsed.faqs.map(faq => ({ ...faq, expanded: false }));
+    return parsed.overview;
   }
 
   private esc(s: string): string {
@@ -1744,12 +1940,8 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
 
   goToStep(index: number) {
     if (index > this.currentStep) {
-      const currentStepValid = this.validateCurrentStep();
-      if (!currentStepValid) {
-        if (this.currentStep === 0) {
-          this.productImageTouched = true;
-          this.generalForm.markAllAsTouched();
-        }
+      if (!this.validateCurrentStep()) {
+        this.markCurrentStepTouched();
         return;
       }
     }
@@ -1777,16 +1969,16 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
   canNavigate(index: number) {
     if (index === this.currentStep || index === 0) return true;
     if (index <= this.highestStep) return true;
-    if (this.isEditMode) return this.isGeneralInfoStepValid();
-    return this.isGeneralInfoStepValid() && this.steps
-      .slice(0, index)
-      .every((_: string, i: number) => this.isOptionalStep(i) || this.completedStep(i));
+    // In create mode the stepper only goes back to steps already reached;
+    // new steps are reached with "Save and continue".
+    if (!this.isEditMode) return false;
+    return this.isGeneralInfoStepValid();
   }
 
   handleStepClick(index: number): void {
-    if (this.canNavigate(index)) {
-      this.goToStep(index);
-    }
+    // The stepper only navigates; data is saved only with the Save button.
+    if (this.loading || !this.canNavigate(index)) return;
+    this.goToStep(index);
   }
 
   private getFormSteps(): string[] {
