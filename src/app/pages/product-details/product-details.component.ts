@@ -2,7 +2,6 @@ import { parseOfferDescription, splitOfferAttachments } from 'src/app/shared/off
 import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, HostListener, Input, OnDestroy, OnInit, Renderer2, ViewChild } from '@angular/core';
 
 import { ActivatedRoute, Router } from '@angular/router';
-import { faArrowProgress, faArrowRightArrowLeft, faAtom, faBook, faDownload, faGlobe, faMinus, faObjectExclude, faPlus, faScaleBalanced, faShieldHalved, faSwap } from "@fortawesome/pro-solid-svg-icons";
 import { initFlowbite } from 'flowbite';
 import { PriceServiceService } from 'src/app/services/price-service.service';
 import { ApiServiceService } from 'src/app/services/product-service.service';
@@ -134,18 +133,6 @@ export class ProductDetailsComponent implements OnInit, OnDestroy, AfterViewInit
   private readonly DETAILS_START = '<!--dome:details:start-->';
   private readonly DETAILS_END = '<!--dome:details:end-->';
 
-  protected readonly faScaleBalanced = faScaleBalanced;
-  protected readonly faPlus = faPlus;
-  protected readonly faMinus = faMinus;
-  protected readonly faArrowProgress = faArrowProgress;
-  protected readonly faArrowRightArrowLeft = faArrowRightArrowLeft;
-  protected readonly faObjectExclude = faObjectExclude;
-  protected readonly faSwap = faSwap;
-  protected readonly faGlobe = faGlobe;
-  protected readonly faBook = faBook;
-  protected readonly faShieldHalved = faShieldHalved;
-  protected readonly faAtom = faAtom;
-  protected readonly faDownload = faDownload;
 
   stepsElements: string[] = ['step-chars', 'step-price', 'step-terms', 'step-checkout'];
   stepsText: string[] = ['text-chars', 'text-price', 'text-terms', 'text-checkout'];

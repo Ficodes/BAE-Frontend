@@ -1,7 +1,6 @@
 import { Component } from "@angular/core";
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faMinus, faPlus } from '@fortawesome/pro-solid-svg-icons';
 import { TranslateModule } from '@ngx-translate/core';
+import { IconComponent } from 'src/app/shared/icon/icon.component';
 
 type FaqItem = {
   id: string;
@@ -12,14 +11,12 @@ type FaqItem = {
 @Component({
   selector: "app-landing-customers-faqs",
   standalone: true,
-  imports: [TranslateModule, FontAwesomeModule],
+  imports: [TranslateModule, IconComponent],
   templateUrl: "./landing-customers-faqs.component.html",
   styleUrl: "./landing-customers-faqs.component.css"
 })
 export class LandingCustomersFaqsComponent {
 
-  faPlus = faPlus;
-  faMinus = faMinus;
 
   openFaqId = '';
 

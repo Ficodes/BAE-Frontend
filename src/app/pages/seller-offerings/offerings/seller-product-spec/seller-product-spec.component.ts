@@ -1,7 +1,6 @@
 import { ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { Router } from '@angular/router';
-import { faIdCard, faSort, faSparkles, faSwatchbook } from "@fortawesome/pro-solid-svg-icons";
 import { initFlowbite } from 'flowbite';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -23,10 +22,6 @@ import { isProductSpecValidatable } from 'src/app/shared/product-spec/product-sp
   styleUrl: './seller-product-spec.component.css'
 })
 export class SellerProductSpecComponent implements OnInit, OnDestroy {
-  protected readonly faIdCard = faIdCard;
-  protected readonly faSort = faSort;
-  protected readonly faSwatchbook = faSwatchbook;
-  protected readonly faSparkles = faSparkles;
 
   searchField = new FormControl();
 

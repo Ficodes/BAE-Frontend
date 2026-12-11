@@ -5,7 +5,6 @@ import { APP_INITIALIZER, NgModule } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from "@angular/forms";
 import { BrowserModule } from '@angular/platform-browser';
 import { PickerComponent } from '@ctrl/ngx-emoji-mart';
-import { FaIconComponent, FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { TranslateHttpLoader } from "@ngx-translate/http-loader";
 import { NgxFileDropModule } from 'ngx-file-drop';
@@ -169,12 +168,10 @@ import { ConfirmDialogComponent } from './shared/confirm-dialog/confirm-dialog.c
   ],
   imports: [
     BrowserModule,
-    FontAwesomeModule,
     SharedModule,
     PluginsComponent,
     AppRoutingModule,
     NgOptimizedImage,
-    FaIconComponent,
     FormsModule,
     ReactiveFormsModule,
     PickerComponent,

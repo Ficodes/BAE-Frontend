@@ -17,16 +17,15 @@ import { initFlowbite } from 'flowbite';
 import {EventMessageService} from "src/app/services/event-message.service";
 import moment from 'moment';
 import { environment } from 'src/environments/environment';
-import {faIdCard, faSort, faSwatchbook, faEdit, faSave} from "@fortawesome/pro-solid-svg-icons";
 import { TranslateModule } from '@ngx-translate/core';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import { IconComponent } from 'src/app/shared/icon/icon.component';
 
 @Component({
   selector: 'app-invoices-info',
   standalone: true,
-  imports: [TranslateModule, FontAwesomeModule, CommonModule, FormsModule],
+  imports: [TranslateModule, IconComponent, CommonModule, FormsModule],
   providers: [DatePipe],
   templateUrl: './invoices-info.component.html',
   styleUrl: './invoices-info.component.css'
@@ -64,11 +63,6 @@ export class InvoicesInfoComponent implements OnInit, OnDestroy {
   editingIndex: number | null = null;
   editableInvoiceName: string = '';
 
-  protected readonly faIdCard = faIdCard;
-  protected readonly faSort = faSort;
-  protected readonly faSwatchbook = faSwatchbook;
-  protected readonly faEdit = faEdit;
-  protected readonly faSave = faSave;
   private destroy$ = new Subject<void>();
 
   constructor(

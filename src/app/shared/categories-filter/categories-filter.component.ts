@@ -5,8 +5,6 @@ import {LocalStorageService} from "../../services/local-storage.service";
 import {EventMessageService} from "../../services/event-message.service";
 import { ApiServiceService } from 'src/app/services/product-service.service';
 import { initFlowbite } from 'flowbite';
-import {faCircleCheck} from "@fortawesome/pro-solid-svg-icons";
-import {faCircle} from "@fortawesome/pro-regular-svg-icons";
 import { takeUntil } from 'rxjs/operators';
 import { type Filter, type FilterOption } from '../../data/availableFilters';
 import { iconForCategory } from '../../data/categoryIcons';
@@ -55,8 +53,6 @@ export class CategoriesFilterComponent implements OnInit, OnDestroy, OnChanges {
     return result;
   }
 
-  protected readonly faCircleCheck = faCircleCheck;
-  protected readonly faCircle = faCircle;
   protected readonly iconForCategory = iconForCategory;
 
   private destroy$ = new Subject<void>();

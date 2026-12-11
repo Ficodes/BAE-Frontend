@@ -11,14 +11,13 @@ import {
   QueryList,
   ViewChild
 } from "@angular/core";
-import { FontAwesomeModule } from "@fortawesome/angular-fontawesome";
-import { faChevronDown, faChevronUp } from "@fortawesome/pro-solid-svg-icons";
 import { VerticalScrollCardsDirective } from './vertical-scroll-cards-directive';
+import { IconComponent } from 'src/app/shared/icon/icon.component';
 
 @Component({
   selector: "app-vertical-scroll-cards",
   standalone: true,
-  imports: [FontAwesomeModule],
+  imports: [IconComponent],
   templateUrl: "./vertical-scroll-cards.component.html",
   styleUrl: "./vertical-scroll-cards.component.css"
 })
@@ -82,8 +81,6 @@ export class VerticalScrollCardsComponent implements AfterContentInit, OnDestroy
   stackPaddingTop = 0;
   stackPaddingBottom = 0;
 
-  protected readonly faChevronUp = faChevronUp;
-  protected readonly faChevronDown = faChevronDown;
 
   get canScrollUp(): boolean {
     return this.activeIndex > 0;

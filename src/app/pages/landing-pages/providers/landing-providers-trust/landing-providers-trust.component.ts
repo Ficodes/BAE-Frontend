@@ -1,7 +1,6 @@
 import { Component } from '@angular/core';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faDatabase, faFileArrowDown, faFlag, faShieldCheck } from '@fortawesome/pro-solid-svg-icons';
 import { TranslateModule } from '@ngx-translate/core';
+import { IconComponent } from 'src/app/shared/icon/icon.component';
 
 interface TrustCard {
   titleKey: string;
@@ -13,7 +12,7 @@ interface TrustCard {
 @Component({
   selector: "app-landing-page-providers-trust",
   standalone: true,
-  imports: [TranslateModule, FontAwesomeModule],
+  imports: [TranslateModule, IconComponent],
   templateUrl: "./landing-providers-trust.component.html",
   styleUrl: "./landing-providers-trust.component.css"
 })
@@ -22,13 +21,13 @@ export class LandingPageProvidersTrustComponent {
     {
       titleKey: 'LANDINGPAGE.providers.trust.cards.euBasedProviders.title',
       descriptionKey: 'LANDINGPAGE.providers.trust.cards.euBasedProviders.description',
-      icon: faFlag,
+      icon: 'flag',
       alignEnd: true
     },
     {
       titleKey: 'LANDINGPAGE.providers.trust.cards.transparency.title',
       descriptionKey: 'LANDINGPAGE.providers.trust.cards.transparency.description',
-      icon: faShieldCheck
+      icon: 'shield-check'
     }
   ];
 
@@ -36,12 +35,12 @@ export class LandingPageProvidersTrustComponent {
     {
       titleKey: 'LANDINGPAGE.providers.trust.cards.trustedSourcing.title',
       descriptionKey: 'LANDINGPAGE.providers.trust.cards.trustedSourcing.description',
-      icon: faFileArrowDown
+      icon: 'file-download'
     },
     {
       titleKey: 'LANDINGPAGE.providers.trust.cards.dataSovereignty.title',
       descriptionKey: 'LANDINGPAGE.providers.trust.cards.dataSovereignty.description',
-      icon: faDatabase
+      icon: 'database'
     }
   ];
 }

@@ -29,7 +29,7 @@
         <article class="flex min-h-[221px] w-full flex-col items-start rounded-2xl bg-white p-6 lg:w-[260px]"
           [class.justify-end]="card.alignEnd">
           <div class="mb-6 flex h-10 w-10 items-center justify-center text-[#2D58A7]">
-            <fa-icon [icon]="card.icon" class="text-[40px] leading-none"></fa-icon>
+            <app-icon [name]="card.icon" class="text-[40px] leading-none"></app-icon>
           </div>
 
           <div class="flex w-full flex-col items-start gap-2 self-stretch lg:w-[212px]">
@@ -50,7 +50,7 @@
         @for (card of rightCards; track card.titleKey) {
         <article class="flex min-h-[221px] w-full flex-col items-start rounded-2xl bg-white p-6 lg:w-[260px]">
           <div class="mb-6 flex h-10 w-10 items-center justify-center text-[#2D58A7]">
-            <fa-icon [icon]="card.icon" class="text-[40px] leading-none"></fa-icon>
+            <app-icon [name]="card.icon" class="text-[40px] leading-none"></app-icon>
           </div>
 
           <div class="flex w-full flex-col items-start gap-2 self-stretch lg:w-[212px]">

@@ -1,16 +1,15 @@
 import { CommonModule } from '@angular/common';
 import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faArrowProgress, faArrowRightArrowLeft, faDownload, faMinus, faObjectExclude, faPlus, faSwap } from '@fortawesome/pro-solid-svg-icons';
 import { TranslateModule } from '@ngx-translate/core';
 import { MarkdownModule } from 'ngx-markdown';
 import { findIconByName } from 'src/app/config/popular-icons';
 import { parseOfferDescription } from './offer-description.util';
+import { IconComponent } from 'src/app/shared/icon/icon.component';
 
 @Component({
   selector: 'app-offer-description',
   standalone: true,
-  imports: [CommonModule, FontAwesomeModule, TranslateModule, MarkdownModule],
+  imports: [CommonModule, IconComponent, TranslateModule, MarkdownModule],
   templateUrl: './offer-description.component.html',
   styleUrl: './offer-description.component.css'
 })
@@ -23,13 +22,6 @@ export class OfferDescriptionComponent implements OnChanges {
   howItWorksMoreOpen = false;
   openFaqIdx: number | null = null;
   resolveIcon = findIconByName;
-  readonly faArrowProgress = faArrowProgress;
-  readonly faArrowRightArrowLeft = faArrowRightArrowLeft;
-  readonly faObjectExclude = faObjectExclude;
-  readonly faSwap = faSwap;
-  readonly faPlus = faPlus;
-  readonly faMinus = faMinus;
-  readonly faDownload = faDownload;
 
   ngOnChanges(changes: SimpleChanges) {
     if (!changes['description']) return;
