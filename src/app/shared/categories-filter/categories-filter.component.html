@@ -33,13 +33,13 @@
                   'break-all': hasLongWord(category?.name, 20),
                   'break-words': !hasLongWord(category?.name, 20)
                   }">
-        <fa-icon [icon]="iconForCategory(category?.name)" class="shrink-0 text-primary-100"></fa-icon>
+        <app-icon [name]="iconForCategory(category?.name)" class="shrink-0 text-primary-100"></app-icon>
         <span>{{ category?.name }}</span>
       </span>
       <div class="justify-end inline-flex">
         <div class="justify-end" (click)="onClick(category)">
           <input [checked]="isCheckedCategory(category)" type="checkbox" value="" class="hidden peer">
-          <fa-icon [icon]="isCheckedCategory(category) ? faCircleCheck : faCircle" class="text-2xl"></fa-icon>
+          <app-icon [name]="isCheckedCategory(category) ? 'circle-check' : 'circle'" class="text-2xl"></app-icon>
         </div>
         <button type="button" class="ml-4" [attr.data-accordion-target]="'#accordion-body-'+idx" aria-expanded="false"
           [attr.aria-controls]="'accordion-body-'+idx">

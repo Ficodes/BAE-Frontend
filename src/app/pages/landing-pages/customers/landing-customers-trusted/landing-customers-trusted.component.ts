@@ -1,7 +1,7 @@
 import { Component } from "@angular/core";
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faCircleCheck, faFileLines, faGlobe, faTableCellsLarge, faThumbsUp, IconDefinition } from '@fortawesome/pro-solid-svg-icons';
 import { TranslateModule } from '@ngx-translate/core';
+import { IconComponent } from 'src/app/shared/icon/icon.component';
+import { AppIconName } from 'src/app/shared/icon/icons';
 
 type ValueItem = {
   key: string;
@@ -10,18 +10,17 @@ type ValueItem = {
 type InfoCard = {
   titleKey: string;
   descKey: string;
-  icon: IconDefinition;
+  icon: AppIconName;
 };
 
 @Component({
   selector: "app-landing-customers-trusted",
   standalone: true,
-  imports: [TranslateModule, FontAwesomeModule],
+  imports: [TranslateModule, IconComponent],
   templateUrl: "./landing-customers-trusted.component.html",
   styleUrl: "./landing-customers-trusted.component.css"
 })
 export class LandingCustomersTrustedComponent {
-  faCircleCheck = faCircleCheck;
 
   values: ValueItem[] = [
     { key: "LANDINGPAGE.customers.trusted.values.trustStandardised" },
@@ -33,12 +32,12 @@ export class LandingCustomersTrustedComponent {
     {
       titleKey: "LANDINGPAGE.customers.trusted.cards.verifiedServices.title",
       descKey: "LANDINGPAGE.customers.trusted.cards.verifiedServices.desc",
-      icon: faTableCellsLarge,
+      icon: 'layout-grid',
     },
     {
       titleKey: "LANDINGPAGE.customers.trusted.cards.trustIndicators.title",
       descKey: "LANDINGPAGE.customers.trusted.cards.trustIndicators.desc",
-      icon: faThumbsUp,
+      icon: 'thumb-up',
     },
   ];
 
@@ -46,12 +45,12 @@ export class LandingCustomersTrustedComponent {
     {
       titleKey: "LANDINGPAGE.customers.trusted.cards.documentation.title",
       descKey: "LANDINGPAGE.customers.trusted.cards.documentation.desc",
-      icon: faFileLines,
+      icon: 'file-text',
     },
     {
       titleKey: "LANDINGPAGE.customers.trusted.cards.crossBorderAccess.title",
       descKey: "LANDINGPAGE.customers.trusted.cards.crossBorderAccess.desc",
-      icon: faGlobe,
+      icon: 'world',
     },
   ];
 }

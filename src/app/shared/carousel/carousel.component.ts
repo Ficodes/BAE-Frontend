@@ -5,12 +5,8 @@ import {
   OnChanges,
   SimpleChanges
 } from '@angular/core';
+import { IconComponent } from 'src/app/shared/icon/icon.component';
 
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import {
-  faChevronLeft,
-  faChevronRight
-} from '@fortawesome/pro-solid-svg-icons';
 
 /**
  * Generic reusable horizontal carousel.
@@ -61,7 +57,7 @@ import {
   selector: 'app-carousel',
   standalone: true,
   templateUrl: './carousel.component.html',
-  imports: [FontAwesomeModule]
+  imports: [IconComponent]
 })
 export class CarouselComponent<T> implements OnChanges {
 
@@ -154,8 +150,6 @@ export class CarouselComponent<T> implements OnChanges {
   /**
    * Navigation icons.
    */
-  faChevronRight = faChevronRight;
-  faChevronLeft = faChevronLeft;
 
   /**
    * Maximum allowed scroll index.

@@ -1,7 +1,6 @@
 import { Component, Input, OnInit } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import {EventMessageService} from "src/app/services/event-message.service";
 import { UsageServiceService } from 'src/app/services/usage-service.service';
 import { LocalStorageService } from 'src/app/services/local-storage.service';
@@ -9,11 +8,12 @@ import { PaginationService } from 'src/app/services/pagination.service';
 import { LoginInfo } from 'src/app/models/interfaces';
 import moment from 'moment';
 import { environment } from 'src/environments/environment';
+import { IconComponent } from 'src/app/shared/icon/icon.component';
 
 @Component({
   selector: 'usage-list',
   standalone: true,
-  imports: [TranslateModule, FontAwesomeModule, CommonModule],
+  imports: [TranslateModule, IconComponent, CommonModule],
   templateUrl: './usage-list.component.html',
   styleUrl: './usage-list.component.css'
 })

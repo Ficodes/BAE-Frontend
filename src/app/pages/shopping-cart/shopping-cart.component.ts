@@ -1,7 +1,4 @@
 import { Component, OnInit, ChangeDetectorRef, HostListener, AfterViewInit } from '@angular/core';
-import {
-  faCartShopping
-} from "@fortawesome/sharp-solid-svg-icons";
 import {EventMessageService} from "../../services/event-message.service";
 import { ApiServiceService } from 'src/app/services/product-service.service';
 import { AccountServiceService } from 'src/app/services/account-service.service';
@@ -22,7 +19,6 @@ import {firstValueFrom} from "rxjs";
   styleUrl: './shopping-cart.component.css'
 })
 export class ShoppingCartComponent implements OnInit, AfterViewInit{
-  protected readonly faCartShopping = faCartShopping;
   public static BASE_URL: String = environment.BASE_URL;
   TAX_RATE: number = environment.TAX_RATE;
   items: cartProduct[] = [];

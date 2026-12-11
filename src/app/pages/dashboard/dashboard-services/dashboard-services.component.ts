@@ -1,11 +1,10 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, HostListener, OnInit, input } from '@angular/core';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faArrowRight } from '@fortawesome/pro-regular-svg-icons';
 import { TranslateModule } from '@ngx-translate/core';
 import { RouterLink } from '@angular/router';
 import { ProductOffering } from '../../../models/product.model';
 import { CarouselComponent } from '../../../shared/carousel/carousel.component';
 import { getShortOfferDescription } from '../../../shared/card/offer-card-text.util';
+import { IconComponent } from 'src/app/shared/icon/icon.component';
 
 @Component({
   selector: 'app-dashboard-services',
@@ -13,10 +12,9 @@ import { getShortOfferDescription } from '../../../shared/card/offer-card-text.u
   templateUrl: './dashboard-services.component.html',
   styleUrl: './dashboard-services.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FontAwesomeModule, TranslateModule, CarouselComponent, RouterLink]
+  imports: [IconComponent, TranslateModule, CarouselComponent, RouterLink]
 })
 export class DashboardServicesComponent implements OnInit {
-  faArrowRight = faArrowRight;
   productOfferings = input.required<ProductOffering[]>();
   visibleItems = 3;
 

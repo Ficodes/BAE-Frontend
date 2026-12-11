@@ -1,5 +1,4 @@
 import { Component } from '@angular/core';
-import {faAtom} from "@fortawesome/pro-regular-svg-icons";
 import { Router } from '@angular/router';
 import {EventMessageService} from "../../services/event-message.service";
 
@@ -9,7 +8,6 @@ import {EventMessageService} from "../../services/event-message.service";
   styleUrl: './contact-us.component.css'
 })
 export class ContactUsComponent {
-  protected readonly faAtom = faAtom;
 
   constructor(
     private router: Router,

@@ -16,18 +16,17 @@ import { initFlowbite } from 'flowbite';
 import {EventMessageService} from "src/app/services/event-message.service";
 import moment from 'moment';
 import { environment } from 'src/environments/environment';
-import {faIdCard, faSort, faSwatchbook} from "@fortawesome/pro-solid-svg-icons";
 import { TranslateModule } from '@ngx-translate/core';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { OrderInfoComponent } from "./sections/order-info/order-info.component";
 import { InvoicesInfoComponent } from "./sections/invoices-info/invoices-info.component";
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import { IconComponent } from 'src/app/shared/icon/icon.component';
 
 @Component({
   selector: 'app-product-orders',
   standalone: true,
-  imports: [TranslateModule, FontAwesomeModule, CommonModule, OrderInfoComponent, InvoicesInfoComponent],
+  imports: [TranslateModule, IconComponent, CommonModule, OrderInfoComponent, InvoicesInfoComponent],
   providers: [DatePipe],
   templateUrl: './product-orders.component.html',
   styleUrl: './product-orders.component.css'
@@ -55,9 +54,6 @@ export class ProductOrdersComponent implements OnInit, OnDestroy {
   show_orders: boolean = true;
   show_invoices: boolean = false;
 
-  protected readonly faIdCard = faIdCard;
-  protected readonly faSort = faSort;
-  protected readonly faSwatchbook = faSwatchbook;
   private destroy$ = new Subject<void>();
 
   constructor(

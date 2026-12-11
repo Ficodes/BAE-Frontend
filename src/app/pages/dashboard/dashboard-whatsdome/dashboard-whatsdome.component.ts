@@ -1,8 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faClipboardCheck } from '@fortawesome/pro-regular-svg-icons';
-import { faEye, faPuzzlePiece, faShieldCheck } from '@fortawesome/pro-solid-svg-icons';
 import { TranslateModule } from '@ngx-translate/core';
+import { IconComponent } from 'src/app/shared/icon/icon.component';
 
 @Component({
   selector: 'app-dashboard-whatsdome',
@@ -10,11 +8,9 @@ import { TranslateModule } from '@ngx-translate/core';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard-whatsdome.component.html',
   styleUrls: ['./dashboard-whatsdome.component.css'],
-  imports: [FontAwesomeModule, TranslateModule],
+  imports: [IconComponent, TranslateModule],
 })
 export class DashboardWhatsDome {
-  faShieldCheck = faShieldCheck;
-  faEye = faEye;
-  faPuzzle = faPuzzlePiece;
-  faClipboard = faClipboardCheck;
+  'puzzle' = 'puzzle';
+  'clipboard' = 'clipboard-check';
 }

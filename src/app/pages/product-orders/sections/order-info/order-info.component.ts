@@ -18,18 +18,17 @@ import {Drawer, initFlowbite, Modal} from 'flowbite';
 import {EventMessageService} from "src/app/services/event-message.service";
 import moment from 'moment';
 import { environment } from 'src/environments/environment';
-import {faIdCard, faSort, faSwatchbook} from "@fortawesome/pro-solid-svg-icons";
 import { TranslateModule } from '@ngx-translate/core';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import {SharedModule} from "../../../../shared/shared.module";
 import { v4 as uuidv4 } from 'uuid';
 import { from, Observable, Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import { IconComponent } from 'src/app/shared/icon/icon.component';
 
 @Component({
   selector: 'app-order-info',
   standalone: true,
-  imports: [TranslateModule, FontAwesomeModule, CommonModule, SharedModule],
+  imports: [TranslateModule, IconComponent, CommonModule, SharedModule],
   providers: [DatePipe],
   templateUrl: './order-info.component.html',
   styleUrl: './order-info.component.css'
@@ -93,9 +92,6 @@ export class OrderInfoComponent implements OnInit, AfterViewInit, OnDestroy {
   userCache = new Map<string, string>(); // Caching userId -> username
 
 
-  protected readonly faIdCard = faIdCard;
-  protected readonly faSort = faSort;
-  protected readonly faSwatchbook = faSwatchbook;
   private destroy$ = new Subject<void>();
 
   constructor(

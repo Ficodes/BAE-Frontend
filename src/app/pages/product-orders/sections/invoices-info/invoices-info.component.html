@@ -109,14 +109,14 @@
                     <button (click)="saveInvoice(idx, invoice);" type="button"
                       class="text-white bg-green-500 hover:bg-green-700 focus:ring-4 focus:outline-none
                       focus:ring-green-300 font-medium rounded-full text-sm p-2.5 text-center inline-flex items-center me-2">
-                      <fa-icon [icon]="faSave" class="text-[18px] text-white align-middle"></fa-icon>
+                      <app-icon name="device-floppy" class="text-[18px] text-white align-middle"></app-icon>
                     </button>
                   } @else {
                     <!-- Edit button -->
                     <button (click)="editInvoice(idx, invoice);" type="button"
                       class="text-white bg-primary-100 hover:bg-blue-800 focus:ring-4 focus:outline-none
                       focus:ring-blue-300 font-medium rounded-full text-sm p-2.5 text-center inline-flex items-center me-2">
-                      <fa-icon [icon]="faEdit" class="text-[18px] text-white align-middle"></fa-icon>
+                      <app-icon name="edit" class="text-[18px] text-white align-middle"></app-icon>
                     </button>
                   }
               }

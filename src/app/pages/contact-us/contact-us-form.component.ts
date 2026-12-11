@@ -8,12 +8,11 @@ import {
   Validators
 } from "@angular/forms";
 import { Router } from '@angular/router';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faThumbsUp } from '@fortawesome/pro-regular-svg-icons';
 import { TranslateModule } from "@ngx-translate/core";
 import { Subject, takeUntil } from 'rxjs';
 import { CONTACT_US_SUPPORT_TYPES } from "src/app/models/contact-us.constants";
 import { ContactUsService } from '../../services/contactUs.service';
+import { IconComponent } from 'src/app/shared/icon/icon.component';
 
 export interface IContactUs {
   supportType: string;
@@ -38,7 +37,7 @@ export type IContactUsForm = {
     CommonModule,
     ReactiveFormsModule,
     TranslateModule,
-    FontAwesomeModule
+    IconComponent
   ],
   templateUrl: "./contact-us-form.component.html",
   styleUrl: "./contact-us-form.component.css"
@@ -48,7 +47,6 @@ export class ContactUsFormComponent implements OnDestroy {
   private readonly router = inject(Router);
   private readonly contactUsService = inject(ContactUsService)
 
-  faThumbsUp = faThumbsUp;
 
   unsub = new Subject<void>();
 

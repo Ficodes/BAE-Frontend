@@ -1,17 +1,17 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import {LocalStorageService} from "src/app/services/local-storage.service";
 import { LoginInfo, Report } from 'src/app/models/interfaces';
 import { RevenueSharingService } from 'src/app/services/revenue-sharing.service'
 import { RevenueReportComponent } from 'src/app/shared/revenue-report/revenue-report.component'
 import moment from 'moment';
+import { IconComponent } from 'src/app/shared/icon/icon.component';
 
 @Component({
   selector: 'provider-revenue-sharing',
   standalone: true,
-  imports: [TranslateModule, FontAwesomeModule, CommonModule, RevenueReportComponent],
+  imports: [TranslateModule, IconComponent, CommonModule, RevenueReportComponent],
   templateUrl: './provider-revenue-sharing.component.html',
   styleUrl: './provider-revenue-sharing.component.css'
 })

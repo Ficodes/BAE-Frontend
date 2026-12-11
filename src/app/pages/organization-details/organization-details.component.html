@@ -122,7 +122,7 @@
         <div class="mt-auto">
           <h2 class="text-[20px] font-bold leading-[24px] text-secondary-100 dark:text-offerings-on-dark">{{ 'ORGANIZATION._region' | translate }}</h2>
           <div class="relative mt-[24px] flex h-[72px] items-center gap-[24px] overflow-hidden rounded-[16px] border border-primary-50 bg-offerings-surface dark:bg-secondary-100 px-[24px]">
-            <fa-icon [icon]="faEarthAmericas" class="pointer-events-none absolute -bottom-7 right-1 text-[120px] leading-none text-secondary-50 opacity-50"></fa-icon>
+            <app-icon name="world" class="pointer-events-none absolute -bottom-7 right-1 text-[120px] leading-none text-secondary-50 opacity-50"></app-icon>
             <span class="relative z-10 text-[16px] font-normal leading-[24px] text-secondary-500 dark:text-offerings-on-dark-body">{{ country }}</span>
           </div>
         </div>
@@ -156,7 +156,7 @@
                 </button>
                 @for (cat of rootCategories; track cat.id) {
                   <button (click)="selectCategory(cat)" [ngClass]="activeCategoryId === cat.id ? 'bg-secondary-50 dark:bg-secondary-200' : 'hover:bg-secondary-50/70 dark:hover:bg-secondary-300'" class="flex h-12 w-full items-center gap-3 rounded-lg px-4 text-[16px] text-secondary-500 dark:text-offerings-on-dark-body">
-                    <fa-icon [icon]="iconForCategory(cat.name)" class="text-[20px] text-offerings-muted-text dark:text-offerings-on-dark-body shrink-0"></fa-icon>
+                    <app-icon [name]="iconForCategory(cat.name)" class="text-[20px] text-offerings-muted-text dark:text-offerings-on-dark-body shrink-0"></app-icon>
                     <span class="text-left">{{ cat.name }}</span>
                     @if (activeCategoryId === cat.id) {
                       <svg class="ml-auto h-5 w-5 text-primary-100" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>

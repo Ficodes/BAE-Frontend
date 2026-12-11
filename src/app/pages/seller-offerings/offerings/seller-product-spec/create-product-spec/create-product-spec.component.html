@@ -208,7 +208,7 @@
                     @for(feat of keyFeatures; track feat; let idx = $index; let last = $last) {
                       <tr class="group border-t border-offerings-border">
                         <td class="px-6 py-3 text-primary-100 group-hover:bg-offerings-page" [ngClass]="{'rounded-bl-2xl': last}">
-                          @if(resolveIcon(feat.icon)){ <fa-icon [icon]="resolveIcon(feat.icon)!"></fa-icon> }
+                          @if(resolveIcon(feat.icon)){ <app-icon [name]="resolveIcon(feat.icon)!"></app-icon> }
                         </td>
                         <td class="px-6 py-3 text-offerings-text group-hover:bg-offerings-page">{{ feat.name }}</td>
                         <td class="px-6 py-3 text-offerings-body group-hover:bg-offerings-page">{{ feat.description || '-' }}</td>
@@ -1230,7 +1230,7 @@
                       <button type="button" (click)="selectModalIcon(opt.name)" [title]="opt.name"
                         [ngClass]="itemModal.icon === opt.name ? 'border-primary-100 bg-secondary-50' : 'border-offerings-border bg-offerings-surface hover:border-offerings-border-strong'"
                         class="flex items-center justify-center w-10 h-10 rounded-lg border text-offerings-text">
-                        <fa-icon [icon]="opt.icon"></fa-icon>
+                        <app-icon [name]="opt.icon"></app-icon>
                       </button>
                     }
                   </div>

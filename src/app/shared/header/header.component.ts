@@ -1,27 +1,6 @@
 import { AfterViewInit, ChangeDetectorRef, Component, DoCheck, ElementRef, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs/operators';
-import {
-  faAddressCard,
-  faAnglesLeft,
-  faArrowRight,
-  faArrowRightFromBracket,
-  faBars,
-  faBoxesStacked,
-  faBrain,
-  faCartShopping,
-  faClipboardCheck,
-  faCogs,
-  faDisplay,
-  faHandHoldingBox,
-  faMoon,
-  faPieChart,
-  faReceipt,
-  faRuler,
-  faSun,
-  faUser,
-  faUsers
-} from '@fortawesome/sharp-solid-svg-icons';
 import { TranslateService } from '@ngx-translate/core';
 import { initFlowbite } from 'flowbite';
 import moment from 'moment';
@@ -574,23 +553,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, DoCheck, OnDestro
     }
   }
 
-  protected readonly faCartShopping = faCartShopping;
-  protected readonly faHandHoldingBox = faHandHoldingBox;
-  protected readonly faAddressCard = faAddressCard;
-  protected readonly faArrowRightFromBracket = faArrowRightFromBracket;
-  protected readonly faBoxesStacked = faBoxesStacked;
-  protected readonly faClipboardCheck = faClipboardCheck;
-  protected readonly faBrain = faBrain;
-  protected readonly faAnglesLeft = faAnglesLeft;
-  protected readonly faUser = faUser;
-  protected readonly faUsers = faUsers;
-  protected readonly faCogs = faCogs;
-  protected readonly faReceipt = faReceipt;
-  protected readonly faRuler = faRuler;
-  protected readonly faPieChart = faPieChart;
-  protected readonly faBars = faBars;
-  protected readonly lightIcon = faSun;
-  protected readonly darkIcon = faMoon;
-  protected readonly systemIcon = faDisplay;
-  protected readonly faArrowRight = faArrowRight;
+  protected readonly lightIcon = 'sun';
+  protected readonly darkIcon = 'moon';
+  protected readonly systemIcon = 'device-desktop';
 }
