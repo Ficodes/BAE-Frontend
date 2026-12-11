@@ -2915,6 +2915,18 @@
     "_update_serv": "Update service"
   },
   "CREATE_OFFER": {
+    "_product_spec_lock_note": "The product specification cannot be changed once the offer is saved.",
+    "_catalog_lock_note": "The catalog cannot be changed once the offer is saved.",
+    "_catalog_update_locked": "The catalog cannot be changed after the offer has been created.",
+    "_finish_preview": "Preview and finish",
+    "_save_as_draft": "Save as draft",
+    "_save_changes": "Save changes",
+    "_publish": "Publish",
+    "_publish_checking": "Checking whether the offer can be published…",
+    "_publish_blocked_incomplete": "The offer cannot be published yet: it needs a name, a product specification, a category and a procurement mode.",
+    "_publish_blocked_requirements": "The offer does not meet the requirements to be published yet.",
+    "_publish_check_failed": "It was not possible to check whether the offer can be published. Please try again later.",
+    "_publish_error": "The offer has been saved as a draft, but it could not be published.",
     "_back": "Back",
     "_create": "Create product offer",
     "_new": "New product offer",

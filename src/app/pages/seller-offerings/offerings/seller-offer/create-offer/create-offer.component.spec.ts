@@ -3,14 +3,13 @@ import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { RouterTestingModule } from '@angular/router/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
-import { EventMessageService } from 'src/app/services/event-message.service';
 
 import { CreateOfferComponent } from './create-offer.component';
 
 describe('CreateOfferComponent', () => {
   let component: CreateOfferComponent;
   let fixture: ComponentFixture<CreateOfferComponent>;
-  let eventMessage: EventMessageService;
+  let offerForm: any;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -19,51 +18,52 @@ describe('CreateOfferComponent', () => {
       imports: [HttpClientTestingModule, RouterTestingModule, TranslateModule.forRoot()]
     })
     .compileComponents();
-    
+
     fixture = TestBed.createComponent(CreateOfferComponent);
     component = fixture.componentInstance;
-    eventMessage = TestBed.inject(EventMessageService);
+    offerForm = {
+      launchCheck: { loading: false, canPublish: true, reasonKey: '' },
+      isPublished: false,
+      saveFromPreview: jasmine.createSpy('saveFromPreview').and.resolveTo()
+    };
+    component.offerForm = offerForm;
   });
 
   it('should create', () => {
     expect(component).toBeTruthy();
   });
 
-  it('onClick should close floating panels when open', () => {
-    component.showEmoji = true;
-    component.showPriceComponents = true;
-    component.showProfile = true;
-    const detectSpy = spyOn((component as any).cdr, 'detectChanges');
+  it('should open a read-only preview from the form, and the final preview from the last step', () => {
+    component.onPreviewRequested({ name: 'Offer' });
+    expect(component.showPreviewModal).toBeTrue();
+    expect(component.confirmPublishMode).toBeFalse();
 
-    component.onClick();
-
-    expect(component.showEmoji).toBeFalse();
-    expect(component.showPriceComponents).toBeFalse();
-    expect(component.showProfile).toBeFalse();
-    expect(detectSpy).toHaveBeenCalled();
+    component.onPublishRequested({ name: 'Offer' });
+    expect(component.showPreviewModal).toBeTrue();
+    expect(component.confirmPublishMode).toBeTrue();
+    expect(component.previewProductOff).toEqual({ name: 'Offer' });
   });
 
-  it('goBack should emit seller offer event', () => {
-    spyOn(eventMessage, 'emitSellerOffer');
+  it('should save as a draft and close the preview', () => {
+    component.onPublishRequested({ name: 'Offer' });
 
-    component.goBack();
+    component.saveDraft();
 
-    expect(eventMessage.emitSellerOffer).toHaveBeenCalledWith(true);
+    expect(offerForm.saveFromPreview).toHaveBeenCalledOnceWith(false);
+    expect(component.showPreviewModal).toBeFalse();
   });
 
-  it('toggleGeneral should reset section visibility', () => {
-    component.showGeneral = false;
-    component.showBundle = true;
-    component.showSummary = true;
-    component.showPreview = true;
-    spyOn(component, 'selectStep');
+  it('should publish only when the launch check allows it', () => {
+    component.onPublishRequested({ name: 'Offer' });
+    offerForm.launchCheck = { loading: false, canPublish: false, reasonKey: 'CREATE_OFFER._publish_blocked_requirements' };
 
-    component.toggleGeneral();
+    component.publish();
+    expect(offerForm.saveFromPreview).not.toHaveBeenCalled();
+    expect(component.showPreviewModal).toBeTrue();
 
-    expect(component.showGeneral).toBeTrue();
-    expect(component.showBundle).toBeFalse();
-    expect(component.showSummary).toBeFalse();
-    expect(component.showPreview).toBeFalse();
-    expect(component.selectStep).toHaveBeenCalledWith('general-info', 'general-circle');
+    offerForm.launchCheck = { loading: false, canPublish: true, reasonKey: '' };
+    component.publish();
+    expect(offerForm.saveFromPreview).toHaveBeenCalledOnceWith(true);
+    expect(component.showPreviewModal).toBeFalse();
   });
 });
