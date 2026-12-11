@@ -64,10 +64,8 @@ import { SellerResourceSpecComponent } from './pages/seller-offerings/offerings/
 import { SellerUsageSpecComponent } from './pages/seller-offerings/offerings/seller-usage-spec/seller-usage-spec.component';
 import { CreateUsageSpecComponent } from './pages/usage-specs/usage-sections/create-usage-spec/create-usage-spec.component';
 import { UpdateUsageSpecComponent } from './pages/usage-specs/usage-sections/update-usage-spec/update-usage-spec.component';
-import { UpdateResourceSpecComponent } from './pages/seller-offerings/offerings/seller-resource-spec/update-resource-spec/update-resource-spec.component';
 import { CreateServiceSpecComponent } from './pages/seller-offerings/offerings/seller-service-spec/create-service-spec/create-service-spec.component';
 import { SellerServiceSpecComponent } from './pages/seller-offerings/offerings/seller-service-spec/seller-service-spec.component';
-import { UpdateServiceSpecComponent } from './pages/seller-offerings/offerings/seller-service-spec/update-service-spec/update-service-spec.component';
 import { SellerOfferingsComponent } from "./pages/seller-offerings/seller-offerings.component";
 import { ShoppingCartComponent } from "./pages/shopping-cart/shopping-cart.component";
 import { BillingInfoComponent } from './pages/user-profile/profile-sections/billing-info/billing-info.component';
@@ -146,8 +144,6 @@ import { ConfirmDialogComponent } from './shared/confirm-dialog/confirm-dialog.c
     CreateResourceSpecComponent,
     CreateOfferComponent,
     CategoriesRecursionComponent,
-    UpdateResourceSpecComponent,
-    UpdateServiceSpecComponent,
     UpdateOfferComponent,
     CreateCatalogComponent,
     UpdateCatalogComponent,

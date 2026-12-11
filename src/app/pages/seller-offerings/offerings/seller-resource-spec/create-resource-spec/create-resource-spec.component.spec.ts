@@ -580,4 +580,244 @@ describe('CreateResourceSpecComponent', () => {
     expect(component.hasLongWord('averyveryverylongword', 10)).toBeTrue();
     expect(component.hasLongWord(undefined, 10)).toBeFalse();
   });
+
+  describe('step by step saving', () => {
+    const plainType: AssetType = { ...assetType, form: {} };
+
+    function open(types: AssetType[] = [], existing: any = null): void {
+      spyOn(resourceSpecService, 'getAssetTypes').and.returnValue(of(types));
+      if (existing) component.res = existing;
+      fixture.detectChanges();
+    }
+
+    function nextButton(): HTMLButtonElement {
+      return fixture.nativeElement.querySelector('[data-cy="resSpecNext"]');
+    }
+
+    it('should create the spec when saving general info if there is no type step', () => {
+      open();
+      const stats = spyOn(eventMessage, 'emitProviderStatsTransition');
+      const post = spyOn(resourceSpecService, 'postResSpec').and.returnValue(of({ id: 'new-id', lifecycleStatus: 'Active' }) as any);
+      component.generalForm.patchValue({ name: 'Mine', description: 'Desc' });
+      fixture.detectChanges();
+
+      nextButton().click();
+
+      expect(post).toHaveBeenCalledOnceWith(jasmine.objectContaining({ name: 'Mine', lifecycleStatus: 'Active' }) as any);
+      expect(component.createdResourceId).toBe('new-id');
+      expect(component.currentStep).toBe(1);
+      expect(stats).toHaveBeenCalledOnceWith({ entity: 'resourceSpecification', previousLifecycleStatus: null, nextLifecycleStatus: 'Active' });
+    });
+
+    it('should not save general info when a type step follows, and create the spec on the details step', () => {
+      open([plainType]);
+      const post = spyOn(resourceSpecService, 'postResSpec').and.returnValue(of({ id: 'new-id' }) as any);
+      component.generalForm.patchValue({ name: 'Mine', resourceType: plainType.id });
+      component.onResourceTypeChange();
+      fixture.detectChanges();
+
+      component.saveAndContinue();
+      expect(post).not.toHaveBeenCalled();
+      expect(component.currentStep).toBe(1);
+
+      component.saveAndContinue();
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(component.currentStep).toBe(2);
+    });
+
+    it('should label the button Continue while the step does not save', () => {
+      open([plainType]);
+      component.generalForm.patchValue({ name: 'Mine' });
+      fixture.detectChanges();
+      expect(nextButton().textContent).toContain('CREATE_RES_SPEC._save_continue');
+
+      component.generalForm.patchValue({ resourceType: plainType.id });
+      component.onResourceTypeChange();
+      fixture.detectChanges();
+      expect(nextButton().textContent).toContain('CREATE_RES_SPEC._continue');
+      expect(nextButton().textContent).not.toContain('_save_continue');
+
+      component.saveAndContinue();
+      fixture.detectChanges();
+      expect(nextButton().textContent).toContain('CREATE_RES_SPEC._save_continue');
+    });
+
+    it('should PATCH only the edited fields after the spec exists, and then ask to validate', () => {
+      open();
+      spyOn(resourceSpecService, 'postResSpec').and.returnValue(of({
+        id: 'new-id', href: '/x', lastUpdate: 'now', lifecycleStatus: 'Active', relatedParty: [{ id: 'p' }]
+      }) as any);
+      const patch = spyOn(resourceSpecService, 'updateResSpec').and.returnValue(of({ id: 'new-id', lifecycleStatus: 'Active' }) as any);
+      component.generalForm.patchValue({ name: 'Mine' });
+      component.saveAndContinue();
+      component.prodChars.push({ id: 'urn:c1', name: 'Speed', resourceSpecCharacteristicValue: [{ value: '1' }] } as any);
+
+      component.createResource();
+
+      expect(patch).toHaveBeenCalledOnceWith({
+        name: 'Mine', description: '', resourceSpecCharacteristic: [{ id: 'urn:c1', name: 'Speed', resourceSpecCharacteristicValue: [{ value: '1' }] }]
+      } as any, 'new-id');
+      expect(component.showSuccessModal).toBeTrue();
+    });
+
+    it('should not send a request when nothing changed since the last save', () => {
+      open();
+      spyOn(resourceSpecService, 'postResSpec').and.returnValue(of({ id: 'new-id' }) as any);
+      const patch = spyOn(resourceSpecService, 'updateResSpec');
+      component.generalForm.patchValue({ name: 'Mine' });
+      component.saveAndContinue();
+
+      component.createResource();
+
+      expect(patch).not.toHaveBeenCalled();
+      expect(component.showSuccessModal).toBeTrue();
+    });
+
+    it('should keep the data and stay on the step when the save fails', () => {
+      open();
+      spyOn(resourceSpecService, 'postResSpec').and.returnValue(throwError(() => ({ status: 500 })));
+      component.generalForm.patchValue({ name: 'Mine' });
+
+      component.saveAndContinue();
+
+      expect(component.currentStep).toBe(0);
+      expect(component.createdResourceId).toBeNull();
+      expect(component.showError).toBeTrue();
+      expect(component.loading).toBeFalse();
+    });
+
+    it('should only reach steps already reached from the stepper while creating, without saving', () => {
+      open();
+      const post = spyOn(resourceSpecService, 'postResSpec').and.returnValue(of({ id: 'new-id' }) as any);
+      component.generalForm.patchValue({ name: 'Mine' });
+
+      expect(component.canNavigate(1)).toBeFalse();
+      component.handleStepClick(1);
+      expect(component.currentStep).toBe(0);
+
+      component.saveAndContinue();
+      component.handleStepClick(0);
+      expect(component.currentStep).toBe(0);
+      component.handleStepClick(1);
+      expect(component.currentStep).toBe(1);
+      expect(post).toHaveBeenCalledTimes(1);
+    });
+
+    it('should let the stepper jump to any step in edit mode and save only with the Save button', () => {
+      open([], { id: 'existing', name: 'Existing', lifecycleStatus: 'Active', resourceSpecCharacteristic: [] });
+      const patch = spyOn(resourceSpecService, 'updateResSpec').and.returnValue(of({ id: 'existing', lifecycleStatus: 'Active' }) as any);
+      component.generalForm.patchValue({ name: 'Renamed' });
+
+      component.handleStepClick(1);
+      expect(component.currentStep).toBe(1);
+      expect(patch).not.toHaveBeenCalled();
+
+      component.createResource();
+      expect(patch).toHaveBeenCalledOnceWith({ name: 'Renamed', description: '', resourceSpecCharacteristic: [] } as any, 'existing');
+    });
+
+    it('should not report changes when an existing spec is opened and left untouched', () => {
+      open([plainType], {
+        id: 'existing', name: 'Existing', lifecycleStatus: 'Active',
+        resourceSpecCharacteristic: [{ name: 'Resource Type', resourceSpecCharacteristicValue: [{ value: plainType.categoryId }] }]
+      });
+      const back = spyOn(eventMessage, 'emitSellerResourceSpec');
+
+      component.onBackClick();
+
+      expect(component.showLeaveModal).toBeFalse();
+      expect(back).toHaveBeenCalledWith(true);
+    });
+
+    it('should ask before leaving an existing spec with unsaved changes and PATCH it on confirm', () => {
+      open([], { id: 'existing', name: 'Existing', lifecycleStatus: 'Launched', resourceSpecCharacteristic: [] });
+      const patch = spyOn(resourceSpecService, 'updateResSpec').and.returnValue(of({ id: 'existing' }) as any);
+      const toast = spyOn(eventMessage, 'emitSpecCreated');
+      component.generalForm.patchValue({ name: 'Renamed' });
+
+      component.onBackClick();
+      expect(component.showLeaveModal).toBeTrue();
+      component.confirmLeave();
+
+      expect(patch).toHaveBeenCalledTimes(1);
+      expect(toast).toHaveBeenCalledWith('CREATE_RES_SPEC._update_success');
+    });
+
+    it('should leave directly once everything entered has been saved', () => {
+      open();
+      spyOn(resourceSpecService, 'postResSpec').and.returnValue(of({ id: 'new-id' }) as any);
+      const back = spyOn(eventMessage, 'emitSellerResourceSpec');
+      component.generalForm.patchValue({ name: 'Mine' });
+      component.saveAndContinue();
+
+      component.onBackClick();
+
+      expect(component.showLeaveModal).toBeFalse();
+      expect(back).toHaveBeenCalledWith(true);
+    });
+
+    it('should show the create or edit text in the saved modal', () => {
+      open();
+      spyOn(resourceSpecService, 'postResSpec').and.returnValue(of({ id: 'new-id' }) as any);
+      component.generalForm.patchValue({ name: 'Mine' });
+      component.saveAndContinue();
+      component.createResource();
+      fixture.detectChanges();
+      let text = fixture.nativeElement.textContent;
+      expect(text).toContain('CREATE_RES_SPEC._saved_title');
+      expect(text).toContain('CREATE_RES_SPEC._saved_desc');
+      expect(text).toContain('CREATE_RES_SPEC._later');
+      expect(text).not.toContain('_saved_title_edit');
+
+      component.isEditMode = true;
+      fixture.detectChanges();
+      text = fixture.nativeElement.textContent;
+      expect(text).toContain('CREATE_RES_SPEC._saved_title_edit');
+      expect(text).toContain('CREATE_RES_SPEC._saved_desc_edit');
+    });
+
+    it('should close as a draft with Later, without saving again', () => {
+      open();
+      const post = spyOn(resourceSpecService, 'postResSpec').and.returnValue(of({ id: 'new-id' }) as any);
+      const toast = spyOn(eventMessage, 'emitSpecCreated');
+      const back = spyOn(eventMessage, 'emitSellerResourceSpec');
+      component.generalForm.patchValue({ name: 'Mine' });
+      component.saveAndContinue();
+      component.createResource();
+
+      component.finishAsDraft();
+
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(toast).toHaveBeenCalledWith('CREATE_RES_SPEC._draft_saved');
+      expect(back).toHaveBeenCalledWith(true);
+      expect(component.showSuccessModal).toBeFalse();
+    });
+
+    it('should validate the saved spec from the modal', () => {
+      open();
+      spyOn(resourceSpecService, 'postResSpec').and.returnValue(of({ id: 'new-id' }) as any);
+      const patch = spyOn(resourceSpecService, 'updateResSpec').and.returnValue(of({}) as any);
+      const stats = spyOn(eventMessage, 'emitProviderStatsTransition');
+      component.generalForm.patchValue({ name: 'Mine' });
+      component.saveAndContinue();
+      component.createResource();
+
+      component.validateResource();
+
+      expect(patch).toHaveBeenCalledOnceWith({ lifecycleStatus: 'Launched' }, 'new-id');
+      expect(stats).toHaveBeenCalledWith({ entity: 'resourceSpecification', previousLifecycleStatus: 'Active', nextLifecycleStatus: 'Launched' });
+    });
+
+    it('should not offer validation when saving a spec that is already validated', () => {
+      open([], { id: 'existing', name: 'Existing', lifecycleStatus: 'Launched', resourceSpecCharacteristic: [] });
+      spyOn(resourceSpecService, 'updateResSpec').and.returnValue(of({ id: 'existing', lifecycleStatus: 'Launched' }) as any);
+      const toast = spyOn(eventMessage, 'emitSpecCreated');
+      component.generalForm.patchValue({ name: 'Renamed' });
+
+      component.createResource();
+
+      expect(component.showSuccessModal).toBeFalse();
+      expect(toast).toHaveBeenCalledWith('CREATE_RES_SPEC._update_success');
+    });
+  });
 });

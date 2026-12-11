@@ -14,7 +14,6 @@ import { v4 as uuidv4 } from 'uuid';
 import { TranslateService } from '@ngx-translate/core';
 import { formatApiErrorMessage } from 'src/app/shared/error-message/api-error-message';
 import { AttachmentServiceService } from 'src/app/services/attachment-service.service';
-import { LifecycleStatus } from 'src/app/models/provider-stats.model';
 
 import { components } from "src/app/models/service-catalog";
 import { environment } from 'src/environments/environment';
@@ -124,6 +123,10 @@ export class CreateServiceSpecComponent implements OnInit, OnDestroy, DoCheck {
   showLeaveModal: boolean = false;
   showSuccessModal: boolean = false;
   createdServiceId: string | null = null;
+  /** Server version of the spec after the last save in this session. */
+  private savedSpec: any = null;
+  /** Body sent in the last successful save, to skip saves without changes. */
+  private lastSavedBody: string | null = null;
 
   //CHARS
   stringValue: string = '';
@@ -182,6 +185,7 @@ export class CreateServiceSpecComponent implements OnInit, OnDestroy, DoCheck {
         _isOptional: c._isOptional || false
       }));
       this.highestStep = 1;
+      this.lastSavedBody = this.serializeSaveBody();
     }
     this.loadAssetTypes();
   }
@@ -202,6 +206,11 @@ export class CreateServiceSpecComponent implements OnInit, OnDestroy, DoCheck {
           this.generalForm.controls.serviceType.setValue(assetType.id);
           this.configureServiceDetails(true);
           this.highestStep = this.configurationStep;
+        }
+        // Restoring the type rebuilds its characteristics from the form, so
+        // take the snapshot again to compare later saves with.
+        if (this.isEditMode && !this.savedSpec && !this.serviceTypeChanged) {
+          this.lastSavedBody = this.serializeSaveBody();
         }
       },
       error: () => {
@@ -356,7 +365,7 @@ export class CreateServiceSpecComponent implements OnInit, OnDestroy, DoCheck {
 
   onBackClick(): void {
     if (this.loading) return;
-    if (!this.isEditMode && this.hasAnyDraftData()) {
+    if (this.hasUnsavedChanges()) {
       this.showLeaveModal = true;
     } else {
       this.goBack();
@@ -381,6 +390,16 @@ export class CreateServiceSpecComponent implements OnInit, OnDestroy, DoCheck {
     );
   }
 
+  /**
+   * Whether the form holds data that has not been stored in the backend yet.
+   * Before the first save any entered data counts; afterwards the current
+   * body is compared with the one sent in the last successful save.
+   */
+  hasUnsavedChanges(): boolean {
+    if (!this.isPersisted) return this.hasAnyDraftData();
+    return !!this.pendingAssetFile || this.serializeSaveBody() !== this.lastSavedBody;
+  }
+
   cancelLeave(): void {
     this.showLeaveModal = false;
   }
@@ -396,30 +415,67 @@ export class CreateServiceSpecComponent implements OnInit, OnDestroy, DoCheck {
 
   confirmLeave(): void {
     if (!this.canSaveDraftServiceSpec()) {
-      this.generalForm.markAllAsTouched();
-      this.detailsForm.markAllAsTouched();
-      this.metadataForm.markAllAsTouched();
+      this.markRequiredTouched();
       return;
     }
 
     this.showLeaveModal = false;
-    this.persistService(false);
+    this.saveSpec(() => this.closeEditor(this.isEditMode ? 'CREATE_SERV_SPEC._update_success' : 'CREATE_SERV_SPEC._draft_saved'));
   }
 
-  finishAsDraft() {
-    this.eventMessage.emitSpecCreated(this.translate.instant(this.isEditMode ? 'CREATE_SERV_SPEC._update_success' : 'CREATE_SERV_SPEC._create_success'));
-    if (!this.isEditMode) {
-      this.eventMessage.emitProviderStatsTransition({
-        entity: 'serviceSpecification',
-        previousLifecycleStatus: null,
-        nextLifecycleStatus: 'Active'
-      });
+  // ---------------------------------------------------------------------
+  // Step by step persistence
+  //
+  // Nothing is stored until the mandatory steps (general info and, when a
+  // type is selected, its details) are complete. Saving the last of them
+  // creates the spec with a POST (lifecycleStatus Active); every later save
+  // sends a PATCH. Only the Save buttons save; the stepper just navigates.
+  // ---------------------------------------------------------------------
+
+  get isPersisted(): boolean {
+    return !!this.createdServiceId;
+  }
+
+  /** Whether "Save and continue" on the current step stores data. */
+  stepRequiresSave(): boolean {
+    // A stored spec is saved on every step, unless a new type was chosen
+    // and its details are not filled in yet.
+    if (this.isPersisted) return this.canSaveDraftServiceSpec();
+    return this.currentStep >= this.configurationStep - 1;
+  }
+
+  saveAndContinue(): void {
+    if (this.loading) return;
+    const next = this.currentStep + 1;
+    if (!this.validateCurrentStep()) {
+      this.markRequiredTouched();
+      return;
     }
-    this.showSuccessModal = false;
-    this.eventMessage.emitSellerServiceSpec(true);
+    if (!this.stepRequiresSave()) {
+      this.goToStep(next);
+      return;
+    }
+    this.saveSpec(() => this.goToStep(next));
+  }
+
+  /** Saves the last step and asks whether to validate the spec now. */
+  createService() {
+    this.saveSpec(() => {
+      if (this.lifecycleStatus === 'Active') {
+        this.showSuccessModal = true;
+      } else {
+        this.closeEditor('CREATE_SERV_SPEC._update_success');
+      }
+    });
+  }
+
+  /** "Later" in the saved modal: the spec is already stored. */
+  finishAsDraft() {
+    this.closeEditor(this.isEditMode ? 'CREATE_SERV_SPEC._update_success' : 'CREATE_SERV_SPEC._draft_saved');
   }
 
   validateService() {
+    if (this.loading) return;
     if (!this.createdServiceId) {
       this.finishAsDraft();
       return;
@@ -427,15 +483,12 @@ export class CreateServiceSpecComponent implements OnInit, OnDestroy, DoCheck {
     this.loading = true;
     this.servSpecService.updateServSpec({ lifecycleStatus: 'Launched' }, this.createdServiceId).subscribe({
       next: () => {
-        this.loading = false;
-        this.eventMessage.emitSpecCreated(this.translate.instant('CREATE_SERV_SPEC._validate_success'));
         this.eventMessage.emitProviderStatsTransition({
           entity: 'serviceSpecification',
-          previousLifecycleStatus: this.isEditMode ? this.serv?.lifecycleStatus as LifecycleStatus : null,
+          previousLifecycleStatus: 'Active',
           nextLifecycleStatus: 'Launched'
         });
-        this.showSuccessModal = false;
-        this.eventMessage.emitSellerServiceSpec(true);
+        this.closeEditor('CREATE_SERV_SPEC._validate_success');
       },
       error: (error: any) => {
         this.loading = false;
@@ -444,6 +497,23 @@ export class CreateServiceSpecComponent implements OnInit, OnDestroy, DoCheck {
         setTimeout(() => { this.showError = false; }, 3000);
       }
     });
+  }
+
+  private closeEditor(messageKey: string): void {
+    this.loading = false;
+    this.showSuccessModal = false;
+    this.eventMessage.emitSpecCreated(this.translate.instant(messageKey));
+    this.eventMessage.emitSellerServiceSpec(true);
+  }
+
+  private get lifecycleStatus(): string {
+    return this.savedSpec?.lifecycleStatus || this.serv?.lifecycleStatus || 'Active';
+  }
+
+  private markRequiredTouched(): void {
+    this.generalForm.markAllAsTouched();
+    this.detailsForm.markAllAsTouched();
+    this.metadataForm.markAllAsTouched();
   }
 
   private getErrorMessage(error: any, fallbackKey: string): string {
@@ -727,17 +797,39 @@ export class CreateServiceSpecComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  createService() {
-    this.persistService(true);
+  /**
+   * The PATCH body lists the fields this form edits. It never carries id,
+   * href, lastUpdate, relatedParty or lifecycleStatus.
+   */
+  private buildPatchBody(): any {
+    const { name, description, specCharacteristic } = this.serviceToCreate as any;
+    return { name, description, specCharacteristic };
   }
 
-  private persistService(showReadyModal: boolean) {
+  private buildSaveBody(): any {
+    this.buildServiceToCreate();
+    return this.isPersisted ? this.buildPatchBody() : this.serviceToCreate;
+  }
+
+  private serializeSaveBody(): string | null {
+    try {
+      return JSON.stringify(this.buildSaveBody());
+    } catch {
+      return null;
+    }
+  }
+
+  private saveSpec(onSaved: () => void): void {
+    if (this.loading) return;
     if (!this.canSaveDraftServiceSpec()) {
-      this.generalForm.markAllAsTouched();
-      this.detailsForm.markAllAsTouched();
-      this.metadataForm.markAllAsTouched();
+      this.markRequiredTouched();
       return;
     }
+    if (this.isPersisted && !this.pendingAssetFile && this.serializeSaveBody() === this.lastSavedBody) {
+      onSaved();
+      return;
+    }
+    const isNew = !this.isPersisted;
     this.loading = true;
     this.assetUploadError = '';
     const prepareFile = this.selectedAssetType?.requiresFile && this.pendingAssetFile
@@ -748,12 +840,10 @@ export class CreateServiceSpecComponent implements OnInit, OnDestroy, DoCheck {
         this.detailsForm.controls.fileId.setValue(fileId);
         this.pendingAssetFile = null;
         this.uploadingAsset = false;
-        this.buildServiceToCreate();
-        if (this.isEditMode && this.createdServiceId) {
-          const { relatedParty, lifecycleStatus, ...patchBody } = this.serviceToCreate as any;
-          return this.servSpecService.updateServSpec(patchBody, this.createdServiceId);
-        }
-        return this.servSpecService.postServSpec(this.serviceToCreate);
+        const body = this.buildSaveBody();
+        return isNew
+          ? this.servSpecService.postServSpec(body)
+          : this.servSpecService.updateServSpec(body, this.createdServiceId as string);
       }),
       takeUntil(this.destroy$),
       finalize(() => {
@@ -761,24 +851,38 @@ export class CreateServiceSpecComponent implements OnInit, OnDestroy, DoCheck {
         this.uploadingAsset = false;
       })
     ).subscribe({
-      next: (data: any) => {
-        if (!this.isEditMode) this.createdServiceId = data?.id || null;
-        if (showReadyModal) {
-          this.showSuccessModal = true;
-        } else {
-          this.finishAsDraft();
-        }
+      next: (saved: any) => {
+        this.onSpecSaved(saved, isNew);
+        onSaved();
       },
       error: error => {
         const fallback = this.uploadingAsset
           ? (error?.status === 413 ? 'CREATE_SERV_SPEC._asset_file_size_error' : 'CREATE_SERV_SPEC._asset_upload_error')
-          : (this.isEditMode ? 'CREATE_SERV_SPEC._update_error' : 'CREATE_SERV_SPEC._create_error');
+          : (isNew ? 'CREATE_SERV_SPEC._create_error' : 'CREATE_SERV_SPEC._update_error');
         this.errorMessage = this.getErrorMessage(error, fallback);
         if (this.uploadingAsset) this.assetUploadError = this.errorMessage;
         this.showError = true;
         setTimeout(() => { this.showError = false; }, 3000);
       }
     });
+  }
+
+  private onSpecSaved(saved: any, isNew: boolean): void {
+    this.loading = false;
+    if (saved?.id) {
+      // Keep the server version (lifecycleStatus and the fields the backend
+      // fills in); the PATCH body is still built from the form fields only.
+      this.createdServiceId = saved.id;
+      this.savedSpec = saved;
+    }
+    this.lastSavedBody = this.serializeSaveBody();
+    if (isNew) {
+      this.eventMessage.emitProviderStatsTransition({
+        entity: 'serviceSpecification',
+        previousLifecycleStatus: null,
+        nextLifecycleStatus: 'Active'
+      });
+    }
   }
 
   refreshChars() {
@@ -973,13 +1077,18 @@ export class CreateServiceSpecComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   canNavigate(index: number) {
-    return !this.loading && this.generalForm.valid && index <= this.highestStep;
+    if (index === this.currentStep || index === 0) return true;
+    if (index <= this.highestStep) return true;
+    // In create mode the stepper only goes back to steps already reached;
+    // new steps are reached with "Save and continue".
+    if (!this.isEditMode) return false;
+    return !!this.generalForm.valid;
   }
 
   handleStepClick(index: number): void {
-    if (this.canNavigate(index)) {
-      this.goToStep(index);
-    }
+    // The stepper only navigates; data is saved only with the Save buttons.
+    if (this.loading || !this.canNavigate(index)) return;
+    this.goToStep(index);
   }
 
 }
