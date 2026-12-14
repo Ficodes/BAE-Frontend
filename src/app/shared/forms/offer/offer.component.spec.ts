@@ -1647,10 +1647,18 @@ describe('OfferComponent', () => {
     }));
   });
 
-  it('should allow the free price tier without price plans', () => {
+  it('should offer only quoted and online pricing for a new offer and require a selection', () => {
     component.currentStep = 3;
-    component.selectedPriceTier = 'free';
+    expect(component.availablePriceTiers.map(tier => tier.id)).toEqual(['tailored', 'online']);
+    expect(component.validateCurrentStep()).toBeFalse();
+    expect(component.completedStep(3)).toBeFalse();
+  });
 
+  it('should preserve an existing offer without price plans when updating it', async () => {
+    component.formType = 'update';
+    component.offer = { productOfferingPrice: [] };
+    await component.loadOfferData();
+    component.currentStep = 3;
     expect(component.validateCurrentStep()).toBeTrue();
     expect(component.completedStep(3)).toBeTrue();
   });
@@ -1913,7 +1921,8 @@ describe('OfferComponent', () => {
     component.productOfferForm.patchValue({ prodSpec: { id: 'prod-spec-1' } });
     component.selectedGeneralInfoCategoryFilterOptionId = 'filter-option-1';
     component.selectedRootCategoryId = 'category-1';
-    component.selectedPriceTier = 'free';
+    component.selectPriceTier('tailored');
+    component.productOfferForm.patchValue({ pricePlans: [{ id: 'plan-1', priceType: 'custom' }] });
 
     component.submitForm();
 
@@ -1978,7 +1987,7 @@ describe('OfferComponent', () => {
     });
 
     it('should not offer the tailored price tier', () => {
-      expect(component.availablePriceTiers.map(tier => tier.id)).toEqual(['free', 'online']);
+      expect(component.availablePriceTiers.map(tier => tier.id)).toEqual(['online']);
     });
 
     it('should require a customer before leaving the party info step', async () => {
@@ -2000,7 +2009,8 @@ describe('OfferComponent', () => {
       const createSpy = spyOn(component, 'createOffer');
       const publishRequestedSpy = spyOn(component.publishRequested, 'emit');
       component.productOfferForm.patchValue({ partyInfo: { id: 'urn:organization:buyer', tradingName: 'Buyer Inc' } });
-      component.selectedPriceTier = 'free';
+      component.selectPriceTier('online');
+      component.productOfferForm.patchValue({ pricePlans: [{ id: 'plan-1', paymentOnline: true }] });
 
       component.submitForm();
 
