@@ -19,10 +19,11 @@
           <li>
             <a (click)="getOrgProfile()" class="block cursor-pointer px-4 py-2 hover:bg-offerings-table-header dark:hover:bg-secondary-200" [class.font-bold]="show_org_profile">{{ 'PROFILE._company_settings' | translate }}</a>
           </li>
+        } @else {
+          <li>
+            <a (click)="getProfile()" class="block cursor-pointer px-4 py-2 hover:bg-offerings-table-header dark:hover:bg-secondary-200" [class.font-bold]="show_profile">{{ 'PROFILE._profile_settings' | translate }}</a>
+          </li>
         }
-        <li>
-          <a (click)="getProfile()" class="block cursor-pointer px-4 py-2 hover:bg-offerings-table-header dark:hover:bg-secondary-200" [class.font-bold]="show_profile">{{ 'PROFILE._profile_settings' | translate }}</a>
-        </li>
         <li>
           <a (click)="getBilling()" class="block cursor-pointer px-4 py-2 hover:bg-offerings-table-header dark:hover:bg-secondary-200" [class.font-bold]="show_billing">{{ 'PROFILE._billing' | translate }}</a>
         </li>
@@ -52,13 +53,14 @@
             </svg>
             <span class="min-w-0 flex-1 truncate">{{ 'PROFILE._company_settings' | translate }}</span>
           </button>
-        }
+        } @else {
         <button (click)="getProfile()" id="profile-settings-button" data-cy="profileNavProfile" type="button" [class.nav-active]="show_profile" [attr.aria-current]="show_profile ? 'page' : null" class="settings-nav-item flex h-11 w-full items-center gap-2.5 border-b border-primary-100/40 dark:border-primary-50/40 px-4 py-[5px] text-left text-sm leading-5 text-primary-100 dark:text-primary-50 transition-colors enabled:hover:bg-offerings-active-chip/40 dark:enabled:hover:bg-secondary-300/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-100 dark:focus-visible:ring-primary-50">
           <svg class="h-5 w-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
             <path fill-rule="evenodd" d="M7.5 6a4.5 4.5 0 1 1 9 0 4.5 4.5 0 0 1-9 0ZM3.751 20.105a8.25 8.25 0 0 1 16.498 0 .75.75 0 0 1-.437.695A18.683 18.683 0 0 1 12 22.5c-2.786 0-5.433-.608-7.812-1.7a.75.75 0 0 1-.437-.695Z" clip-rule="evenodd"/>
           </svg>
           <span class="min-w-0 flex-1 truncate">{{ 'PROFILE._profile_settings' | translate }}</span>
         </button>
+        }
         <button (click)="getBilling()" id="billing-button" data-cy="profileNavBilling" type="button" [class.nav-active]="show_billing" [attr.aria-current]="show_billing ? 'page' : null" class="settings-nav-item flex h-11 w-full items-center gap-2.5 border-b border-primary-100/40 dark:border-primary-50/40 px-4 py-[5px] text-left text-sm leading-5 text-primary-100 dark:text-primary-50 transition-colors enabled:hover:bg-offerings-active-chip/40 dark:enabled:hover:bg-secondary-300/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-100 dark:focus-visible:ring-primary-50">
           <svg class="h-5 w-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
             <path d="M2.273 5.625A4.483 4.483 0 0 1 5.25 4.5h13.5c1.141 0 2.183.425 2.977 1.125A3 3 0 0 0 18.75 3H5.25a3 3 0 0 0-2.977 2.625ZM2.273 8.625A4.483 4.483 0 0 1 5.25 7.5h13.5c1.141 0 2.183.425 2.977 1.125A3 3 0 0 0 18.75 6H5.25a3 3 0 0 0-2.977 2.625ZM5.25 9a3 3 0 0 0-3 3v6a3 3 0 0 0 3 3h13.5a3 3 0 0 0 3-3v-6a3 3 0 0 0-3-3H15a.75.75 0 0 0-.75.75 2.25 2.25 0 0 1-4.5 0A.75.75 0 0 0 9 9H5.25Z"/>
@@ -93,10 +95,10 @@
         }
       </nav>
       <div class="w-full min-w-0 flex-1">
-        @if(show_profile){
+        @if(show_profile && loggedAsUser){
             <user-info></user-info>
         }
-        @if(show_org_profile){
+        @if(show_org_profile && !loggedAsUser){
             <org-info></org-info>
         }
         @if(show_orders){
