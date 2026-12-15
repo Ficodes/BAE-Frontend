@@ -4,7 +4,7 @@
           <path d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z" fill="currentColor"/>
           <path d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z" fill="currentFill"/>
       </svg>
-      <span class="sr-only">Loading...</span>
+      <span class="sr-only">{{ 'COMMON._loading' | translate }}</span>
     </div>
   } @else {
     <div class="flex flex-col gap-6 font-body lg:gap-10">
@@ -15,7 +15,7 @@
           @if(!isProvider){
             <p data-cy="becomeProvider" class="text-[16px] font-semibold leading-6 text-primary-100 dark:text-primary-50">
               {{ 'PROFILE._become_provider' | translate }}
-              <a [href]="becomeProviderUrl" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 hover:text-secondary-400 dark:hover:text-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-100 dark:focus-visible:ring-primary-50">{{ 'PROFILE._click_here' | translate }}</a>
+              <a [href]="becomeProviderUrl" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 hover:text-secondary-400 dark:hover:text-offerings-on-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-100 dark:focus-visible:ring-primary-50">{{ 'PROFILE._click_here' | translate }}</a>
             </p>
           }
         </div>
@@ -32,7 +32,7 @@
                 [ngClass]="(isReadOnly || !!profile?.tradingName) ? 'cursor-not-allowed border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 text-offerings-disabled-strong dark:text-offerings-disabled focus:border-offerings-border-strong dark:focus:border-secondary-400 focus:ring-0' : (((profileForm.get('name')?.invalid == true && profileForm.value.name!='') || (profileForm.get('name')?.touched && profileForm.value.name=='')) ? 'border-status-danger-border bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-status-danger-border focus:ring-1 focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50')"
                 class="block h-10 w-full rounded-md border px-3 py-2 text-[16px] leading-6 placeholder:text-offerings-disabled-strong dark:placeholder:text-offerings-disabled focus:outline-none" />
                 @if(profileForm.get('name')?.invalid && profileForm.get('name')?.errors?.['required'] && (profileForm.get('name')?.touched && profileForm.value.name=='')){
-                  <p class="text-[12px] leading-[14px] text-status-danger-text dark:text-status-danger-bg">This field is mandatory.</p>
+                  <p class="text-[12px] leading-[14px] text-status-danger-text dark:text-status-danger-bg">{{ 'BILLING._mandatory' | translate }}</p>
                 }
               </div>
               <div class="flex flex-col gap-2">
@@ -92,23 +92,23 @@
             @if(isDataspaceEnabled){
               <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div class="flex flex-col gap-2 md:col-span-3">
-                  <label for="contractManagementAddress" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">Contract Management Address</label>
+                  <label for="contractManagementAddress" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._contract_management_address' | translate }}</label>
                   <input type="text" formControlName="contractManagementAddress" id="contractManagementAddress" [readonly]="isReadOnly"
                   [ngClass]="isReadOnly ? 'cursor-not-allowed border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 text-offerings-disabled-strong dark:text-offerings-disabled focus:border-offerings-border-strong dark:focus:border-secondary-400 focus:ring-0' : 'border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50'"
                   class="block h-10 w-full rounded-md border px-3 py-2 text-[16px] leading-6 placeholder:text-offerings-disabled-strong dark:placeholder:text-offerings-disabled focus:outline-none" />
                 </div>
                 <div class="flex flex-col gap-2">
-                  <label for="contractManagementClientId" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">Contract Management Client ID</label>
+                  <label for="contractManagementClientId" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._contract_management_client_id' | translate }}</label>
                   <input type="text" formControlName="contractManagementClientId" id="contractManagementClientId" [readonly]="isReadOnly"
                   [ngClass]="isReadOnly ? 'cursor-not-allowed border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 text-offerings-disabled-strong dark:text-offerings-disabled focus:border-offerings-border-strong dark:focus:border-secondary-400 focus:ring-0' : 'border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50'"
                   class="block h-10 w-full rounded-md border px-3 py-2 text-[16px] leading-6 placeholder:text-offerings-disabled-strong dark:placeholder:text-offerings-disabled focus:outline-none" />
                 </div>
                 <div class="flex flex-col gap-2 md:col-span-2">
-                  <label for="contractManagementScopes" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">Contract Management Scopes</label>
+                  <label for="contractManagementScopes" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._contract_management_scopes' | translate }}</label>
                   <input type="text" formControlName="contractManagementScopes" id="contractManagementScopes" [readonly]="isReadOnly"
                   [ngClass]="isReadOnly ? 'cursor-not-allowed border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 text-offerings-disabled-strong dark:text-offerings-disabled focus:border-offerings-border-strong dark:focus:border-secondary-400 focus:ring-0' : 'border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50'"
                   class="block h-10 w-full rounded-md border px-3 py-2 text-[16px] leading-6 placeholder:text-offerings-disabled-strong dark:placeholder:text-offerings-disabled focus:outline-none"
-                  placeholder="external-marketplace, another-scope" />
+                  [placeholder]="'PROFILE._contract_management_scopes_placeholder' | translate" />
                 </div>
               </div>
             }
@@ -127,10 +127,10 @@
                   @if(!isReadOnly){
                     <div data-popover id="popover-logo" role="tooltip" class="absolute z-20 invisible inline-block w-64 rounded-lg border border-offerings-border-strong dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-[14px] text-offerings-body dark:text-offerings-on-dark-body opacity-0 shadow-sm transition-opacity duration-300">
                       <div class="rounded-t-lg border-b border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 px-3 py-2">
-                        <h3 class="font-semibold text-offerings-text dark:text-offerings-on-dark-body">Logo requirements</h3>
+                        <h3 class="font-semibold text-offerings-text dark:text-offerings-on-dark-body">{{ 'PROFILE._logo_requirements' | translate }}</h3>
                       </div>
                       <div class="inline-block px-3 py-2">
-                        <p class="inline-block">The supported formats are SVG and PNG. The logo size should follow an 1:1 aspect ratio (e.g. 160x160px resolution) and transparent background.
+                        <p class="inline-block">{{ 'PROFILE._logo_requirements_desc' | translate }}
                         </p>
                       </div>
                       <div data-popper-arrow></div>
@@ -139,7 +139,7 @@
                   @if(isReadOnly){
                     <div class="relative flex h-[234px] w-full items-center justify-center overflow-hidden rounded-[9.33px] border border-offerings-price-border dark:border-secondary-400" [ngClass]="showImgPreview ? 'bg-offerings-surface dark:bg-tertiary-100' : 'bg-offerings-neutral dark:bg-secondary-200'">
                       @if(showImgPreview){
-                        <img src="{{imgPreview}}" alt="" class="h-full w-full max-w-[402px] object-contain">
+                        <img src="{{imgPreview}}" [alt]="'PROFILE._logo' | translate" class="h-full w-full max-w-[402px] object-contain">
                       } @else {
                         <svg class="h-[65px] w-[65px] text-offerings-disabled" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
                           <path fill-rule="evenodd" d="M1.5 6a2.25 2.25 0 0 1 2.25-2.25h16.5A2.25 2.25 0 0 1 22.5 6v12a2.25 2.25 0 0 1-2.25 2.25H3.75A2.25 2.25 0 0 1 1.5 18V6ZM3 16.06V18c0 .414.336.75.75.75h16.5A.75.75 0 0 0 21 18v-1.94l-2.69-2.689a1.5 1.5 0 0 0-2.12 0l-.88.879.97.97a.75.75 0 1 1-1.06 1.06l-5.16-5.159a1.5 1.5 0 0 0-2.12 0L3 16.061Zm10.125-7.81a1.125 1.125 0 1 1 2.25 0 1.125 1.125 0 0 1-2.25 0Z" clip-rule="evenodd"/>
@@ -151,7 +151,7 @@
                       <ng-template ngx-file-drop-content-tmp let-openFileSelector="openFileSelector">
                         <div class="relative flex h-[234px] w-full items-center justify-center overflow-hidden rounded-[9.33px] border border-offerings-price-border dark:border-secondary-400" [ngClass]="showImgPreview ? 'bg-offerings-surface dark:bg-tertiary-100' : 'bg-offerings-neutral dark:bg-secondary-200'">
                           @if(showImgPreview){
-                            <img src="{{imgPreview}}" alt="" class="h-full w-full max-w-[402px] object-contain">
+                            <img src="{{imgPreview}}" [alt]="'PROFILE._logo' | translate" class="h-full w-full max-w-[402px] object-contain">
                             <button (click)="removeImg()" type="button" data-cy="orgLogoRemove" [attr.aria-label]="'PROFILE._remove_logo' | translate" class="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-offerings-surface dark:bg-tertiary-100 text-primary-100 dark:text-primary-50 shadow hover:bg-offerings-table-header dark:hover:bg-secondary-200">
                               <svg class="h-5 w-5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
                                 <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z"/>
@@ -266,7 +266,7 @@
                           <path d="M5.25 5.25a3 3 0 0 0-3 3v10.5a3 3 0 0 0 3 3h10.5a3 3 0 0 0 3-3V13.5a.75.75 0 0 0-1.5 0v5.25a1.5 1.5 0 0 1-1.5 1.5H5.25a1.5 1.5 0 0 1-1.5-1.5V8.25a1.5 1.5 0 0 1 1.5-1.5h5.25a.75.75 0 0 0 0-1.5H5.25Z"/>
                         </svg>
                       </button>
-                      <button data-cy="deleteContact" type="button" (click)="removeMedium(medium)" [attr.aria-label]="'BILLING._delete' | translate" class="inline-flex h-10 w-10 items-center justify-center rounded-lg text-red-700 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-700">
+                      <button data-cy="deleteContact" type="button" (click)="removeMedium(medium)" [attr.aria-label]="'BILLING._delete' | translate" class="inline-flex h-10 w-10 items-center justify-center rounded-lg text-status-danger-text dark:text-status-danger-bg hover:bg-status-danger-bg dark:hover:bg-secondary-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-status-danger-border">
                         <svg class="h-5 w-5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 24 24">
                           <path fill-rule="evenodd" d="M8.586 2.586A2 2 0 0 1 10 2h4a2 2 0 0 1 2 2v2h3a1 1 0 1 1 0 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8a1 1 0 0 1 0-2h3V4a2 2 0 0 1 .586-1.414ZM10 6h4V4h-4v2Zm1 4a1 1 0 1 0-2 0v8a1 1 0 1 0 2 0v-8Zm4 0a1 1 0 1 0-2 0v8a1 1 0 1 0 2 0v-8Z" clip-rule="evenodd"/>
                         </svg>
@@ -481,8 +481,8 @@
 }
 
 @if (toastVisibility) {
-    <div id="toast-warning" class="flex m-2 items-center w-fit max-w-xs p-4 text-gray-500 bg-offerings-surface dark:bg-tertiary-100 rounded-lg shadow dark:text-gray-400 dark:bg-gray-800 fixed top-1/2 right-0 z-50 justify-center" role="alert">
-        <div class="inline-flex items-center justify-center flex-shrink-0 w-8 h-8 bg-red-700 text-red-200 rounded-lg">
+    <div id="toast-warning" class="flex m-2 items-center w-fit max-w-xs p-4 text-offerings-body bg-offerings-surface dark:bg-tertiary-100 rounded-lg shadow dark:text-offerings-on-dark-body fixed top-1/2 right-0 z-50 justify-center" role="alert">
+        <div class="inline-flex items-center justify-center flex-shrink-0 w-8 h-8 bg-status-danger-border text-offerings-on-dark rounded-lg">
             <svg class="w-5 h-5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20">
                 <path d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5ZM10 15a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm1-4a1 1 0 0 1-2 0V6a1 1 0 0 1 2 0v5Z"/>
             </svg>
@@ -498,8 +498,8 @@
                 <div class="block ms-3 text-sm font-normal">{{ 'PROFILE._invalid_category_type' | translate }}</div>
             }
         </div>
-        <button type="button" class="ms-auto -mx-1.5 -my-1.5 bg-white text-gray-400 hover:text-gray-900 rounded-lg focus:ring-2 focus:ring-gray-300 p-1.5 hover:bg-gray-100 inline-flex items-center justify-center h-8 w-8 dark:text-gray-500 dark:hover:text-white dark:bg-gray-800 dark:hover:bg-gray-700" data-dismiss-target="#toast-warning" aria-label="Close">
-            <span class="sr-only">Close</span>
+        <button type="button" class="ms-auto -mx-1.5 -my-1.5 bg-offerings-surface dark:bg-tertiary-100 text-offerings-muted-text dark:text-offerings-on-dark-body hover:text-offerings-text dark:hover:text-offerings-on-dark hover:bg-offerings-neutral dark:hover:bg-secondary-200 rounded-lg focus:ring-2 focus:ring-offerings-border-strong p-1.5 inline-flex items-center justify-center h-8 w-8" data-dismiss-target="#toast-warning" [attr.aria-label]="'COMMON._close' | translate">
+            <span class="sr-only">{{ 'COMMON._close' | translate }}</span>
             <svg class="w-3 h-3" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 14 14">
                 <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6"/>
             </svg>
@@ -515,7 +515,7 @@
               <svg class="flex-shrink-0 w-4 h-4 me-2" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20">
                 <path d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5ZM9.5 4a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM12 15H8a1 1 0 0 1 0-2h1v-3H8a1 1 0 0 1 0-2h2a1 1 0 0 1 1 1v4h1a1 1 0 0 1 0 2Z"/>
               </svg>
-              <h3 class="text-lg font-medium">Update success</h3>
+              <h3 class="text-lg font-medium">{{ 'PROFILE._update_success' | translate }}</h3>
             </div>
             <div class="mt-2 mb-4 text-sm pr-8 pl-8">
                 {{ 'PROFILE._success' | translate }}.

@@ -30,7 +30,7 @@
           </dl>
         </div>
         <div class="relative isolate flex flex-col items-center justify-center gap-8 overflow-hidden bg-offerings-table-header dark:bg-secondary-200 px-6 py-10 xl:max-w-[470px] xl:flex-1 xl:py-6">
-          <svg class="pointer-events-none absolute -right-[42px] -top-[23px] h-[218px] w-[218px] rotate-[15deg] text-secondary-50 dark:text-secondary-200 mix-blend-multiply" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+          <svg class="pointer-events-none absolute -right-[42px] -top-[23px] h-[218px] w-[218px] rotate-[15deg] text-secondary-50 dark:text-secondary-300 mix-blend-multiply dark:mix-blend-normal" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
             <path fill-rule="evenodd" d="M12.516 2.17a.75.75 0 0 0-1.032 0 11.209 11.209 0 0 1-7.877 3.08.75.75 0 0 0-.722.515A12.74 12.74 0 0 0 2.25 9.75c0 5.942 4.064 10.933 9.563 12.348a.749.749 0 0 0 .374 0c5.499-1.415 9.563-6.406 9.563-12.348 0-1.39-.223-2.73-.635-3.985a.75.75 0 0 0-.722-.516l-.143.001c-2.996 0-5.717-1.17-7.734-3.08Zm3.094 8.016a.75.75 0 1 0-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 0 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.14-.094l3.75-5.25Z" clip-rule="evenodd"/>
           </svg>
           <div class="relative flex flex-col items-center gap-1 text-center text-secondary-400 dark:text-offerings-on-dark">
@@ -95,7 +95,7 @@
 
         <p class="w-full text-center text-[18px] font-semibold leading-[22px] text-secondary-400 dark:text-offerings-on-dark">{{ 'PROFILE._assessment_report' | translate }}</p>
 
-        <ngx-file-drop class="block w-full" accept=".txt,text/plain" [multiple]="false" [dropZoneClassName]="'flex min-h-[192px] w-full flex-col items-center justify-center rounded-lg border border-dashed border-primary-100 dark:border-primary-50 p-6 transition-colors ' + (reportDragOver ? '!bg-offerings-table-header dark:bg-secondary-200' : 'bg-offerings-surface dark:bg-tertiary-100')" contentClassName="flex w-full flex-col items-center gap-2 text-center" (onFileDrop)="reportDropped($event)" (onFileOver)="reportDragOver = true" (onFileLeave)="reportDragOver = false" data-cy="sovereigntyImportDropzone">
+        <ngx-file-drop class="block w-full" accept=".txt,text/plain" [multiple]="false" [dropZoneClassName]="'flex min-h-[192px] w-full flex-col items-center justify-center rounded-lg border border-dashed border-primary-100 dark:border-primary-50 p-6 transition-colors ' + (reportDragOver ? '!bg-offerings-table-header dark:!bg-secondary-200' : 'bg-offerings-surface dark:bg-tertiary-100')" contentClassName="flex w-full flex-col items-center gap-2 text-center" (onFileDrop)="reportDropped($event)" (onFileOver)="reportDragOver = true" (onFileLeave)="reportDragOver = false" data-cy="sovereigntyImportDropzone">
           <ng-template ngx-file-drop-content-tmp let-openFileSelector="openFileSelector">
             <svg class="h-10 w-10 shrink-0 text-primary-100 dark:text-primary-50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
               <path d="M7 0H24L36 12V37a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V3a3 3 0 0 1 3-3Z" fill="currentColor"/>

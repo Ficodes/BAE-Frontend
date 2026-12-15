@@ -6,6 +6,6 @@
 }
 
 :host-context(.dark) .settings-nav-item.nav-active {
-  background-color: rgb(var(--theme-secondary-200));
+  background-color: rgb(var(--theme-secondary-300));
   color: rgb(var(--theme-offerings-on-dark-text));
 }
