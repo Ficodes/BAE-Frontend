@@ -203,17 +203,35 @@ markdown a:hover {
   text-decoration: underline;
 }
 
-:root {
-  fa-layers {
-    /*font-size: 1.5em;*/
+/* app-icon is sized from the font size of its context, so text-xl / text-2xl on the tag resize it; the SVG
+   inside fills the box and takes the text colour. A Tabler icon draws inside a margin of its box, so the box is a
+   bit larger than 1em to look as big as the Font Awesome icons it replaced. */
+app-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: -0.25em;
+}
+app-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 
-    fa-layers-counter {
-      font-size: 2em;
-      position: absolute;
-      top: -0.1em;
-      right: -0.1em;
-    }
-  }
+/* Item count on the cart icon of the header. */
+.cart-counter {
+  position: absolute;
+  top: -0.6em;
+  right: -0.8em;
+  min-width: 1.5em;
+  padding: 0 0.35em;
+  border-radius: 9999px;
+  background: Tomato;
+  color: #fff;
+  font-size: 0.65em;
+  line-height: 1.5em;
+  text-align: center;
 }
 
 /* Autofill background configuration */

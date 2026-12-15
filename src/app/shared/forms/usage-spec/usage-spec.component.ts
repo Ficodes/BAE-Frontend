@@ -1,26 +1,18 @@
-import {Component, Input, OnInit, OnDestroy, OnChanges, SimpleChanges} from '@angular/core';
+import {Component, Input, OnInit, OnDestroy, OnChanges, SimpleChanges, DoCheck} from '@angular/core';
 import {AbstractControl, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators} from "@angular/forms";
-import {TranslateModule} from "@ngx-translate/core";
-import {NgClass, NgIf} from "@angular/common";
-import {ApiServiceService} from "../../../services/product-service.service";
-import { catchError, lastValueFrom, map, Observable, of, switchMap, timer } from 'rxjs';
-import {components} from "src/app/models/product-catalog";
+import {TranslateModule, TranslateService} from "@ngx-translate/core";
+import {NgClass} from "@angular/common";
+import { catchError, map, Observable, of, switchMap, timer } from 'rxjs';
 import {EventMessageService} from "src/app/services/event-message.service";
-import {FormChangeState, PricePlanChangeState} from "../../../models/interfaces";
-import {Subscription} from "rxjs";
-import moment from 'moment';
-import { certifications } from 'src/app/models/certification-standards.const';
 import { UsageSpecGeneralInfoComponent } from './usage-spec-general-info/usage-spec-general-info.component'
 import { UsageSpecMetricsComponent } from './usage-spec-metrics/usage-spec-metrics.component'
-import { UsageSpecSummaryComponent } from './usage-spec-summary/usage-spec-summary.component'
-import { AccountServiceService } from 'src/app/services/account-service.service'
 import { UsageServiceService } from 'src/app/services/usage-service.service'
 import { v4 as uuidv4 } from 'uuid';
 import { environment } from 'src/environments/environment';
 import {Subject} from "rxjs";
 import { takeUntil } from 'rxjs/operators';
 import { noWhitespaceValidator } from 'src/app/validators/validators';
-import { LifecycleStatus } from 'src/app/models/provider-stats.model';
+import { formatApiErrorMessage } from 'src/app/shared/error-message/api-error-message';
 
 function metricsValidator(control: AbstractControl): ValidationErrors | null {
   if (!Array.isArray(control.value) || control.value.length === 0) {
@@ -36,7 +28,6 @@ function metricsValidator(control: AbstractControl): ValidationErrors | null {
   imports: [
     UsageSpecGeneralInfoComponent,
     UsageSpecMetricsComponent,
-    UsageSpecSummaryComponent,
     TranslateModule,
     ReactiveFormsModule,
     NgClass
@@ -44,7 +35,7 @@ function metricsValidator(control: AbstractControl): ValidationErrors | null {
   templateUrl: './usage-spec.component.html',
   styleUrl: './usage-spec.component.css'
 })
-export class UsageSpecComponent implements OnInit, OnDestroy, OnChanges {
+export class UsageSpecComponent implements OnInit, OnDestroy, OnChanges, DoCheck {
 
   @Input() formType: 'create' | 'update' = 'create';
   @Input() usageSpec: any = {};
@@ -53,69 +44,74 @@ export class UsageSpecComponent implements OnInit, OnDestroy, OnChanges {
   usageSpecForm: FormGroup;
   currentStep = 0;
   highestStep = 0;
-  steps = [
-    'General Info',
-    'Metrics',
-    'Summary'
-  ];
-  isFormValid = false;
-  loadingData:boolean=false;
+  readonly steps = ['USAGE_SPECS._general_info', 'USAGE_SPECS._metrics'];
+  loadingData: boolean = false;
+  loading: boolean = false;
 
-  errorMessage:any='';
-  showError:boolean=false;
-
-  private formChanges: { [key: string]: FormChangeState } = {};
-  private formSubscription: Subscription | null = null;
+  errorMessage: string = '';
+  showError: boolean = false;
+  showLeaveModal: boolean = false;
+  showSuccessModal: boolean = false;
+  /** ID of the spec created in this session. */
+  createdSpecId: string | null = null;
+  /** Server version of the spec after the last save in this session. */
+  private savedSpec: any = null;
+  /** Body sent in the last successful save, to skip saves without changes. */
+  private lastSavedBody: string | null = null;
   private destroy$ = new Subject<void>();
-  hasChanges: boolean = false;
 
-  constructor(private api: ApiServiceService,
-              private eventMessage: EventMessageService,
+  constructor(private eventMessage: EventMessageService,
               private fb: FormBuilder,
-              private accService: AccountServiceService,
-              private usageSpecService: UsageServiceService) {
+              private usageSpecService: UsageServiceService,
+              private translate: TranslateService) {
 
     this.usageSpecForm = this.fb.group({
       generalInfo: this.fb.group({
         name: new FormControl('', {
           validators: [Validators.required, Validators.maxLength(100), noWhitespaceValidator],
           asyncValidators: [control => this.validateUsageSpecName(control)]
-        })
+        }),
+        description: new FormControl('', Validators.maxLength(100000))
       }),
       metrics: new FormControl([], [metricsValidator])
     });
 
-    // Subscribe to form validation changes
-    this.usageSpecForm.statusChanges
-    .pipe(takeUntil(this.destroy$))
-    .subscribe(status => {
-      this.isFormValid = status === 'VALID';
-    });
-
-    // Subscribe to subform changes
-    this.formSubscription = this.eventMessage.messages$
-    .pipe(takeUntil(this.destroy$))
-    .subscribe(message => {
-      if (message.type === 'SubformChange') {
-        const changeState = message.value as FormChangeState;
-        console.log('Received subform change:', changeState);
-        this.handleSubformChange(changeState);
-      }
-    });
+    this.eventMessage.messages$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(message => {
+        if (message.type === 'LeaveUsageSpecEditorRequest') {
+          this.onBackClick();
+        }
+      });
   }
 
-  handleSubformChange(change: FormChangeState) {
-    console.log('📝 Subform change received:', change);
-    this.formChanges[change.subformType] = change;
-    this.hasChanges = Object.keys(this.formChanges).length > 0;
-    console.log('📝 Has changes:', this.hasChanges);
-    console.log(this.formChanges[change.subformType])
+  get isEditMode(): boolean {
+    return this.formType === 'update';
+  }
+
+  /** ID of the stored spec: the one being edited, or the one created here. */
+  get specId(): string | null {
+    return this.createdSpecId || (this.isEditMode ? this.usageSpec?.id : null) || null;
+  }
+
+  get isPersisted(): boolean {
+    return !!this.specId;
+  }
+
+  ngOnInit(): void {
+    if (this.isEditMode && this.usageSpec) {
+      this.loadUsageSpecData();
+      this.highestStep = this.steps.length - 1;
+      this.lastSavedBody = this.serializeSaveBody();
+    }
+  }
+
+  ngDoCheck(): void {
+    document.body.style.overflow = (this.showSuccessModal || this.showLeaveModal) ? 'hidden' : '';
   }
 
   ngOnDestroy() {
-    if (this.formSubscription) {
-      this.formSubscription.unsubscribe();
-    }
+    document.body.style.overflow = '';
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -126,87 +122,12 @@ export class UsageSpecComponent implements OnInit, OnDestroy, OnChanges {
     }
   }
 
-  goToStep(index: number) {
-    if (index > this.currentStep) {
-      const currentStepValid = this.validateCurrentStep();
-      if (!currentStepValid || !this.usageSpecForm.get('generalInfo')?.valid
-        || (index >= 2 && !this.usageSpecForm.get('metrics')?.valid)) {
-        return;
-      }
-    }
-    
-    this.currentStep = index;
-    if(this.currentStep>this.highestStep){
-      this.highestStep=this.currentStep
-    }
-  }
-
-  validateCurrentStep(): boolean {
-    switch (this.currentStep) {
-      case 0: // General Info
-        return this.usageSpecForm.get('generalInfo')?.valid || false;
-      case 1: // Metrics
-        return this.usageSpecForm.get('metrics')?.valid || false;
-      default:
-        return true;
-    }
-  }
-
-  canNavigate(index: number) {
-    const generalInfoValid = this.usageSpecForm.get('generalInfo')?.valid || false;
-    const metricsValid = this.usageSpecForm.get('metrics')?.valid || false;
-
-    if (index >= 2 && !metricsValid) {
-      return false;
-    }
-
-    if(this.formType == 'create'){
-      return (generalInfoValid &&  (index <= this.currentStep)) || (generalInfoValid &&  (index <= this.highestStep));
-    } else {
-      return generalInfoValid
-    }
-  }  
-
-  handleStepClick(index: number): void {
-    if (this.canNavigate(index)) {
-      this.goToStep(index);
-    }
-  }
-  
-
-  submitForm() {
-    if (!this.usageSpecForm.valid) {
-      this.usageSpecForm.markAllAsTouched();
-      return;
-    }
-
-    if (this.formType === 'update') {
-      console.log('🔄 Starting offer update process...');
-      console.log('📝 Current form changes:', this.formChanges);
-      
-      // Aquí irá la lógica de actualización
-      // Por ahora solo mostramos los cambios
-      this.updateUsageSpec();
-    } else {
-      // Lógica de creación existente
-      this.createUsageSpec();
-    }
-  }
-
-  async ngOnInit(): Promise<void> {
-    if (this.formType === 'update' && this.usageSpec) {
-      this.loadingData=true;
-      await this.loadUsageSpecData();
-      this.loadingData=false;
-    }
-  }
-
   private validateUsageSpecName(control: AbstractControl): Observable<ValidationErrors | null> {
     if (!this.partyId) return of({ nameCheckFailed: true });
 
     const name = control.value.trim();
     const partyId = this.partyId;
-    const currentSpecId = this.formType === 'update' ? this.usageSpec?.id : undefined;
+    const currentSpecId = this.isEditMode ? this.usageSpec?.id : undefined;
 
     // Angular marks the control PENDING immediately and unsubscribes on each edit,
     // cancelling both the debounce and any requests for the previous name.
@@ -227,94 +148,273 @@ export class UsageSpecComponent implements OnInit, OnDestroy, OnChanges {
       this.usageSpecForm.patchValue({
         generalInfo: {
           name: this.usageSpec.name,
-          description: this.usageSpec.description
+          description: this.usageSpec.description || ''
         },
         metrics: metrics
       });
     }
   }
 
-  async createUsageSpec(){
-    if (this.formType !== 'create' || !this.usageSpecForm.valid) return;
+  // ---------------------------------------------------------------------
+  // Steps
+  // ---------------------------------------------------------------------
 
-    const formValue = this.usageSpecForm.value;
-    const generalInfo = formValue.generalInfo;
-    const metrics = this.metricsForPayload();
+  goToStep(index: number) {
+    if (this.loading || index < 0 || index >= this.steps.length) return;
+    if (index > this.currentStep
+      && (!this.validateCurrentStep() || !this.usageSpecForm.get('generalInfo')?.valid)) {
+      return;
+    }
+    this.currentStep = index;
+    this.highestStep = Math.max(this.highestStep, index);
+  }
 
-    const usageSpec: any = {
-      name: generalInfo.name.trim(),
-      description: generalInfo.description || '',
+  validateCurrentStep(): boolean {
+    switch (this.currentStep) {
+      case 0: // General Info
+        return this.usageSpecForm.get('generalInfo')?.valid || false;
+      case 1: // Metrics
+        return this.usageSpecForm.get('metrics')?.valid || false;
+      default:
+        return true;
+    }
+  }
+
+  canNavigate(index: number) {
+    if (index === this.currentStep || index === 0) return true;
+    if (index <= this.highestStep) return true;
+    // In create mode the stepper only goes back to steps already reached;
+    // new steps are reached with the Continue button.
+    if (!this.isEditMode) return false;
+    return this.usageSpecForm.get('generalInfo')?.valid || false;
+  }
+
+  handleStepClick(index: number): void {
+    // The stepper only navigates; data is saved only with the Save buttons.
+    if (this.loading || !this.canNavigate(index)) return;
+    this.goToStep(index);
+  }
+
+  // ---------------------------------------------------------------------
+  // Saving
+  //
+  // Both steps are mandatory, so a new spec is only stored with the final
+  // save (POST, lifecycleStatus Active). A stored spec is PATCHed on every
+  // save, sending only the fields this form edits.
+  // ---------------------------------------------------------------------
+
+  canSave(): boolean {
+    return !this.loading && this.usageSpecForm.valid;
+  }
+
+  /** Whether "Continue" on the current step stores data. */
+  stepRequiresSave(): boolean {
+    return this.isPersisted && !this.usageSpecForm.get('metrics')?.invalid;
+  }
+
+  saveAndContinue(): void {
+    if (this.loading) return;
+    const next = this.currentStep + 1;
+    if (!this.validateCurrentStep()) {
+      this.usageSpecForm.markAllAsTouched();
+      return;
+    }
+    if (!this.stepRequiresSave()) {
+      this.goToStep(next);
+      return;
+    }
+    this.saveSpec(() => this.goToStep(next));
+  }
+
+  /** Saves the last step and asks whether to validate the spec now. */
+  submitForm() {
+    this.saveSpec(() => {
+      if (this.lifecycleStatus === 'Active') {
+        this.showSuccessModal = true;
+      } else {
+        this.closeEditor('USAGE_SPECS._update_success');
+      }
+    });
+  }
+
+  /** "Later" in the saved modal: the spec is already stored. */
+  finishAsDraft(): void {
+    this.closeEditor(this.isEditMode ? 'USAGE_SPECS._update_success' : 'USAGE_SPECS._draft_saved');
+  }
+
+  validateSpec(): void {
+    const specId = this.specId;
+    if (this.loading) return;
+    if (!specId) {
+      this.finishAsDraft();
+      return;
+    }
+    this.loading = true;
+    this.usageSpecService.updateUsageSpec({ lifecycleStatus: 'Launched' }, specId)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: () => {
+          this.eventMessage.emitProviderStatsTransition({
+            entity: 'usageSpecification',
+            previousLifecycleStatus: 'Active',
+            nextLifecycleStatus: 'Launched'
+          });
+          this.closeEditor('USAGE_SPECS._validate_success');
+        },
+        error: (error: any) => this.onSaveError(error, 'USAGE_SPECS._validate_error')
+      });
+  }
+
+  private saveSpec(onSaved: () => void): void {
+    if (this.loading) return;
+    if (!this.usageSpecForm.valid) {
+      this.usageSpecForm.markAllAsTouched();
+      return;
+    }
+    if (this.isPersisted && this.serializeSaveBody() === this.lastSavedBody) {
+      onSaved();
+      return;
+    }
+
+    const isNew = !this.isPersisted;
+    const request$ = isNew
+      ? this.usageSpecService.postUsageSpec(this.buildCreateBody())
+      : this.usageSpecService.updateUsageSpec(this.buildPatchBody(), this.specId as string);
+    this.loading = true;
+    request$.pipe(takeUntil(this.destroy$)).subscribe({
+      next: (saved: any) => {
+        this.onSpecSaved(saved, isNew);
+        onSaved();
+      },
+      error: (error: any) => this.onSaveError(error, isNew ? 'USAGE_SPECS._create_error' : 'USAGE_SPECS._update_error')
+    });
+  }
+
+  private onSpecSaved(saved: any, isNew: boolean): void {
+    this.loading = false;
+    if (saved?.id) {
+      this.createdSpecId = saved.id;
+      this.savedSpec = saved;
+    }
+    this.lastSavedBody = this.serializeSaveBody();
+    if (isNew) {
+      this.eventMessage.emitProviderStatsTransition({
+        entity: 'usageSpecification',
+        previousLifecycleStatus: null,
+        nextLifecycleStatus: 'Active'
+      });
+    }
+  }
+
+  private onSaveError(error: any, fallbackKey: string): void {
+    console.error('There was an error while saving the usage spec!', error);
+    this.loading = false;
+    this.errorMessage = formatApiErrorMessage(this.translate, fallbackKey, error);
+    this.showError = true;
+    setTimeout(() => { this.showError = false; }, 3000);
+  }
+
+  private buildCreateBody(): any {
+    return {
+      ...this.buildPatchBody(),
       lifecycleStatus: 'Active',
-      specCharacteristic: metrics,
       relatedParty: [
         {
           id: this.partyId,
           href: this.partyId,
           role: environment.SELLER_ROLE
         }
-      ],
-    }
-    console.log(usageSpec)
-
-    this.usageSpecService.postUsageSpec(usageSpec).subscribe({
-      next: data => {
-        console.log('usageSpec created:')
-        console.log(data)
-        this.eventMessage.emitProviderStatsTransition({
-          entity: 'usageSpecification',
-          previousLifecycleStatus: null,
-          nextLifecycleStatus: (usageSpec.lifecycleStatus || 'Active') as LifecycleStatus
-        });
-        this.goBack();
-      },
-      error: error => {
-        console.error('There was an error while creating the usageSpec!', error);
-        if(error.error.error){
-          console.log(error)
-          this.errorMessage='Error: '+error.error.error;
-        } else {
-          this.errorMessage='There was an error while creating the usageSpec!';
-        }
-        this.showError=true;
-        setTimeout(() => {
-          this.showError = false;
-        }, 3000);
-      }
-    });
-
+      ]
+    };
   }
 
-  async updateUsageSpec(){
-    if (!this.usageSpecForm.valid) return;
-    console.log('🔄 Starting offer update process...');
-    console.log('📝 Current form changes:', this.formChanges);
-
-    // Preparar el payload base con los datos que no han cambiado
-    const basePayload: any = {
-      name: this.usageSpecForm.get('generalInfo.name')?.value.trim(),
-      description: this.usageSpecForm.get('generalInfo.description')?.value,
-      lifecycleStatus: this.usageSpec.lifecycleStatus || 'Active',
+  /**
+   * The PATCH body lists the fields this form edits. It never carries id,
+   * href, lastUpdate, relatedParty or lifecycleStatus.
+   */
+  private buildPatchBody(): any {
+    const generalInfo = this.usageSpecForm.get('generalInfo')!.value;
+    return {
+      name: String(generalInfo.name ?? '').trim(),
+      description: generalInfo.description || '',
       specCharacteristic: this.metricsForPayload()
     };
-    console.log('📝 Final update payload:', basePayload);
-
-    try {
-      // Llamar a la API para actualizar la oferta
-      await lastValueFrom(this.usageSpecService.updateUsageSpec(basePayload, this.usageSpec.id));
-      console.log('✅ Usage Spec updated successfully');
-      this.goBack();
-    } catch (error: any) {
-      console.error('❌ Error updating Usage Spec:', error);
-      this.errorMessage = error?.error?.error ? 'Error: ' + error.error.error : 'An error occurred while updating the Usage Spec!';
-      this.showError = true;
-      setTimeout(() => (this.showError = false), 3000);
-    }
   }
 
+  private serializeSaveBody(): string | null {
+    try {
+      return JSON.stringify(this.isPersisted ? this.buildPatchBody() : this.buildCreateBody());
+    } catch {
+      return null;
+    }
+  }
 
   private metricsForPayload(): any[] {
     // Preserve existing names: usage prices reference their exact stored value.
-    return this.usageSpecForm.get('metrics')!.value.map(({ id, ...metric }: any) => metric);
+    return (this.usageSpecForm.get('metrics')!.value || []).map(({ id, ...metric }: any) => metric);
+  }
+
+  private get lifecycleStatus(): string {
+    return this.savedSpec?.lifecycleStatus
+      || (this.isEditMode ? this.usageSpec?.lifecycleStatus : null)
+      || 'Active';
+  }
+
+  private closeEditor(messageKey: string): void {
+    this.loading = false;
+    this.showSuccessModal = false;
+    this.eventMessage.emitSpecCreated(this.translate.instant(messageKey));
+    this.goBack();
+  }
+
+  // ---------------------------------------------------------------------
+  // Leaving
+  // ---------------------------------------------------------------------
+
+  hasAnyDraftData(): boolean {
+    const generalInfo = this.usageSpecForm.get('generalInfo')!.value;
+    return !!(
+      generalInfo.name ||
+      generalInfo.description ||
+      (this.usageSpecForm.get('metrics')!.value || []).length > 0
+    );
+  }
+
+  /**
+   * Whether the form holds data that has not been stored in the backend yet.
+   * Before the first save any entered data counts; afterwards the current
+   * body is compared with the one sent in the last successful save.
+   */
+  hasUnsavedChanges(): boolean {
+    if (!this.isPersisted) return this.hasAnyDraftData();
+    return this.serializeSaveBody() !== this.lastSavedBody;
+  }
+
+  onBackClick(): void {
+    if (this.loading) return;
+    if (this.hasUnsavedChanges()) {
+      this.showLeaveModal = true;
+    } else {
+      this.goBack();
+    }
+  }
+
+  cancelLeave(): void {
+    this.showLeaveModal = false;
+  }
+
+  discardLeave(): void {
+    this.showLeaveModal = false;
+    this.goBack();
+  }
+
+  confirmLeave(): void {
+    if (!this.canSave()) {
+      this.usageSpecForm.markAllAsTouched();
+      return;
+    }
+    this.showLeaveModal = false;
+    this.saveSpec(() => this.closeEditor(this.isEditMode ? 'USAGE_SPECS._update_success' : 'USAGE_SPECS._draft_saved'));
   }
 
   goBack() {

@@ -259,11 +259,11 @@
           <p role="status" class="text-sm text-offerings-muted-text">{{ 'CREATE_RES_SPEC._asset_uploading' | translate }}</p>
         }
         @if (currentStep < steps.length - 1) {
-          <button data-cy="resSpecNext" type="button" (click)="goToStep(currentStep + 1)"
+          <button data-cy="resSpecNext" type="button" (click)="saveAndContinue()"
             [disabled]="loading || !validateCurrentStep()"
             [ngClass]="loading || !validateCurrentStep() ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50'"
             class="h-10 px-5 bg-primary-100 text-offerings-on-dark rounded-lg text-sm font-semibold">
-            {{ 'CREATE_RES_SPEC._save_continue' | translate }}
+            {{ (stepRequiresSave() ? 'CREATE_RES_SPEC._save_continue' : 'CREATE_RES_SPEC._continue') | translate }}
           </button>
         } @else {
           <button data-cy="resSpecFinish" type="button" (click)="createResource()"
@@ -497,11 +497,11 @@
               </svg>
             </div>
           </div>
-          <h2 class="text-2xl font-bold text-offerings-text mb-3">{{ 'CREATE_RES_SPEC._ready_title' | translate }}</h2>
-          <p class="text-sm text-offerings-muted-text mb-8 max-w-md">{{ 'CREATE_RES_SPEC._ready_desc' | translate }}</p>
+          <h2 class="text-2xl font-bold text-offerings-text mb-3">{{ (isEditMode ? 'CREATE_RES_SPEC._saved_title_edit' : 'CREATE_RES_SPEC._saved_title') | translate }}</h2>
+          <p class="text-sm text-offerings-muted-text mb-8 max-w-md">{{ (isEditMode ? 'CREATE_RES_SPEC._saved_desc_edit' : 'CREATE_RES_SPEC._saved_desc') | translate }}</p>
           <div class="flex flex-col sm:flex-row gap-3 w-full">
             <button type="button" data-cy="resSpecSaveDraft" (click)="finishAsDraft()" [disabled]="loading" class="flex-1 h-12 px-5 border border-primary-100 text-primary-100 rounded-lg text-sm font-semibold hover:bg-secondary-50/50 disabled:opacity-50">
-              {{ 'CREATE_RES_SPEC._save_draft' | translate }}
+              {{ 'CREATE_RES_SPEC._later' | translate }}
             </button>
             <button type="button" (click)="validateResource()" [disabled]="loading" class="flex-1 h-12 px-5 bg-primary-100 text-offerings-on-dark rounded-lg text-sm font-semibold hover:bg-primary-50 disabled:opacity-50">
               {{ 'CREATE_RES_SPEC._validate_res' | translate }}

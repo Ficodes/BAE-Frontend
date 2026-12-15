@@ -96,6 +96,12 @@ export class ResourceSpecServiceService {
     return this.http.post<any>(url, body);
   }
 
+  /** Permanently deletes a resource spec; the backend only allows it for drafts (Active). */
+  deleteResSpec(id: string) {
+    const url = `${ResourceSpecServiceService.BASE_URL}${ResourceSpecServiceService.RESOURCE}${ResourceSpecServiceService.API_RESOURCE_SPEC}/${id}`;
+    return this.http.delete<void>(url);
+  }
+
   updateResSpec(body:any,id:any){
     let url = `${ResourceSpecServiceService.BASE_URL}${ResourceSpecServiceService.RESOURCE}${ResourceSpecServiceService.API_RESOURCE_SPEC}/${id}`;
     return this.http.patch<any>(url, body);

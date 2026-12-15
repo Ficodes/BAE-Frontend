@@ -1,7 +1,6 @@
 import { Component, OnInit, ChangeDetectorRef, OnDestroy, HostListener } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormControl } from '@angular/forms';
-import {faIdCard, faSort, faSwatchbook} from "@fortawesome/pro-solid-svg-icons";
 import {components} from "src/app/models/product-catalog";
 import { environment } from 'src/environments/environment';
 import { ApiServiceService } from 'src/app/services/product-service.service';
@@ -23,9 +22,6 @@ import { LifecycleStatus, ProviderStats, tabCountsFromProviderStats } from 'src/
   styleUrl: './seller-resource-spec.component.css'
 })
 export class SellerResourceSpecComponent implements OnInit, OnDestroy {
-  protected readonly faIdCard = faIdCard;
-  protected readonly faSort = faSort;
-  protected readonly faSwatchbook = faSwatchbook;
 
   searchField = new FormControl();
 
@@ -281,28 +277,41 @@ export class SellerResourceSpecComponent implements OnInit, OnDestroy {
     this.deleteConfirmation = null;
   }
 
-  private performDeleteRes(res: any){
+  /** Drafts (Active) are deleted permanently; other states are only marked as deleted. */
+  get deleteIsPermanent(): boolean {
+    return this.deleteConfirmation?.lifecycleStatus === 'Active';
+  }
+
+  private performDeleteRes(res: any) {
+    const permanent = res.lifecycleStatus === 'Active';
+    const lifecycleStatus: LifecycleStatus | null = permanent ? null : 'Retired';
     const onSuccess = () => {
-        this.clearDeleteConfirmation();
-        this.eventMessage.emitSpecCreated(this.translate.instant('OFFERINGS._resource_spec_delete_success'));
-        this.eventMessage.emitProviderStatsTransition({
-          entity: 'resourceSpecification',
-          previousLifecycleStatus: res.lifecycleStatus as LifecycleStatus,
-          nextLifecycleStatus: lifecycleStatus as LifecycleStatus
-        });
-        this.getResSpecs(false);
-        this.loadStatusCounts();
-      };
+      this.clearDeleteConfirmation();
+      this.eventMessage.emitSpecCreated(this.translate.instant(permanent
+        ? 'OFFERINGS._resource_spec_delete_permanent_success'
+        : 'OFFERINGS._resource_spec_delete_success'));
+      this.eventMessage.emitProviderStatsTransition({
+        entity: 'resourceSpecification',
+        previousLifecycleStatus: res.lifecycleStatus as LifecycleStatus,
+        nextLifecycleStatus: lifecycleStatus
+      });
+      this.getResSpecs(false);
+      this.loadStatusCounts();
+    };
     const onError = (err: any) => {
       this.clearDeleteConfirmation();
-      console.error('Resource spec delete failed', err);
+      console.error('Res spec delete failed', err);
       this.eventMessage.emitSpecCreated(
-        formatApiErrorMessage(this.translate, 'OFFERINGS._resource_spec_delete_error', err),
+        formatApiErrorMessage(this.translate, permanent
+          ? 'OFFERINGS._resource_spec_delete_permanent_error'
+          : 'OFFERINGS._resource_spec_delete_error', err),
         'error'
       );
     };
-    const lifecycleStatus = res.lifecycleStatus === 'Active' ? 'Obsolete' : 'Retired';
-    this.resSpecService.updateResSpec({ lifecycleStatus }, res.id).subscribe({
+    const request$ = permanent
+      ? this.resSpecService.deleteResSpec(res.id)
+      : this.resSpecService.updateResSpec({ lifecycleStatus }, res.id);
+    request$.subscribe({
       next: onSuccess,
       error: onError
     });

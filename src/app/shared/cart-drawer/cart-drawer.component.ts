@@ -1,7 +1,4 @@
 import { Component, OnInit, ChangeDetectorRef, HostListener, OnDestroy } from '@angular/core';
-import {
-  faCartShopping
-} from "@fortawesome/sharp-solid-svg-icons";
 import {components} from "../../models/product-catalog";
 import {LocalStorageService} from "../../services/local-storage.service";
 import { ShoppingCartServiceService } from 'src/app/services/shopping-cart-service.service';
@@ -23,7 +20,6 @@ import { takeUntil } from 'rxjs/operators';
   styleUrl: './cart-drawer.component.css'
 })
 export class CartDrawerComponent implements OnInit, OnDestroy {
-  protected readonly faCartShopping = faCartShopping;
   items: any[] = [];
   totalPrice:any;
   showBackDrop:boolean=true;

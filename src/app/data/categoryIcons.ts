@@ -1,29 +1,19 @@
-import { IconDefinition } from '@fortawesome/fontawesome-svg-core';
-import {
-  faBolt,
-  faBrain,
-  faCode,
-  faLayerGroup,
-  faPlug,
-  faServer,
-  faShieldHalved,
-  faUserTie
-} from '@fortawesome/pro-solid-svg-icons';
+import { AppIconName } from 'src/app/shared/icon/icons';
 
-export const DEFAULT_CATEGORY_ICON: IconDefinition = faLayerGroup;
+export const DEFAULT_CATEGORY_ICON: AppIconName = 'stack-2';
 
-export const CATEGORY_ICONS: Record<string, IconDefinition> = {
-  Security: faShieldHalved,
-  Infrastructure: faServer,
-  Productivity: faBolt,
-  DevOps: faCode,
-  Professional: faUserTie,
-  Specific: faLayerGroup,
-  'Data and AI': faBrain,
-  Integration: faPlug,
+export const CATEGORY_ICONS: Record<string, AppIconName> = {
+  Security: 'shield-half',
+  Infrastructure: 'server',
+  Productivity: 'bolt',
+  DevOps: 'code',
+  Professional: 'briefcase',
+  Specific: 'stack-2',
+  'Data and AI': 'brain',
+  Integration: 'plug',
 };
 
-export function iconForCategory(name: string | null | undefined): IconDefinition {
+export function iconForCategory(name: string | null | undefined): AppIconName {
   if (!name) return DEFAULT_CATEGORY_ICON;
   return CATEGORY_ICONS[name] ?? DEFAULT_CATEGORY_ICON;
 }

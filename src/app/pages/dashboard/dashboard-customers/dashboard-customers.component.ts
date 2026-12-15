@@ -1,9 +1,7 @@
 import { Component, input } from "@angular/core";
 import { RouterLink } from '@angular/router';
-import { FontAwesomeModule } from "@fortawesome/angular-fontawesome";
-import { faCircleCheck, faEye } from "@fortawesome/free-regular-svg-icons";
-import { faBoltLightning, faDiagramProject } from "@fortawesome/free-solid-svg-icons";
 import { TranslateModule } from '@ngx-translate/core';
+import { IconComponent } from 'src/app/shared/icon/icon.component';
 
 type FeatureCard = { html: string; hoverText: string; icon: any };
 type Step = { num: string; title: string; desc: string };
@@ -11,7 +9,7 @@ type Step = { num: string; title: string; desc: string };
 @Component({
   selector: "app-dashboard-customers",
   standalone: true,
-  imports: [FontAwesomeModule, TranslateModule, RouterLink],
+  imports: [IconComponent, TranslateModule, RouterLink],
   templateUrl: "./dashboard-customers.component.html",
   styleUrl: "./dashboard-customers.component.css"
 })
@@ -22,22 +20,22 @@ export class DashboardCustomersComponent {
     {
       html: 'DASHBOARD.customers._cards.access.title',
       hoverText: 'DASHBOARD.customers._cards.access.desc',
-      icon: faCircleCheck
+      icon: 'circle-check'
     },
     {
       html: 'DASHBOARD.customers._cards.discovery.title',
       hoverText: 'DASHBOARD.customers._cards.discovery.desc',
-      icon: faEye
+      icon: 'eye'
     },
     {
       html: 'DASHBOARD.customers._cards.procurement.title',
       hoverText: 'DASHBOARD.customers._cards.procurement.desc',
-      icon: faBoltLightning
+      icon: 'bolt'
     },
     {
       html: 'DASHBOARD.customers._cards.ecosystem.title',
       hoverText: 'DASHBOARD.customers._cards.ecosystem.desc',
-      icon: faDiagramProject
+      icon: 'hierarchy-3'
     }
   ];
 

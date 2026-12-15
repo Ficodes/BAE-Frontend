@@ -16,7 +16,7 @@
         @for (step of steps; track step.number) {
         <div class="providers-step-wrapper">
           <div class="providers-step-card">
-            <fa-icon [icon]="step.icon" class="providers-step-icon"></fa-icon>
+            <app-icon [name]="step.icon" class="providers-step-icon"></app-icon>
 
             <div class="providers-step-number gradient-number">
               {{ step.number }}

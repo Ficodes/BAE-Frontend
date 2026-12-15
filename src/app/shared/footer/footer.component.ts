@@ -1,10 +1,5 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
-import {
-  faLinkedin,
-  faXTwitter,
-  faYoutube,
-} from '@fortawesome/free-brands-svg-icons';
 import moment from 'moment';
 import { Subject, takeUntil } from 'rxjs';
 import { LoginInfo } from 'src/app/models/interfaces';
@@ -20,9 +15,6 @@ import { NavHeaderLink, NavLink } from '../../themes';
   styleUrls: ['./footer.component.css'],
 })
 export class FooterComponent implements OnInit, OnDestroy {
-  protected readonly faLinkedin = faLinkedin;
-  protected readonly faYoutube = faYoutube;
-  protected readonly faXTwitter = faXTwitter;
   private unSub = new Subject();
 
   checkLogged: boolean = false;
@@ -79,19 +71,19 @@ export class FooterComponent implements OnInit, OnDestroy {
         if (theme?.links?.linkedin) {
           this.socialLinks.push({
             url: theme.links.linkedin,
-            icon: this.faLinkedin,
+            icon: 'brand-linkedin',
           });
         }
         if (theme?.links?.twitter) {
           this.socialLinks.push({
             url: theme.links.twitter,
-            icon: this.faXTwitter,
+            icon: 'brand-x',
           });
         }
         if (theme?.links?.youtube) {
           this.socialLinks.push({
             url: theme.links.youtube,
-            icon: this.faYoutube,
+            icon: 'brand-youtube',
           });
         }
       });

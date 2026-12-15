@@ -16,8 +16,8 @@
           @if (socialLinks.length) {
           <div class="mt-8 flex items-center gap-6">
             @for (social of socialLinks; track social.url) {
-            <fa-icon (click)="openNewTab(social.url!)" size="lg"
-              class="cursor-pointer opacity-90 hover:opacity-100 transition" [icon]="social.icon"></fa-icon>
+            <app-icon (click)="openNewTab(social.url!)" size="lg"
+              class="cursor-pointer opacity-90 hover:opacity-100 transition" [name]="social.icon"></app-icon>
             }
           </div>
           }
@@ -77,8 +77,8 @@
     class="flex h-[25px] justify-center md:justify-between items-center bg-white border-t border-gray-200 shadow dark:bg-tertiary-50 dark:border-gray-600 p-4">
     <div class="hidden md:flex justify-start text-gray-500 dark:text-gray-400">
       @for (social of socialLinks; track social.url) {
-      <fa-icon (click)="openNewTab(social.url!)" [ngClass]="{ 'mr-4': !$last }" class="cursor-pointer"
-        [icon]="social.icon"></fa-icon>
+      <app-icon (click)="openNewTab(social.url!)" [ngClass]="{ 'mr-4': !$last }" class="cursor-pointer"
+        [name]="social.icon"></app-icon>
       }
     </div>
 

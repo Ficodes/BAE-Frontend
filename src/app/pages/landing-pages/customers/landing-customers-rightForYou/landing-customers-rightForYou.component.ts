@@ -1,14 +1,7 @@
 import { Component } from "@angular/core";
-import { FontAwesomeModule } from "@fortawesome/angular-fontawesome";
-import {
-  faBuilding,
-  faFileShield,
-  faLandmark,
-  faScaleBalanced,
-  faShieldHalved
-} from "@fortawesome/free-solid-svg-icons";
 import { TranslateModule } from "@ngx-translate/core";
 import { VerticalScrollCardsModule } from '../../../../shared/vertical-scroll-cards/vertical-scroll-cards.module';
+import { IconComponent } from 'src/app/shared/icon/icon.component';
 
 type RightForYouCard = {
   titleKey: string;
@@ -21,7 +14,7 @@ type RightForYouCard = {
   standalone: true,
   imports: [
     TranslateModule,
-    FontAwesomeModule,
+    IconComponent,
     VerticalScrollCardsModule
   ],
   templateUrl: "./landing-customers-rightForYou.component.html",
@@ -39,27 +32,27 @@ export class LandingpageCustomersRightForYouComponent {
     {
       titleKey: "LANDINGPAGE.customers.rightForYou._regulatedIndustriesTitle",
       descKey: "LANDINGPAGE.customers.rightForYou._regulatedIndustriesDesc",
-      icon: faShieldHalved
+      icon: 'shield-half'
     },
     {
       titleKey: "LANDINGPAGE.customers.rightForYou._enterprisesTitle",
       descKey: "LANDINGPAGE.customers.rightForYou._enterprisesDesc",
-      icon: faBuilding
+      icon: 'building'
     },
     {
       titleKey: "LANDINGPAGE.customers.rightForYou._publicSectorTitle",
       descKey: "LANDINGPAGE.customers.rightForYou._publicSectorDesc",
-      icon: faLandmark
+      icon: 'building-bank'
     },
     {
       titleKey: "LANDINGPAGE.customers.rightForYou._complianceTeamsTitle",
       descKey: "LANDINGPAGE.customers.rightForYou._complianceTeamsDesc",
-      icon: faScaleBalanced
+      icon: 'scale'
     },
     {
       titleKey: "LANDINGPAGE.customers.rightForYou._structuredProcurementTitle",
       descKey: "LANDINGPAGE.customers.rightForYou._structuredProcurementDesc",
-      icon: faFileShield
+      icon: 'shield-lock'
     }
   ];
 }

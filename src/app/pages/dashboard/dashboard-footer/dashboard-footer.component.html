@@ -45,8 +45,8 @@
 
       <div class="hidden md:flex justify-start text-gray-500 dark:text-gray-400">
         @for (social of socialLinks; track social.url) {
-        <fa-icon (click)="open(social.url!)" [ngClass]="{ 'mr-4': !$last }" class="cursor-pointer"
-          [icon]="social.icon"></fa-icon>
+        <app-icon (click)="open(social.url!)" [ngClass]="{ 'mr-4': !$last }" class="cursor-pointer"
+          [name]="social.icon"></app-icon>
         }
       </div>
     </div>

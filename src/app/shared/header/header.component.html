@@ -24,7 +24,7 @@
             <button type="button" data-cy="themeSelector" aria-label="Theme selector"
               class="inline-flex h-[44px] w-[44px] items-center justify-center rounded-[10px] text-white/90 hover:text-white hover:bg-white/10 transition"
               (click)="toggleThemeDropdown($event)">
-              <fa-icon [icon]="themeModeIcon"></fa-icon>
+              <app-icon [name]="themeModeIcon"></app-icon>
             </button>
             @if (themeDropdownOpen) {
             <div class="absolute right-0 mt-2 w-40 rounded-lg bg-white dark:bg-gray-800 shadow-lg py-1 z-50"
@@ -32,17 +32,17 @@
               <button type="button" data-cy="themeLight"
                 class="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                 [class.font-semibold]="themeMode === ThemeMode.Light" (click)="setThemeMode(ThemeMode.Light)">
-                <fa-icon [icon]="lightIcon"></fa-icon>{{ 'HEADER._theme_light' | translate }}
+                <app-icon [name]="lightIcon"></app-icon>{{ 'HEADER._theme_light' | translate }}
               </button>
               <button type="button" data-cy="themeDark"
                 class="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                 [class.font-semibold]="themeMode === ThemeMode.Dark" (click)="setThemeMode(ThemeMode.Dark)">
-                <fa-icon [icon]="darkIcon"></fa-icon>{{ 'HEADER._theme_dark' | translate }}
+                <app-icon [name]="darkIcon"></app-icon>{{ 'HEADER._theme_dark' | translate }}
               </button>
               <button type="button" data-cy="themeSystem"
                 class="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                 [class.font-semibold]="themeMode === ThemeMode.System" (click)="setThemeMode(ThemeMode.System)">
-                <fa-icon [icon]="systemIcon"></fa-icon>{{ 'HEADER._theme_system' | translate }}
+                <app-icon [name]="systemIcon"></app-icon>{{ 'HEADER._theme_system' | translate }}
               </button>
             </div>
             }
@@ -94,7 +94,7 @@
             aria-controls="navbar-dropdown" [attr.aria-expanded]="isNavBarOpen"
             (click)="toggleNavBar(); $event.stopPropagation()">
             <span class="sr-only">{{ 'HEADER._open_menu' | translate }}</span>
-            <fa-icon [icon]="faBars"></fa-icon>
+            <app-icon name="menu-2"></app-icon>
           </button>
         </div>
       }
@@ -132,14 +132,14 @@
       <ul class="flex flex-col">
         <li>
           <button id="userProfile" data-cy="userProfile" type="button" class="dropdown-item" (click)="goTo('/profile')">
-            <fa-icon [icon]="faAddressCard" class="mr-2"></fa-icon>{{ 'HEADER._profile' | translate }}
+            <app-icon name="user-circle" class="mr-2"></app-icon>{{ 'HEADER._profile' | translate }}
           </button>
         </li>
 
         @if (roles.includes(sellerRole)) {
         <li>
           <button id="myOfferings" data-cy="myOfferings" type="button" class="dropdown-item" (click)="goTo('/my-offerings')">
-            <fa-icon [icon]="faHandHoldingBox" class="mr-2"></fa-icon>{{ 'HEADER._offerings' | translate }}
+            <app-icon name="package" class="mr-2"></app-icon>{{ 'HEADER._offerings' | translate }}
           </button>
         </li>
         }
@@ -147,21 +147,21 @@
         @if ((isAdmin && loggedAsOrg === false) || roles.includes(certifierRole)) {
         <li>
           <button id="administration" data-cy="administration" type="button" class="dropdown-item" (click)="goTo('/admin')">
-            <fa-icon [icon]="faCogs" class="mr-2"></fa-icon>{{ 'HEADER._admin' | translate }}
+            <app-icon name="settings" class="mr-2"></app-icon>{{ 'HEADER._admin' | translate }}
           </button>
         </li>
         }
 
         <li>
           <button id="productOrders" data-cy="productOrders" type="button" class="dropdown-item" (click)="goTo('/product-orders')">
-            <fa-icon [icon]="faReceipt" class="mr-2"></fa-icon>{{ 'HEADER._orders' | translate }}
+            <app-icon name="receipt" class="mr-2"></app-icon>{{ 'HEADER._orders' | translate }}
           </button>
         </li>
 
         @if (quotesEnabled) {
         <li>
           <button id="quotelist" type="button" class="dropdown-item" (click)="goTo('/quote-list')">
-            <fa-icon [icon]="faReceipt" class="mr-2"></fa-icon>Quotes
+            <app-icon name="receipt" class="mr-2"></app-icon>Quotes
           </button>
         </li>
         }
@@ -169,7 +169,7 @@
         @if (tenderEnabled) {
         <li>
           <button id="tenderlist" type="button" class="dropdown-item" (click)="goTo('/tenders')">
-            <fa-icon [icon]="faReceipt" class="mr-2"></fa-icon>Tenders
+            <app-icon name="receipt" class="mr-2"></app-icon>Tenders
           </button>
         </li>
         }
@@ -177,20 +177,20 @@
         @if (analyticsEnabled) {
         <li>
           <a id="analytics" class="dropdown-item" routerLink="/analytics" (click)="closeUserDropdown()">
-            <fa-icon [icon]="faPieChart" class="mr-2"></fa-icon>Analytics
+            <app-icon name="chart-pie" class="mr-2"></app-icon>Analytics
           </a>
         </li>
         }
 
         <li>
           <button id="myInventory" data-cy="myInventory" type="button" class="dropdown-item" (click)="goTo('/product-inventory')">
-            <fa-icon [icon]="faBoxesStacked" class="mr-2"></fa-icon>{{ 'HEADER._inventory' | translate }}
+            <app-icon name="packages" class="mr-2"></app-icon>{{ 'HEADER._inventory' | translate }}
           </button>
         </li>
 
         <li>
           <button id="myShoppingCart" type="button" class="dropdown-item" (click)="goTo('/checkout')">
-            <fa-icon [icon]="faCartShopping" class="mr-2"></fa-icon>{{ 'HEADER._cart' | translate }}
+            <app-icon name="shopping-cart" class="mr-2"></app-icon>{{ 'HEADER._cart' | translate }}
           </button>
         </li>
       </ul>
@@ -201,12 +201,12 @@
         @if (orgs.length > 0 && isAdmin) {
         <button data-cy="changeSession" type="button" class="dropdown-item" data-dropdown-toggle="orgs-dropdown"
           data-dropdown-placement="left-start">
-          <fa-icon [icon]="faAnglesLeft" class="mr-2"></fa-icon>{{ 'HEADER._change_session' | translate }}
+          <app-icon name="chevrons-left" class="mr-2"></app-icon>{{ 'HEADER._change_session' | translate }}
         </button>
         }
 
         <button id="signOut" type="button" class="dropdown-item" (click)="logout()">
-          <fa-icon [icon]="faArrowRightFromBracket" class="mr-2"></fa-icon>{{ 'HEADER._sign_out' | translate }}
+          <app-icon name="logout" class="mr-2"></app-icon>{{ 'HEADER._sign_out' | translate }}
         </button>
       </div>
     </div>
@@ -218,12 +218,12 @@
     <ul class="flex flex-col">
       <li>
         <a class="dropdown-item" target="_blank" [href]="knowledge">
-          <fa-icon [icon]="faBrain" class="mr-2"></fa-icon>{{ 'HEADER._knowledge' | translate }}
+          <app-icon name="brain" class="mr-2"></app-icon>{{ 'HEADER._knowledge' | translate }}
         </a>
       </li>
       <li>
         <a class="dropdown-item" target="_blank" [href]="ticketing">
-          <fa-icon [icon]="faClipboardCheck" class="mr-2"></fa-icon>{{ 'HEADER._ticketing' | translate }}
+          <app-icon name="clipboard-check" class="mr-2"></app-icon>{{ 'HEADER._ticketing' | translate }}
         </a>
       </li>
     </ul>
@@ -236,7 +236,7 @@
       @if (org.id != loginInfo?.logged_as || loginInfo?.logged_as == loginInfo?.id) {
       <li>
         <button type="button" class="dropdown-item" (click)="changeSession(idx,false); hideDropdown('orgs-dropdown')">
-          <fa-icon [icon]="faUsers" class="mr-2"></fa-icon>{{ org.name }}
+          <app-icon name="users" class="mr-2"></app-icon>{{ org.name }}
         </button>
       </li>
       }
@@ -245,7 +245,7 @@
       @if (loggedAsOrg) {
       <li>
         <button type="button" class="dropdown-item" (click)="changeSession(0,true); hideDropdown('orgs-dropdown')">
-          <fa-icon [icon]="faUser" class="mr-2"></fa-icon>{{ loginInfo?.user }}
+          <app-icon name="user" class="mr-2"></app-icon>{{ loginInfo?.user }}
         </button>
       </li>
       }
@@ -335,19 +335,19 @@
     @if (colorSchemeSelectorEnabled) {
     @if (mobile) {
     <div class="mobile-nav-item flex items-center justify-between">
-      <span class="flex items-center"><fa-icon [icon]="themeModeIcon" class="mr-2"></fa-icon>{{ 'HEADER._theme' | translate }}</span>
+      <span class="flex items-center"><app-icon [name]="themeModeIcon" class="mr-2"></app-icon>{{ 'HEADER._theme' | translate }}</span>
       <div class="flex gap-3">
         <button type="button" data-cy="themeLight" aria-label="Light theme"
           [class.opacity-50]="themeMode !== ThemeMode.Light" (click)="setThemeMode(ThemeMode.Light)">
-          <fa-icon [icon]="lightIcon"></fa-icon>
+          <app-icon [name]="lightIcon"></app-icon>
         </button>
         <button type="button" data-cy="themeDark" aria-label="Dark theme"
           [class.opacity-50]="themeMode !== ThemeMode.Dark" (click)="setThemeMode(ThemeMode.Dark)">
-          <fa-icon [icon]="darkIcon"></fa-icon>
+          <app-icon [name]="darkIcon"></app-icon>
         </button>
         <button type="button" data-cy="themeSystem" aria-label="System theme"
           [class.opacity-50]="themeMode !== ThemeMode.System" (click)="setThemeMode(ThemeMode.System)">
-          <fa-icon [icon]="systemIcon"></fa-icon>
+          <app-icon [name]="systemIcon"></app-icon>
         </button>
       </div>
     </div>
@@ -356,7 +356,7 @@
       <button type="button" data-cy="themeSelector" aria-label="Theme selector"
         class="inline-flex h-[44px] w-[44px] items-center justify-center rounded-[10px] text-white/90 hover:text-white hover:bg-white/10 transition"
         (click)="toggleThemeDropdown($event)">
-        <fa-icon [icon]="themeModeIcon"></fa-icon>
+        <app-icon [name]="themeModeIcon"></app-icon>
       </button>
       @if (themeDropdownOpen) {
       <div class="absolute right-0 mt-2 w-40 rounded-lg bg-white dark:bg-gray-800 shadow-lg py-1 z-50"
@@ -364,17 +364,17 @@
         <button type="button" data-cy="themeLight"
           class="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
           [class.font-semibold]="themeMode === ThemeMode.Light" (click)="setThemeMode(ThemeMode.Light)">
-          <fa-icon [icon]="lightIcon"></fa-icon>{{ 'HEADER._theme_light' | translate }}
+          <app-icon [name]="lightIcon"></app-icon>{{ 'HEADER._theme_light' | translate }}
         </button>
         <button type="button" data-cy="themeDark"
           class="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
           [class.font-semibold]="themeMode === ThemeMode.Dark" (click)="setThemeMode(ThemeMode.Dark)">
-          <fa-icon [icon]="darkIcon"></fa-icon>{{ 'HEADER._theme_dark' | translate }}
+          <app-icon [name]="darkIcon"></app-icon>{{ 'HEADER._theme_dark' | translate }}
         </button>
         <button type="button" data-cy="themeSystem"
           class="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
           [class.font-semibold]="themeMode === ThemeMode.System" (click)="setThemeMode(ThemeMode.System)">
-          <fa-icon [icon]="systemIcon"></fa-icon>{{ 'HEADER._theme_system' | translate }}
+          <app-icon [name]="systemIcon"></app-icon>{{ 'HEADER._theme_system' | translate }}
         </button>
       </div>
       }
@@ -419,12 +419,12 @@
     <button data-cy="shoppingCart" id="shoppingCart" type="button" aria-label="Shopping cart"
       class="inline-flex h-[44px] w-[44px] items-center justify-center rounded-[10px] text-white/90 hover:text-white hover:bg-white/10 transition"
       (click)="toggleCartDrawer(); $event.stopPropagation()">
-      <fa-layers [fixedWidth]="true">
-        <fa-icon [icon]="faCartShopping"></fa-icon>
+      <span class="relative inline-flex">
+        <app-icon name="shopping-cart"></app-icon>
         @if (cartCount > 0) {
-        <fa-layers-counter [content]="cartCount.toString()" style="background:Tomato"></fa-layers-counter>
+        <span class="cart-counter">{{ cartCount }}</span>
         }
-      </fa-layers>
+      </span>
     </button>
 
     <div data-cy="loggedAcc" id="loggedAcc" data-dropdown-toggle="userDropdown" data-dropdown-placement="bottom-end"
@@ -442,67 +442,67 @@
     </div>
 
     <button type="button" class="mobile-nav-item" (click)="goTo('/profile')">
-      <fa-icon [icon]="faAddressCard" class="mr-2"></fa-icon>{{ 'HEADER._profile' | translate }}
+      <app-icon name="user-circle" class="mr-2"></app-icon>{{ 'HEADER._profile' | translate }}
     </button>
 
     @if (roles.includes(sellerRole)) {
     <button type="button" class="mobile-nav-item" (click)="goTo('/my-offerings')">
-      <fa-icon [icon]="faHandHoldingBox" class="mr-2"></fa-icon>{{ 'HEADER._offerings' | translate }}
+      <app-icon name="package" class="mr-2"></app-icon>{{ 'HEADER._offerings' | translate }}
     </button>
     }
 
     @if ((isAdmin && loggedAsOrg === false) || roles.includes(certifierRole)) {
     <button type="button" class="mobile-nav-item" (click)="goTo('/admin')">
-      <fa-icon [icon]="faCogs" class="mr-2"></fa-icon>{{ 'HEADER._admin' | translate }}
+      <app-icon name="settings" class="mr-2"></app-icon>{{ 'HEADER._admin' | translate }}
     </button>
     }
 
     <button type="button" class="mobile-nav-item" (click)="goTo('/product-orders')">
-      <fa-icon [icon]="faReceipt" class="mr-2"></fa-icon>{{ 'HEADER._orders' | translate }}
+      <app-icon name="receipt" class="mr-2"></app-icon>{{ 'HEADER._orders' | translate }}
     </button>
 
     @if (quotesEnabled) {
     <button type="button" class="mobile-nav-item" (click)="goTo('/quote-list')">
-      <fa-icon [icon]="faReceipt" class="mr-2"></fa-icon>Quotes
+      <app-icon name="receipt" class="mr-2"></app-icon>Quotes
     </button>
     }
 
     @if (tenderEnabled) {
     <button type="button" class="mobile-nav-item" (click)="goTo('/tenders')">
-      <fa-icon [icon]="faReceipt" class="mr-2"></fa-icon>Tenders
+      <app-icon name="receipt" class="mr-2"></app-icon>Tenders
     </button>
     }
 
     @if (analyticsEnabled) {
     <a class="mobile-nav-item" routerLink="/analytics" (click)="isNavBarOpen = false">
-      <fa-icon [icon]="faPieChart" class="mr-2"></fa-icon>Analytics
+      <app-icon name="chart-pie" class="mr-2"></app-icon>Analytics
     </a>
     }
 
     <button type="button" class="mobile-nav-item" (click)="goTo('/product-inventory')">
-      <fa-icon [icon]="faBoxesStacked" class="mr-2"></fa-icon>{{ 'HEADER._inventory' | translate }}
+      <app-icon name="packages" class="mr-2"></app-icon>{{ 'HEADER._inventory' | translate }}
     </button>
 
     <button type="button" class="mobile-nav-item" (click)="goTo('/checkout')">
-      <fa-icon [icon]="faCartShopping" class="mr-2"></fa-icon>{{ 'HEADER._cart' | translate }}
+      <app-icon name="shopping-cart" class="mr-2"></app-icon>{{ 'HEADER._cart' | translate }}
     </button>
 
     <a class="mobile-nav-item" target="_blank" [href]="knowledge">
-      <fa-icon [icon]="faBrain" class="mr-2"></fa-icon>{{ 'HEADER._knowledge' | translate }}
+      <app-icon name="brain" class="mr-2"></app-icon>{{ 'HEADER._knowledge' | translate }}
     </a>
 
     <a class="mobile-nav-item" target="_blank" [href]="ticketing">
-      <fa-icon [icon]="faClipboardCheck" class="mr-2"></fa-icon>{{ 'HEADER._ticketing' | translate }}
+      <app-icon name="clipboard-check" class="mr-2"></app-icon>{{ 'HEADER._ticketing' | translate }}
     </a>
 
     @if (orgs.length > 0 && isAdmin) {
     <button type="button" class="mobile-nav-item">
-      <fa-icon [icon]="faAnglesLeft" class="mr-2"></fa-icon>{{ 'HEADER._change_session' | translate }}
+      <app-icon name="chevrons-left" class="mr-2"></app-icon>{{ 'HEADER._change_session' | translate }}
     </button>
     }
 
     <button type="button" class="mobile-nav-item" (click)="logout()">
-      <fa-icon [icon]="faArrowRightFromBracket" class="mr-2"></fa-icon>{{ 'HEADER._sign_out' | translate }}
+      <app-icon name="logout" class="mr-2"></app-icon>{{ 'HEADER._sign_out' | translate }}
     </button>
     }
     }

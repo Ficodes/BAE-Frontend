@@ -9,7 +9,6 @@ import {
 } from '@angular/core';
 import {components} from "../../models/product-catalog";
 import { FastAverageColor } from 'fast-average-color';
-import {faScaleBalanced, faArrowProgress, faArrowRightArrowLeft, faObjectExclude, faSwap, faGlobe, faBook, faShieldHalved, faAtom, faClose, faEllipsis} from "@fortawesome/pro-solid-svg-icons";
 type Product = components["schemas"]["ProductOffering"];
 type ProductSpecification = components["schemas"]["ProductSpecification"];
 type AttachmentRefOrValue = components["schemas"]["AttachmentRefOrValue"];
@@ -78,9 +77,6 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit {
   descLineClampList = 2;
   private descResizeObserver?: ResizeObserver;
   check_logged:boolean=false;
-  protected readonly faAtom = faAtom;
-  protected readonly faClose = faClose;
-  protected readonly faEllipsis = faEllipsis;
   PURCHASE_ENABLED: boolean = environment.PURCHASE_ENABLED;
   checkMoreCats:boolean=false;
   closeCats:boolean=false;

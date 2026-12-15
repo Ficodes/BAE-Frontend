@@ -138,20 +138,39 @@
         </div>
 
         @if(confirmPublishMode){
-          <div class="flex items-center justify-end gap-3 px-6 py-4 border-t border-offerings-border">
-            <button type="button" (click)="closePreviewModal()" class="px-5 py-2.5 rounded-lg text-sm font-semibold text-offerings-heading hover:bg-status-neutral-bg transition-colors">
-              {{ 'CREATE_OFFER._back_to_edit' | translate }}
-            </button>
-            <button data-cy="confirmPublish" type="button" (click)="confirmPublish()" class="px-5 py-2.5 rounded-lg text-sm font-semibold text-offerings-on-dark bg-primary-100 hover:bg-offerings-confirm-hover transition-colors">
-              {{ 'UPDATE_OFFER._confirm_update' | translate }}
-            </button>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-6 py-4 border-t border-offerings-border">
+            <p data-cy="publishCheckMessage" role="status" class="text-sm text-offerings-muted-text dark:text-offerings-on-dark-body">
+              @if(offerForm?.isPublished){
+              } @else if(offerForm?.launchCheck?.loading){
+                {{ 'CREATE_OFFER._publish_checking' | translate }}
+              } @else if(offerForm?.launchCheck?.reasonKey){
+                {{ offerForm.launchCheck.reasonKey | translate }}
+              }
+            </p>
+            <div class="flex items-center justify-end gap-3 shrink-0">
+              <button type="button" (click)="closePreviewModal()" class="px-5 py-2.5 rounded-lg text-sm font-semibold text-offerings-heading hover:bg-status-neutral-bg transition-colors">
+                {{ 'CREATE_OFFER._back_to_edit' | translate }}
+              </button>
+              @if(offerForm?.isPublished){
+                <button data-cy="previewSaveChanges" type="button" (click)="saveDraft()" class="px-5 py-2.5 rounded-lg text-sm font-semibold text-offerings-on-dark bg-primary-100 hover:bg-offerings-confirm-hover transition-colors">
+                  {{ 'CREATE_OFFER._save_changes' | translate }}
+                </button>
+              } @else {
+                <button data-cy="previewSaveDraft" type="button" (click)="saveDraft()" class="px-5 py-2.5 rounded-lg text-sm font-semibold text-primary-100 border border-primary-100 hover:bg-secondary-50/50 transition-colors">
+                  {{ 'CREATE_OFFER._save_as_draft' | translate }}
+                </button>
+                <button data-cy="confirmPublish" type="button" (click)="publish()"
+                  [disabled]="!offerForm?.launchCheck?.canPublish"
+                  [ngClass]="!offerForm?.launchCheck?.canPublish ? 'opacity-50 cursor-not-allowed' : 'hover:bg-offerings-confirm-hover'"
+                  class="px-5 py-2.5 rounded-lg text-sm font-semibold text-offerings-on-dark bg-primary-100 transition-colors">
+                  {{ 'CREATE_OFFER._publish' | translate }}
+                </button>
+              }
+            </div>
           </div>
         }
       </div>
     </div>
   }
 
-  @if(showError){
-      <error-message class="flex justify-center items-center fixed w-fit top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-50" [message]="errorMessage"></error-message>
-  }
 </div>

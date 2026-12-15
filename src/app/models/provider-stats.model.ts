@@ -15,7 +15,8 @@ export type ProviderStats = Record<ProviderStatsEntity, LifecycleStatusCounts>;
 export interface ProviderStatsTransition {
   entity: ProviderStatsEntity;
   previousLifecycleStatus: LifecycleStatus | null;
-  nextLifecycleStatus: LifecycleStatus;
+  /** null when the item has been permanently deleted. */
+  nextLifecycleStatus: LifecycleStatus | null;
 }
 
 const LIFECYCLE_STATUSES: LifecycleStatus[] = ['Active', 'Launched', 'Retired', 'Obsolete'];
@@ -85,7 +86,9 @@ export function applyProviderStatsTransition(
     );
   }
 
-  entityCounts[transition.nextLifecycleStatus] = (entityCounts[transition.nextLifecycleStatus] || 0) + 1;
+  if (transition.nextLifecycleStatus) {
+    entityCounts[transition.nextLifecycleStatus] = (entityCounts[transition.nextLifecycleStatus] || 0) + 1;
+  }
   nextStats[transition.entity] = entityCounts;
 
   return nextStats;

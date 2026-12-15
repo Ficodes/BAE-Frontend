@@ -22,7 +22,7 @@
                 <!-- START HEADER CARD -->
             <div class="w-full rounded-t-lg p-8">
                 
-                <fa-icon [icon]="faMessagePen" class="text-5xl text-primary-50 align-middle mr-2"></fa-icon>
+                <app-icon name="message-2" class="text-5xl text-primary-50 align-middle mr-2"></app-icon>
                 @if(!addComment){
                 <h5 class="md:text-3xl lg:text-4xl font-semibold tracking-tight text-secondary-100 dark:text-white text-wrap break-words">{{rateMessage}}</h5>
                 }@else{
@@ -84,13 +84,13 @@
         } @else if(showThanksMessage){
             <div class="w-full mb-4 rounded-t-lg p-8">
                 
-                <fa-icon [icon]="faHandsHoldingHeart" class="text-5xl text-primary-50 align-middle mr-2"></fa-icon>
+                <app-icon name="heart-handshake" class="text-5xl text-primary-50 align-middle mr-2"></app-icon>
                 <h5 class="md:text-3xl lg:text-4xl mt-2 font-semibold tracking-tight text-secondary-100 dark:text-white text-wrap break-words">{{ 'FEEDBACK._thanks' | translate }}</h5>
 
             </div>
         } @else if(checkCampaing){
             <div class="w-full rounded-t-lg p-8">
-                <fa-icon [icon]="faMessagePen" class="text-5xl text-primary-50 align-middle mr-2"></fa-icon>
+                <app-icon name="message-2" class="text-5xl text-primary-50 align-middle mr-2"></app-icon>
                 <h5 class="md:text-3xl lg:text-4xl font-semibold tracking-tight text-secondary-100 dark:text-white text-wrap break-words">Would you like to provide feedback?</h5>
                 <div class="justify-start mt-4">
                     <div class="flex gap-4">

@@ -3,7 +3,7 @@ import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { RouterTestingModule } from '@angular/router/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { EventMessageService } from 'src/app/services/event-message.service';
 import { ResourceSpecServiceService } from 'src/app/services/resource-spec-service.service';
 
@@ -80,16 +80,59 @@ describe('SellerResourceSpecComponent', () => {
     expect(component.deleteLoading).toBeFalse();
   });
 
-  it('deleteRes should archive an active resource spec as obsolete with one request', () => {
-    const updateSpy = spyOn(resourceSpecService, 'updateResSpec').and.returnValue(of({}) as any);
-    spyOn(eventMessage, 'emitSpecCreated');
+  it('deleteRes should permanently delete a draft with a DELETE request', () => {
+    const deleteSpy = spyOn(resourceSpecService, 'deleteResSpec').and.returnValue(of(undefined) as any);
+    const updateSpy = spyOn(resourceSpecService, 'updateResSpec');
+    const toastSpy = spyOn(eventMessage, 'emitSpecCreated');
+    const statsSpy = spyOn(eventMessage, 'emitProviderStatsTransition');
     spyOn(component, 'getResSpecs');
     spyOn(component, 'loadStatusCounts');
+
+    component.deleteRes({ id: 'res-active', name: 'Draft', lifecycleStatus: 'Active' });
+    expect(component.deleteIsPermanent).toBeTrue();
+    component.confirmDeleteRes();
+
+    expect(deleteSpy).toHaveBeenCalledOnceWith('res-active');
+    expect(updateSpy).not.toHaveBeenCalled();
+    expect(toastSpy).toHaveBeenCalledWith('OFFERINGS._resource_spec_delete_permanent_success');
+    expect(statsSpy).toHaveBeenCalledOnceWith({
+      entity: 'resourceSpecification', previousLifecycleStatus: 'Active', nextLifecycleStatus: null
+    });
+    expect(component.getResSpecs).toHaveBeenCalled();
+  });
+
+  it('deleteRes should warn that deleting a draft is permanent', () => {
+    component.deleteRes({ id: 'res-active', name: 'Draft', lifecycleStatus: 'Active' });
+    fixture.detectChanges();
+    let text = fixture.nativeElement.textContent;
+    expect(text).toContain('OFFERINGS._delete_resource_spec_permanent_title');
+    expect(text).toContain('OFFERINGS._delete_resource_spec_permanent_desc');
+    expect(text).toContain('OFFERINGS._delete_permanently');
+
+    component.cancelDeleteRes();
+    component.deleteRes({ id: 'res-launched', name: 'Validated', lifecycleStatus: 'Launched' });
+    fixture.detectChanges();
+    text = fixture.nativeElement.textContent;
+    expect(component.deleteIsPermanent).toBeFalse();
+    expect(text).toContain('OFFERINGS._delete_resource_spec_title');
+    expect(text).not.toContain('_permanent');
+  });
+
+  it('deleteRes should explain why a draft cannot be deleted', () => {
+    const reason = 'The spec cannot be deleted because it is used by product offerings';
+    spyOn(resourceSpecService, 'deleteResSpec').and.returnValue(throwError(() => ({ status: 409, error: { error: reason } })) as any);
+    const toastSpy = spyOn(eventMessage, 'emitSpecCreated');
+    const statsSpy = spyOn(eventMessage, 'emitProviderStatsTransition');
 
     component.deleteRes({ id: 'res-active', lifecycleStatus: 'Active' });
     component.confirmDeleteRes();
 
-    expect(updateSpy).toHaveBeenCalledOnceWith({ lifecycleStatus: 'Obsolete' }, 'res-active');
+    const [message, type] = toastSpy.calls.mostRecent().args;
+    expect(message).toContain('OFFERINGS._resource_spec_delete_permanent_error');
+    expect(message).toContain('ERRORS._reason');
+    expect(type).toBe('error');
+    expect(statsSpy).not.toHaveBeenCalled();
+    expect(component.deleteConfirmation).toBeNull();
   });
 
   it('should only show actions for draft and validated resource specs', () => {

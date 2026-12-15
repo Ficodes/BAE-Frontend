@@ -18,7 +18,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 sm:gap-6 h-full auto-rows-fr">
           @for (card of featureCards; track $index) {
           <div class="dc-feature-card cursor-pointer">
-            <fa-icon [icon]="card.icon" class="dc-feature-card__icon"></fa-icon>
+            <app-icon [name]="card.icon" class="dc-feature-card__icon"></app-icon>
 
             <div class="dc-feature-card__base">
               <div class="dc-feature-card__content">

@@ -1,5 +1,4 @@
 import { Component, HostListener, Input, OnInit } from '@angular/core';
-import {faMessagePen, faHandsHoldingHeart} from "@fortawesome/pro-solid-svg-icons";
 import {EventMessageService} from "../../services/event-message.service";
 import { FeedbackServiceService } from "src/app/services/feedback-service.service"
 import {LocalStorageService} from "../../services/local-storage.service";
@@ -21,8 +20,6 @@ export class FeedbackModalComponent implements OnInit {
   @Input() rateMessage: string
   @Input() writeMessage: string
   @Input() type: string
-  protected readonly faMessagePen = faMessagePen;
-  protected readonly faHandsHoldingHeart = faHandsHoldingHeart;
   rating: number = 0; // Current rating
   addComment:boolean=false;
   showThanksMessage:boolean=false;

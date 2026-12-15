@@ -1,10 +1,9 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faArrowRight, faChevronLeft, faChevronRight } from '@fortawesome/pro-regular-svg-icons';
 import { TranslateModule } from '@ngx-translate/core';
 import { DomeBlogContentType, DomeBlogServiceService } from 'src/app/services/dome-blog-service.service';
+import { IconComponent } from 'src/app/shared/icon/icon.component';
 
 export const NEWS_WIDGET_CONTENT_TYPE: DomeBlogContentType = 'news';
 export const NEWS_WIDGET_ROUTE_BASE = '/news';
@@ -16,12 +15,9 @@ export const NEWS_WIDGET_CARD_COUNT = 3;
   templateUrl: './dashboard-news.component.html',
   styleUrl: './dashboard-news.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, TranslateModule, RouterLink, FontAwesomeModule]
+  imports: [CommonModule, TranslateModule, RouterLink, IconComponent]
 })
 export class DashboardNewsComponent implements OnInit {
-  faArrowRight = faArrowRight;
-  faChevronLeft = faChevronLeft;
-  faChevronRight = faChevronRight;
 
   readonly routeBase = NEWS_WIDGET_ROUTE_BASE;
 

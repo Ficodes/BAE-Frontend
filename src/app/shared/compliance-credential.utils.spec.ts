@@ -1,4 +1,4 @@
-import { extractComplianceLevelFromVcToken } from './compliance-credential.utils';
+import { complianceLevelInfo, extractComplianceLevelFromVcToken } from './compliance-credential.utils';
 
 const asJwt = (payload: any): string => {
   const encode = (value: any) =>
@@ -54,5 +54,17 @@ describe('compliance credential utils', () => {
   it('falls back to no level for unsupported or invalid payloads', () => {
     expect(extractComplianceLevelFromVcToken(asJwt({ credentialSubject: { 'gx:labelLevel': 'UNKNOWN' } }))).toBe('NL');
     expect(extractComplianceLevelFromVcToken('not-a-jwt')).toBe('NL');
+  });
+
+  it('describes the reached compliance levels', () => {
+    expect(complianceLevelInfo('BL')?.nameKey).toBe('PRODUCT_DETAILS._compliance_baseline');
+    expect(complianceLevelInfo('P')?.descriptionKey).toBe('PRODUCT_DETAILS._compliance_professional_desc');
+    expect(complianceLevelInfo('PP')?.nameKey).toBe('PRODUCT_DETAILS._compliance_professional_plus');
+  });
+
+  it('has no info when no level was reached', () => {
+    expect(complianceLevelInfo('NL')).toBeNull();
+    expect(complianceLevelInfo(undefined)).toBeNull();
+    expect(complianceLevelInfo('toString')).toBeNull();
   });
 });

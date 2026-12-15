@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TranslateModule } from '@ngx-translate/core';
+import { IconComponent } from 'src/app/shared/icon/icon.component';
 
 interface WhyJoinCard {
   titleKey: string;
@@ -11,7 +11,7 @@ interface WhyJoinCard {
 @Component({
   selector: "app-landing-page-providers-why",
   standalone: true,
-  imports: [TranslateModule, FontAwesomeModule],
+  imports: [TranslateModule, IconComponent],
   templateUrl: "./landing-providers-why.component.html",
   styleUrl: "./landing-providers-why.component.css"
 })

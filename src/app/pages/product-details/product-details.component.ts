@@ -2,13 +2,13 @@ import { parseOfferDescription, splitOfferAttachments } from 'src/app/shared/off
 import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, HostListener, Input, OnDestroy, OnInit, Renderer2, ViewChild } from '@angular/core';
 
 import { ActivatedRoute, Router } from '@angular/router';
-import { faArrowProgress, faArrowRightArrowLeft, faAtom, faBook, faDownload, faGlobe, faMinus, faObjectExclude, faPlus, faScaleBalanced, faShieldHalved, faSwap } from "@fortawesome/pro-solid-svg-icons";
 import { initFlowbite } from 'flowbite';
 import { PriceServiceService } from 'src/app/services/price-service.service';
 import { ApiServiceService } from 'src/app/services/product-service.service';
 import { components } from "../../models/product-catalog";
 type Product = components["schemas"]["ProductOffering"];
 type ProductSpecification = components["schemas"]["ProductSpecification"];
+type ConfigurationOption = components["schemas"]["ProductSpecificationCharacteristic"] & { optional: boolean };
 type AttachmentRefOrValue = components["schemas"]["AttachmentRefOrValue"];
 //type CharacteristicValueSpecification = components["schemas"]["CharacteristicValueSpecification"];
 import { Location } from '@angular/common';
@@ -24,6 +24,7 @@ import { UsageServiceService } from 'src/app/services/usage-service.service';
 import { environment } from 'src/environments/environment';
 import { cartProduct, LoginInfo, productSpecCharacteristicValueCart } from '../../models/interfaces';
 import { EventMessageService } from "../../services/event-message.service";
+import { complianceLevelInfo } from 'src/app/shared/compliance-credential.utils';
 
 interface UsageMetricCard {
   id: string;
@@ -97,7 +98,7 @@ export class ProductDetailsComponent implements OnInit, OnDestroy, AfterViewInit
   lastAddedProd: any | undefined;
   checkCustom: boolean = false;
   textDivHeight: any;
-  prodChars: any[] = [];
+  prodChars: ConfigurationOption[] = [];
   usageMetrics: UsageMetricCard[] = [];
   selfAtt: any = '';
   complianceDocuments: { name: string, url: string, isSelfAtt: boolean }[] = [];
@@ -133,18 +134,6 @@ export class ProductDetailsComponent implements OnInit, OnDestroy, AfterViewInit
   private readonly DETAILS_START = '<!--dome:details:start-->';
   private readonly DETAILS_END = '<!--dome:details:end-->';
 
-  protected readonly faScaleBalanced = faScaleBalanced;
-  protected readonly faPlus = faPlus;
-  protected readonly faMinus = faMinus;
-  protected readonly faArrowProgress = faArrowProgress;
-  protected readonly faArrowRightArrowLeft = faArrowRightArrowLeft;
-  protected readonly faObjectExclude = faObjectExclude;
-  protected readonly faSwap = faSwap;
-  protected readonly faGlobe = faGlobe;
-  protected readonly faBook = faBook;
-  protected readonly faShieldHalved = faShieldHalved;
-  protected readonly faAtom = faAtom;
-  protected readonly faDownload = faDownload;
 
   stepsElements: string[] = ['step-chars', 'step-price', 'step-terms', 'step-checkout'];
   stepsText: string[] = ['text-chars', 'text-price', 'text-terms', 'text-checkout'];
@@ -319,10 +308,7 @@ export class ProductDetailsComponent implements OnInit, OnDestroy, AfterViewInit
     await this.loadUsageMetrics(prices);
 
     if (this.prodSpec.productSpecCharacteristic != undefined) {
-      // Avoid displaying the compliance credential && Avoid showing "- enabled" chars
-      this.prodChars = this.prodSpec.productSpecCharacteristic.filter((char: any) => {
-        return !char.name.startsWith('Compliance:') && !char.name?.endsWith(' - enabled')
-      })
+      this.prepareConfigurationOptions();
 
       this.additionalCerts = this.prodSpec.productSpecCharacteristic.filter((char: any) => {
         const cleanedName = char.name.replace('Compliance:', '').trim();
@@ -548,18 +534,8 @@ export class ProductDetailsComponent implements OnInit, OnDestroy, AfterViewInit
   }
 
   getComplianceDescription(): string {
-    switch (this.complianceLevel) {
-      case 'NL':
-        return 'PRODUCT_DETAILS._compliance_no_level_desc';
-      case 'BL':
-        return 'PRODUCT_DETAILS._compliance_baseline_desc';
-      case 'P':
-        return 'PRODUCT_DETAILS._compliance_professional_desc';
-      case 'PP':
-        return 'PRODUCT_DETAILS._compliance_professional_plus_desc';
-      default:
-        return '';
-    }
+    if (this.complianceLevel === 'NL') return 'PRODUCT_DETAILS._compliance_no_level_desc';
+    return complianceLevelInfo(this.complianceLevel)?.descriptionKey ?? '';
   }
 
   isVerified(char: any) {
@@ -1089,16 +1065,19 @@ export class ProductDetailsComponent implements OnInit, OnDestroy, AfterViewInit
     return this.truncateCharacteristicLabel(this.getCharacteristicRangeLabel(valueSpec));
   }
 
-  isOptionalCharacteristic(characteristic: any): boolean {
-    const baseName = (characteristic?.name ?? '').toString().trim();
-    if (!baseName || !this.prodSpec?.productSpecCharacteristic) {
-      return false;
-    }
+  private prepareConfigurationOptions(): void {
+    const characteristics = this.prodSpec.productSpecCharacteristic ?? [];
+    const names = new Set(characteristics.map(char => char.name?.trim().toLowerCase()));
+    const toggleSuffix = ' - enabled';
 
-    const expectedOptionalName = `${baseName} - enabled`.toLowerCase();
-    return this.prodSpec.productSpecCharacteristic.some((char: any) =>
-      (char?.name ?? '').toString().trim().toLowerCase() === expectedOptionalName
-    );
+    this.prodChars = characteristics.flatMap(char => {
+      const name = (char.name ?? '').trim().toLowerCase();
+      if (char.name?.startsWith('Compliance:') || name.endsWith(toggleSuffix)) return [];
+      return [{ ...char, optional: names.has(name + toggleSuffix) }];
+    }).sort((a, b) => {
+      if (a.optional !== b.optional) return a.optional ? -1 : 1;
+      return (a.name ?? '').localeCompare(b.name ?? '');
+    });
   }
 
   isBooleanCharacteristic(characteristic: any): boolean {
@@ -1232,11 +1211,7 @@ export class ProductDetailsComponent implements OnInit, OnDestroy, AfterViewInit
 
     this.setOfferingTerms(offer?.productOfferingTerm);
 
-    if ((this.prodSpec as any)?.productSpecCharacteristic) {
-      this.prodChars = (this.prodSpec as any).productSpecCharacteristic.filter((char: any) =>
-        !char.name?.startsWith('Compliance:') && !char.name?.endsWith(' - enabled')
-      );
-    }
+    this.prepareConfigurationOptions();
 
     this.parseComplianceInfo(this.prodSpec);
 

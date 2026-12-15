@@ -1,6 +1,6 @@
 <div class="bg-secondary-50 dark:bg-secondary-200 dark:text-white">
   <div id="chips" class="flex justify-center items-center	min-h-[58px] p-2">
-    <span class="mr-4 ml-2 min-w-fit"><fa-icon [icon]="faFilterList" class="mr-2"></fa-icon>{{ 'CATEGORIES_FILTER._applied_filters' | translate }}</span>
+    <span class="mr-4 ml-2 min-w-fit"><app-icon name="filter" class="mr-2"></app-icon>{{ 'CATEGORIES_FILTER._applied_filters' | translate }}</span>
     <div class="overflow-x-auto max-h-[46px] inline-flex">
       @if(selected.length > 0){
         @for(category of selected; track category.id; let idx = $index) {
@@ -12,7 +12,7 @@
           <span [ngClass]="{
             'break-all': hasLongWord(category?.name, 20),
             'break-words': !hasLongWord(category?.name, 20)
-            }" class="line-clamp-1 min-w-fit text-wrap break-words"><fa-icon [icon]="faTag" class="mr-2"></fa-icon>{{category?.name}}</span>
+            }" class="line-clamp-1 min-w-fit text-wrap break-words"><app-icon name="tag" class="mr-2"></app-icon>{{category?.name}}</span>
           <button type="button" (click)="notifyDismiss(category)"
           class="inline-flex items-center p-1 ms-2 text-sm text-primary-100 dark:text-secondary-50 bg-transparent rounded-sm hover:bg-primary-100 hover:text-secondary-50 dark:hover:bg-primary-50 dark:hover:text-primary-100" [attr.data-dismiss-target]="'#badge-dismiss-'+idx" aria-label="Remove">
           <svg class="w-2 h-2" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 14 14">

@@ -94,6 +94,12 @@ export class ServiceSpecServiceService {
     return this.http.post<any>(url, body);
   }
 
+  /** Permanently deletes a service spec; the backend only allows it for drafts (Active). */
+  deleteServSpec(id: string) {
+    const url = `${ServiceSpecServiceService.BASE_URL}${ServiceSpecServiceService.SERVICE}${ServiceSpecServiceService.API_SERVICE_SPEC}/${id}`;
+    return this.http.delete<void>(url);
+  }
+
   updateServSpec(body:any,id:any){
     let url = `${ServiceSpecServiceService.BASE_URL}${ServiceSpecServiceService.SERVICE}${ServiceSpecServiceService.API_SERVICE_SPEC}/${id}`;
     return this.http.patch<any>(url, body);

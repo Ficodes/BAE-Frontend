@@ -62,7 +62,7 @@
               (click)="onCategoryClick(category)"
               class="flex h-[72px] items-center gap-3 rounded-2xl border border-transparent bg-white px-6 text-left shadow-[0_0_16px_rgba(45,88,167,0.24)] transition hover:border-[#2D58A7] hover:shadow-[0_0_22px_rgba(45,88,167,0.35)]"
             >
-              <fa-icon [icon]="iconForCategory(category.name)" class="text-[20px] text-[#2D58A7]"></fa-icon>
+              <app-icon [name]="iconForCategory(category.name)" class="text-[20px] text-[#2D58A7]"></app-icon>
               <span class="text-[15px] font-semibold text-[#0b1220] sm:text-[16px]">{{ category.name }}</span>
             </button>
           }
@@ -72,7 +72,7 @@
             class="flex h-[72px] items-center gap-2 px-4 text-[15px] font-semibold text-[#526179] transition hover:text-[#1f4fbf] sm:text-[16px]"
           >
             <span>{{ 'BROWSE.showAll' | translate }}</span>
-            <fa-icon [icon]="faArrowRight"></fa-icon>
+            <app-icon name="arrow-right"></app-icon>
           </button>
         </div>
       }
@@ -105,7 +105,7 @@
                 class="popular-arrow popular-arrow-left"
                 aria-label="Previous"
               >
-                <fa-icon [icon]="faChevronLeft"></fa-icon>
+                <app-icon name="chevron-left"></app-icon>
               </button>
             }
 
@@ -131,7 +131,7 @@
                           class="mt-auto inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg border border-[#2058a7] px-6 py-3 text-[14px] font-semibold text-[#2058a7] transition-colors hover:bg-[#f2f5fb]"
                         >
                           <span>{{ 'BROWSE.viewService' | translate }}</span>
-                          <fa-icon [icon]="faArrowRight"></fa-icon>
+                          <app-icon name="arrow-right"></app-icon>
                         </button>
                       </div>
                     </div>
@@ -147,7 +147,7 @@
                 class="popular-arrow popular-arrow-right"
                 aria-label="Next"
               >
-                <fa-icon [icon]="faChevronRight"></fa-icon>
+                <app-icon name="chevron-right"></app-icon>
               </button>
             }
           </div>

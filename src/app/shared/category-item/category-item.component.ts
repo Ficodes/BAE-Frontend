@@ -1,6 +1,4 @@
 import {Component, EventEmitter, Input, OnInit, Output, ChangeDetectorRef, OnDestroy} from '@angular/core';
-import {faCircleCheck} from "@fortawesome/pro-solid-svg-icons";
-import {faCircle} from "@fortawesome/pro-regular-svg-icons";
 import {Category} from "../../models/interfaces";
 import {Subject} from "rxjs";
 import {EventMessageService} from "../../services/event-message.service";
@@ -14,8 +12,6 @@ import { takeUntil } from 'rxjs/operators';
 })
 export class CategoryItemComponent implements OnInit, OnDestroy {
 
-  protected readonly faCircleCheck = faCircleCheck;
-  protected readonly faCircle = faCircle;
   checked: boolean = false;
   option: String | undefined;
   checkedCategories: any[] = [];

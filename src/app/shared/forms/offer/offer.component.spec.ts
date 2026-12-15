@@ -9,6 +9,8 @@ import { OfferComponent } from './offer.component';
 import { availableFilters, searchCategoriesConfig } from 'src/app/data/availableFilters';
 import { ThemeService } from 'src/app/services/theme.service';
 import { AttachmentServiceService } from 'src/app/services/attachment-service.service';
+import { UsageServiceService } from 'src/app/services/usage-service.service';
+import { ProductSpecServiceService } from 'src/app/services/product-spec-service.service';
 import { environment } from 'src/environments/environment';
 
 describe('OfferComponent', () => {
@@ -65,13 +67,15 @@ describe('OfferComponent', () => {
       offerFormPlacement: 'generalInfo'
     };
 
-    expect(component.canNavigate(1)).toBeFalse();
+    expect(component.validateCurrentStep()).toBeFalse();
+    component.goToStep(1);
+    expect(component.currentStep).toBe(0);
 
     component.productOfferForm.get('generalInfo')?.patchValue({ name: 'Offer name' });
     component.productOfferForm.patchValue({ prodSpec: { id: 'prod-spec-1' } });
     component.selectedGeneralInfoCategoryFilterOptionId = 'filter-option-1';
 
-    expect(component.canNavigate(1)).toBeTrue();
+    expect(component.validateCurrentStep()).toBeTrue();
   });
 
   it('should expose category help only when configured by the active theme', () => {
@@ -141,13 +145,13 @@ describe('OfferComponent', () => {
     component.productOfferForm.get('generalInfo')?.patchValue({ name: 'Offer name' });
     component.productOfferForm.patchValue({ prodSpec: { id: 'prod-spec-1' } });
 
-    expect(component.canNavigate(1)).toBeFalse();
+    expect(component.validateCurrentStep()).toBeFalse();
     expect(component.canSaveDraftOffer()).toBeFalse();
 
     component.productOfferForm.patchValue({ catalogue: { id: 'catalogue-1' } });
     component.selectedCatalogId = 'catalogue-1';
 
-    expect(component.canNavigate(1)).toBeTrue();
+    expect(component.validateCurrentStep()).toBeTrue();
     expect(component.canSaveDraftOffer()).toBeTrue();
   });
 
@@ -228,6 +232,37 @@ describe('OfferComponent', () => {
     expect(getProductSpecSpy).not.toHaveBeenCalled();
   });
 
+  it('should offer product specification creation even for an empty list and refresh the list on return', async () => {
+    spyOnProperty(document, 'visibilityState').and.returnValue('visible');
+    component.partyId = 'seller-1';
+    component.generalInfoFormGroup.patchValue({ name: 'Unfinished offering' });
+    const getSpecs = spyOn(TestBed.inject(ProductSpecServiceService), 'getProdSpecByUser')
+      .and.resolveTo([]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const trigger: HTMLElement = fixture.nativeElement.querySelector('[data-cy="prodSpecTrigger"]');
+    trigger.click();
+    const picker = trigger.closest('details')!;
+    const link = picker.querySelector('a')!;
+    expect(link.pathname + link.search).toBe('/my-offerings?section=productspec');
+    expect(link.target).toBe('_blank');
+    expect(link.parentElement!.lastElementChild).toBe(link);
+    expect(link.getBoundingClientRect().height).toBeGreaterThan(0);
+    expect(picker.querySelector('select')!.options.length).toBe(1);
+    getSpecs.calls.reset();
+    getSpecs.and.resolveTo([{ id: 'spec-1', name: 'New specification' }]);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(getSpecs).toHaveBeenCalledOnceWith(0, ['Launched'], 'seller-1');
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('#prodSpecSelect');
+    expect(Array.from(select.options).map(option => option.value)).toEqual(['', 'spec-1']);
+    expect(component.selectedProdSpecId).toBe('');
+    expect(component.generalInfoFormGroup.get('name')?.value).toBe('Unfinished offering');
+  });
+
   it('should disable and ignore product specification changes when updating an offer', async () => {
     spyOn<any>(component, 'loadUsageSpecs').and.resolveTo();
     spyOn(component, 'loadAvailableProdSpecs').and.resolveTo();
@@ -257,6 +292,9 @@ describe('OfferComponent', () => {
     const select: HTMLSelectElement = fixture.nativeElement.querySelector('#prodSpecSelect');
     expect(select).not.toBeNull();
     expect(select.disabled).toBeTrue();
+    const picker = select.closest('details')!;
+    picker.querySelector('summary')!.click();
+    expect(picker.querySelector('a')!.getBoundingClientRect().height).toBeGreaterThan(0);
     expect(fixture.nativeElement.querySelector('[data-cy="productSpecUpdateLocked"]')).not.toBeNull();
 
     select.value = 'prod-spec-2';
@@ -302,14 +340,14 @@ describe('OfferComponent', () => {
       pricePlans: []
     });
 
-    await component.saveOfferInfo();
+    await (component as any).saveOffer(() => {});
 
     expect(postSpy).toHaveBeenCalled();
     expect(postSpy.calls.mostRecent().args[1]).toBe('selected-catalogue');
   });
 
   it('should keep the leave modal open when save draft is requested without mandatory fields', async () => {
-    const saveDraftSpy = spyOn(component, 'saveDraftOffer');
+    const saveDraftSpy = spyOn(component as any, 'saveOffer');
     const goBackSpy = spyOn(component, 'goBack');
     component.showLeaveModal = true;
 
@@ -321,7 +359,7 @@ describe('OfferComponent', () => {
   });
 
   it('should discard draft changes without saving them', () => {
-    const saveDraftSpy = spyOn(component, 'saveDraftOffer');
+    const saveDraftSpy = spyOn(component as any, 'saveOffer');
     const goBackSpy = spyOn(component, 'goBack');
     component.showLeaveModal = true;
 
@@ -347,7 +385,7 @@ describe('OfferComponent', () => {
       file: new File(['terms'], 'terms.pdf', { type: 'application/pdf' })
     } as any];
 
-    await component.saveDraftOffer();
+    await (component as any).saveOffer(() => {});
 
     expect(uploadSpy).toHaveBeenCalled();
     const offerPayload = postSpy.calls.mostRecent().args[0] as any;
@@ -374,7 +412,7 @@ describe('OfferComponent', () => {
     });
     component.productOfferForm.get('procurementMode')?.patchValue({ mode: 'automatic' });
 
-    await component.saveDraftOffer();
+    await (component as any).saveOffer(() => {});
 
     expect(postPriceSpy).toHaveBeenCalledTimes(1);
     const offerPayload = postOfferSpy.calls.mostRecent().args[0] as any;
@@ -393,7 +431,7 @@ describe('OfferComponent', () => {
     component.productOfferForm.get('generalInfo')?.patchValue({ name: 'Offer name' });
     component.productOfferForm.patchValue({ prodSpec: { id: 'prod-spec-1' } });
 
-    await component.saveDraftOffer();
+    await (component as any).saveOffer(() => {});
 
     const terms = (postOfferSpy.calls.mostRecent().args[0] as any).productOfferingTerm;
     expect(terms.some((term: any) => term.name === 'License')).toBeFalse();
@@ -432,8 +470,9 @@ describe('OfferComponent', () => {
       pricePlans: [{ id: 'temp-id:1', name: 'Tailored plan', priceType: 'custom', priceComponents: [] }]
     });
 
-    await expectAsync(component.saveDraftOffer()).toBeRejected();
-    await component.saveDraftOffer();
+    await (component as any).saveOffer(() => {});
+    expect(component.showError).toBeTrue();
+    await (component as any).saveOffer(() => {});
 
     expect(postPriceSpy).toHaveBeenCalledTimes(1);
     expect((postOfferSpy.calls.mostRecent().args[0] as any).productOfferingPrice)
@@ -713,12 +752,13 @@ describe('OfferComponent', () => {
       const postSpy = spyOn(api, 'postOfferingPrice');
       const discountRef = { id: 'discount-1', relationshipType: 'discount' };
 
-      await (component as any).updateCurrentFormPricePlan({
+      await (component as any).persistPricePlan({
         id: 'plan-1', name: 'Plan', constraintPriceId: 'constraint-1',
         forbiddenCharacteristic: [],
         popRelationship: [{ id: 'constraint-1', relationshipType: 'constraint' }, discountRef],
-        productProfile: { selectedValues: [profileValues[0]] }
-      }, []);
+        productProfile: { selectedValues: [profileValues[0]] },
+        priceComponents: []
+      });
 
       expect(postSpy).not.toHaveBeenCalled();
       expect(updateSpy).toHaveBeenCalledTimes(1);
@@ -912,6 +952,53 @@ describe('OfferComponent', () => {
     expect(component.getConfigProfileSelectedValue(0)).toBe(5);
     expect(component.getConfigProfileRangeDisplayValue(0)).toBe('5 GB');
   });
+
+  for (const fieldId of ['pcMetric', 'tierMetric']) {
+    it(`should keep the management link last in ${fieldId} and refresh metrics without resetting the price`, async () => {
+      spyOn(component, 'ngOnInit').and.resolveTo();
+      spyOnProperty(document, 'visibilityState').and.returnValue('visible');
+      component.partyId = 'seller-1';
+      component.showPriceComponentModal = true;
+      if (fieldId === 'tierMetric') {
+        component.pricePlanFormType = 'flex';
+        component.productOfferForm.patchValue({ prodSpec: { productSpecCharacteristic: [{
+          id: 'range', name: 'Storage', productSpecCharacteristicValue: [{ valueFrom: 1, valueTo: 10 }]
+        }] } });
+        component.priceComponentForm.patchValue({ configOption: 'range' });
+        component.addTier();
+      }
+      const form = fieldId === 'tierMetric' ? component.tierForm : component.priceComponentForm;
+      form.patchValue({ name: 'Usage charge', priceType: 'usage' });
+      fixture.detectChanges();
+
+      const trigger: HTMLElement = fixture.nativeElement.querySelector('#' + fieldId);
+      trigger.click();
+      const picker = trigger.closest('details')!;
+      const link = picker.querySelector('a')!;
+      expect(link.pathname + link.search).toBe('/my-offerings?section=usagespec');
+      expect(link.target).toBe('_blank');
+      expect(link.parentElement!.lastElementChild).toBe(link);
+      expect(link.getBoundingClientRect().height).toBeGreaterThan(0);
+
+      form.patchValue({ usageSpecId: 'spec-1', usageUnit: 'calls' });
+      const prior = form.getRawValue();
+      const getSpecs = spyOn(TestBed.inject(UsageServiceService), 'getUsageSpecsByStatus').and.resolveTo([
+        { id: 'spec-1', name: 'Requests', specCharacteristic: [{ name: 'calls' }, { name: 'minutes' }] }
+      ]);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(getSpecs).toHaveBeenCalledOnceWith(['Launched'], 'seller-1');
+      expect(form.getRawValue()).toEqual(prior);
+      const choice = picker.querySelector<HTMLInputElement>('input[value="minutes"]')!;
+      const optionText = choice.closest('label')!.querySelector('span')!;
+      optionText.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      await fixture.whenStable();
+      expect(form.get('usageUnit')?.value).toBe('minutes');
+      expect(form.dirty).toBeTrue();
+      expect(picker.open).toBeFalse();
+    });
+  }
 
   it('should allow saving a flex price component without a configuration option', () => {
     component.pricePlanFormType = 'flex';
@@ -1318,6 +1405,8 @@ describe('OfferComponent', () => {
           };
 
           await component.loadOfferData();
+          component.productOfferForm.patchValue({ prodSpec: { id: 'prod-spec-1' } });
+          (component as any).rememberSavedState();
 
           if (section === 'generalInfo') {
             component.generalInfoFormGroup.patchValue({ name: 'Updated offer' });
@@ -1330,14 +1419,18 @@ describe('OfferComponent', () => {
             component.saveTailoredPricePlan();
           }
 
-          await component.updateOffer();
+          await (component as any).saveOffer(() => {});
 
-          expect(priceUpdateSpy).toHaveBeenCalledTimes(1);
-          const pricePayload = priceUpdateSpy.calls.mostRecent().args[0] as any;
-          expect(pricePayload.isBundle).toBe(isBundle);
-          expect(pricePayload.bundledPopRelationship).toEqual(isBundle ? [] : undefined);
-          expect(offerUpdateSpy).toHaveBeenCalledTimes(1);
-          const offerPayload = offerUpdateSpy.calls.mostRecent().args[0] as any;
+          // Only a changed plan is stored again
+          expect(priceUpdateSpy).toHaveBeenCalledTimes(section === 'pricePlans' ? 1 : 0);
+          const pricePayload = priceUpdateSpy.calls.mostRecent()?.args[0] as any;
+          if (section === 'pricePlans') {
+            expect(pricePayload.isBundle).toBe(isBundle);
+            expect(pricePayload.bundledPopRelationship).toEqual(isBundle ? [] : undefined);
+          }
+          // The offer itself is only PATCHed when its own data changed
+          expect(offerUpdateSpy).toHaveBeenCalledTimes(section === 'pricePlans' ? 0 : 1);
+          const offerPayload = offerUpdateSpy.calls.mostRecent()?.args[0] as any;
           if (section === 'generalInfo') {
             expect(offerPayload.name).toBe('Updated offer');
           } else if (section === 'procurementMode') {
@@ -1351,23 +1444,6 @@ describe('OfferComponent', () => {
         });
       }
 
-      it(`should retain the original isBundle=${isBundle} in price plan change events`, async () => {
-        const api = (component as any).api;
-        const updateSpy = spyOn(api, 'updateOfferingPrice').and.returnValue(of({ id: 'plan-1' }));
-        const components = [{ id: 'component-1', href: 'component-1' }];
-
-        await component.updatePricePlan({
-          id: 'plan-1',
-          oldValue: { isBundle },
-          newValue: { name: 'Updated plan', description: 'Updated description', isBundle: !isBundle }
-        }, components, ['description']);
-
-        expect(updateSpy).toHaveBeenCalledTimes(1);
-        const payload = updateSpy.calls.mostRecent().args[0] as any;
-        expect(payload.isBundle).toBe(isBundle);
-        expect(payload.bundledPopRelationship).toEqual(isBundle ? components : undefined);
-        expect(payload.description).toBe('Updated description');
-      });
     }
   });
 
@@ -1391,7 +1467,7 @@ describe('OfferComponent', () => {
       of({ id: 'created-tier', href: 'created-tier', name: 'Large storage' })
     );
 
-    const refs = await (component as any).persistCurrentFormPricePlans([
+    component.productOfferForm.patchValue({ pricePlans: [
       {
         id: 'plan-1',
         name: 'Flex plan',
@@ -1428,7 +1504,8 @@ describe('OfferComponent', () => {
           }
         ]
       }
-    ], true);
+    ] });
+    const refs = await (component as any).syncPricePlans();
 
     expect(refs).toEqual([{ id: 'plan-1', href: 'plan-1' }]);
     expect(postSpy).toHaveBeenCalledTimes(1);
@@ -1495,14 +1572,15 @@ describe('OfferComponent', () => {
       }
     });
 
-    await (component as any).persistCurrentFormPricePlans([{
+    component.productOfferForm.patchValue({ pricePlans: [{
       name: 'Standard plan',
       lifecycleStatus: 'Active',
       productProfile: {
         selectedValues: [{ id: 'char-range', name: 'Storage', selectedValue: 30 }]
       },
       priceComponents: []
-    }], false);
+    }] });
+    await (component as any).syncPricePlans();
 
     expect(postSpy).toHaveBeenCalledWith(jasmine.objectContaining({
       prodSpecCharValueUse: [jasmine.objectContaining({
@@ -1576,7 +1654,7 @@ describe('OfferComponent', () => {
       of({ id: 'created-component', href: 'created-component', name: 'New setup fee' })
     );
 
-    const refs = await (component as any).persistCurrentFormPricePlans([
+    component.productOfferForm.patchValue({ pricePlans: [
       {
         id: 'plan-1',
         name: 'Flex plan',
@@ -1601,7 +1679,8 @@ describe('OfferComponent', () => {
           }
         ]
       }
-    ], true);
+    ] });
+    const refs = await (component as any).syncPricePlans();
 
     expect(refs).toEqual([{ id: 'plan-1', href: 'plan-1' }]);
     expect(postSpy).toHaveBeenCalledTimes(1);
@@ -1647,10 +1726,18 @@ describe('OfferComponent', () => {
     }));
   });
 
-  it('should allow the free price tier without price plans', () => {
+  it('should offer only quoted and online pricing for a new offer and require a selection', () => {
     component.currentStep = 3;
-    component.selectedPriceTier = 'free';
+    expect(component.availablePriceTiers.map(tier => tier.id)).toEqual(['tailored', 'online']);
+    expect(component.validateCurrentStep()).toBeFalse();
+    expect(component.completedStep(3)).toBeFalse();
+  });
 
+  it('should preserve an existing offer without price plans when updating it', async () => {
+    component.formType = 'update';
+    component.offer = { productOfferingPrice: [] };
+    await component.loadOfferData();
+    component.currentStep = 3;
     expect(component.validateCurrentStep()).toBeTrue();
     expect(component.completedStep(3)).toBeTrue();
   });
@@ -1763,7 +1850,7 @@ describe('OfferComponent', () => {
     expect(component.availableRootCategories).toEqual([{ id: 'compute', name: 'Compute' }]);
   });
 
-  for (const editSource of ['unchanged', 'form', 'change events']) {
+  for (const editSource of ['unchanged', 'form']) {
     it(`should patch only the first license and procurement terms, ignoring case (${editSource})`, async () => {
       const api = (component as any).api;
       const updateSpy = spyOn(api, 'updateProductOffering').and.returnValue(of({ id: 'offer-1' }));
@@ -1799,20 +1886,11 @@ describe('OfferComponent', () => {
       if (editSource === 'form') {
         component.productOfferForm.get('license')?.patchValue({ description: licenseDescription });
         component.productOfferForm.get('procurementMode')?.patchValue({ mode: procurementMode });
-      } else if (editSource === 'change events') {
-        component.handleSubformChange({
-          subformType: 'license', isDirty: true, dirtyFields: ['description'],
-          originalValue: { description: firstLicense.description },
-          currentValue: { description: licenseDescription }
-        });
-        component.handleSubformChange({
-          subformType: 'procurement', isDirty: true, dirtyFields: ['id'],
-          originalValue: { id: firstProcurement.description },
-          currentValue: { id: procurementMode }
-        });
       }
+      component.generalInfoFormGroup.patchValue({ name: 'Offer' });
+      component.productOfferForm.patchValue({ prodSpec: { id: 'prod-spec-1' } });
 
-      await component.updateOffer();
+      await (component as any).saveOffer(() => {});
 
       expect(updateSpy).toHaveBeenCalledTimes(1);
       const terms = (updateSpy.calls.mostRecent().args[0] as any).productOfferingTerm;
@@ -1835,11 +1913,14 @@ describe('OfferComponent', () => {
     const updateSpy = spyOn(api, 'updateProductOffering').and.returnValue(of({ id: 'offer-1' }));
     spyOn(component, 'goBack');
     const unrelated = { name: 'Other', description: 'Keep me' };
+    component.formType = 'update';
     component.offer = { id: 'offer-1', productOfferingPrice: [], productOfferingTerm: [unrelated] };
+    component.generalInfoFormGroup.patchValue({ name: 'Offer' });
+    component.productOfferForm.patchValue({ prodSpec: { id: 'prod-spec-1' } });
     component.productOfferForm.get('license')?.patchValue({ description: 'New license' });
     component.productOfferForm.get('procurementMode')?.patchValue({ mode: 'manual' });
 
-    await component.updateOffer();
+    await (component as any).saveOffer(() => {});
 
     const terms = (updateSpy.calls.mostRecent().args[0] as any).productOfferingTerm;
     expect(terms).toEqual([
@@ -1870,13 +1951,14 @@ describe('OfferComponent', () => {
       version: '1.0',
       status: 'Active'
     });
+    component.productOfferForm.patchValue({ prodSpec: { id: 'prod-spec-1' } });
     component.productOfferForm.get('license')?.patchValue({ description: 'Updated license' });
     component.tcAttachments = [
       { name: 'existing-terms.pdf', url: 'https://files.example/existing-terms.pdf' } as any,
       { name: 'new-terms.pdf', file: new File(['terms'], 'new-terms.pdf', { type: 'application/pdf' }) } as any
     ];
 
-    await component.updateOffer();
+    await (component as any).saveOffer(() => {});
 
     expect(uploadSpy).toHaveBeenCalledTimes(1);
     const offerPayload = updateSpy.calls.mostRecent().args[0] as any;
@@ -1890,17 +1972,19 @@ describe('OfferComponent', () => {
   });
 
   it('should not submit an incomplete offer', () => {
-    const createSpy = spyOn(component, 'createOffer');
+    const saveSpy = spyOn(component as any, 'saveOffer');
+    const publishRequestedSpy = spyOn(component.publishRequested, 'emit');
     component.currentStep = 4;
 
     component.submitForm();
 
-    expect(createSpy).not.toHaveBeenCalled();
+    expect(saveSpy).not.toHaveBeenCalled();
+    expect(publishRequestedSpy).not.toHaveBeenCalled();
     expect(component.currentStep).toBe(0);
   });
 
-  it('should preview a complete offer and submit only after confirmation', () => {
-    const createSpy = spyOn(component, 'createOffer');
+  it('should preview a complete offer and save it only from the preview', async () => {
+    const createSpy = spyOn(component as any, 'saveOffer');
     const publishRequestedSpy = spyOn(component.publishRequested, 'emit');
     component.generalInfoCategoryFilter = {
       name: 'businessDomain',
@@ -1913,7 +1997,8 @@ describe('OfferComponent', () => {
     component.productOfferForm.patchValue({ prodSpec: { id: 'prod-spec-1' } });
     component.selectedGeneralInfoCategoryFilterOptionId = 'filter-option-1';
     component.selectedRootCategoryId = 'category-1';
-    component.selectedPriceTier = 'free';
+    component.selectPriceTier('tailored');
+    component.productOfferForm.patchValue({ pricePlans: [{ id: 'plan-1', priceType: 'custom' }] });
 
     component.submitForm();
 
@@ -1923,7 +2008,7 @@ describe('OfferComponent', () => {
     }));
     expect(createSpy).not.toHaveBeenCalled();
 
-    component.confirmPublish();
+    await component.saveFromPreview(false);
 
     expect(createSpy).toHaveBeenCalledTimes(1);
   });
@@ -1978,7 +2063,7 @@ describe('OfferComponent', () => {
     });
 
     it('should not offer the tailored price tier', () => {
-      expect(component.availablePriceTiers.map(tier => tier.id)).toEqual(['free', 'online']);
+      expect(component.availablePriceTiers.map(tier => tier.id)).toEqual(['online']);
     });
 
     it('should require a customer before leaving the party info step', async () => {
@@ -1986,21 +2071,24 @@ describe('OfferComponent', () => {
       spyOn(api, 'getProductSpecification').and.returnValue(Promise.resolve({ id: 'prod-spec-1' }));
       await component.ngOnInit();
 
-      expect(component.canNavigate(1)).toBeFalse();
+      expect(component.validateCurrentStep()).toBeFalse();
 
       component.productOfferForm.patchValue({ partyInfo: { id: 'urn:organization:buyer', tradingName: 'Buyer Inc' } });
 
-      expect(component.canNavigate(1)).toBeTrue();
+      expect(component.validateCurrentStep()).toBeTrue();
+      component.saveAndContinue();
+      expect(component.currentStep).toBe(1);
     });
 
     it('should create the offer directly on finish, without the publish preview', async () => {
       const api = (component as any).api;
       spyOn(api, 'getProductSpecification').and.returnValue(Promise.resolve({ id: 'prod-spec-1' }));
       await component.ngOnInit();
-      const createSpy = spyOn(component, 'createOffer');
+      const createSpy = spyOn(component as any, 'saveCustomOffer');
       const publishRequestedSpy = spyOn(component.publishRequested, 'emit');
       component.productOfferForm.patchValue({ partyInfo: { id: 'urn:organization:buyer', tradingName: 'Buyer Inc' } });
-      component.selectedPriceTier = 'free';
+      component.selectPriceTier('online');
+      component.productOfferForm.patchValue({ pricePlans: [{ id: 'plan-1', paymentOnline: true }] });
 
       component.submitForm();
 
@@ -2013,13 +2101,14 @@ describe('OfferComponent', () => {
       spyOn(api, 'getProductSpecification').and.returnValue(Promise.resolve({ id: 'prod-spec-1', href: 'prod-spec-1' }));
       await component.ngOnInit();
       const postSpy = spyOn(api, 'postProductOffering').and.returnValue(of({ id: 'urn:offer:custom' }));
+      spyOn(api, 'updateOfferingPrice').and.returnValue(of({ id: 'urn:pop:new-plan' }));
       const goBackSpy = spyOn(component, 'goBack');
       component.productOfferForm.patchValue({
         partyInfo: { id: 'urn:organization:buyer', tradingName: 'Buyer Inc' },
         pricePlans: [{ id: 'urn:pop:new-plan' }]
       });
 
-      await component.saveOfferInfo();
+      await (component as any).saveCustomOffer();
 
       expect(postSpy).toHaveBeenCalledTimes(1);
       const [offer, catalogueId] = postSpy.calls.mostRecent().args as [any, any];
@@ -2039,6 +2128,475 @@ describe('OfferComponent', () => {
         { name: 'procurement', description: 'automatic' }
       ]));
       expect(goBackSpy).toHaveBeenCalled();
+    });
+  });
+
+  describe('step by step saving', () => {
+    let api: any;
+    let eventMessage: any;
+    let originalLaunchValidation: boolean;
+    const settle = () => new Promise(resolve => setTimeout(resolve));
+
+    beforeEach(() => {
+      api = (component as any).api;
+      eventMessage = (component as any).eventMessage;
+      component.autoCatalogue = { id: 'catalogue-1' };
+      originalLaunchValidation = environment.LAUNCH_VALIDATION_ENABLED;
+      environment.LAUNCH_VALIDATION_ENABLED = false;
+    });
+
+    afterEach(() => {
+      environment.LAUNCH_VALIDATION_ENABLED = originalLaunchValidation;
+    });
+
+    function fillGeneralInfo(): void {
+      component.productOfferForm.get('generalInfo')?.patchValue({ name: 'Offer name', version: '1.0' });
+      component.productOfferForm.patchValue({ prodSpec: { id: 'prod-spec-1' } });
+    }
+
+    function fillRest(): void {
+      component.selectedRootCategoryId = 'cat-1';
+      component.productOfferForm.patchValue({ category: [{ id: 'cat-1' }] });
+      // A quoted plan that is already stored, so it is not saved again.
+      const plan = { id: 'urn:ngsi-ld:product-offering-price:plan-1', name: 'Quote', priceType: 'custom', isBundle: false, priceComponents: [] };
+      component.selectedPriceTier = 'tailored';
+      component.productOfferForm.patchValue({ pricePlans: [plan] });
+      (component as any).rememberSavedPlan(plan);
+    }
+
+    /** An offer created earlier in this session. */
+    function persisted(extra: any = {}): void {
+      fillGeneralInfo();
+      component.createdOfferId = 'offer-1';
+      (component as any).savedOffer = { id: 'offer-1', lifecycleStatus: 'Active', productOfferingTerm: [], ...extra };
+      (component as any).rememberSavedState();
+    }
+
+    function echoPatch(): jasmine.Spy {
+      return spyOn(api, 'updateProductOffering').and.callFake((body: any) =>
+        of({ id: 'offer-1', lifecycleStatus: 'Active', ...body }));
+    }
+
+    it('should create the offer when saving general info and patch it on later steps', async () => {
+      const post = spyOn(api, 'postProductOffering').and.callFake((body: any) => of({ ...body, id: 'offer-1' }));
+      const patch = echoPatch();
+      const stats = spyOn(eventMessage, 'emitProviderStatsTransition');
+      fillGeneralInfo();
+      expect(component.stepRequiresSave()).toBeTrue();
+
+      component.saveAndContinue();
+      await settle();
+
+      expect(post).toHaveBeenCalledTimes(1);
+      const [created, catalogueId] = post.calls.mostRecent().args as [any, any];
+      expect(catalogueId).toBe('catalogue-1');
+      expect(created).toEqual(jasmine.objectContaining({
+        name: 'Offer name', lifecycleStatus: 'Active', productSpecification: { id: 'prod-spec-1', href: 'prod-spec-1' }
+      }));
+      expect(stats).toHaveBeenCalledOnceWith({ entity: 'productOffering', previousLifecycleStatus: null, nextLifecycleStatus: 'Active' });
+      expect(component.offerId).toBe('offer-1');
+      expect(component.identityLocked).toBeTrue();
+      expect(component.currentStep).toBe(1);
+
+      component.selectedRootCategoryId = 'cat-1';
+      component.productOfferForm.patchValue({ category: [{ id: 'cat-1' }, { id: 'cat-1' }] });
+      component.saveAndContinue();
+      await settle();
+
+      expect(patch).toHaveBeenCalledTimes(1);
+      const [body, offerId] = patch.calls.mostRecent().args as [any, any];
+      expect(offerId).toBe('offer-1');
+      expect(body.category).toEqual([{ id: 'cat-1', href: 'cat-1' }]);
+      for (const field of ['id', 'href', 'lastUpdate', 'relatedParty', 'lifecycleStatus', 'productSpecification', 'validFor']) {
+        expect(body[field]).withContext(field).toBeUndefined();
+      }
+      expect(component.currentStep).toBe(2);
+
+      // Nothing changed on the terms step: no request
+      component.saveAndContinue();
+      await settle();
+      expect(patch).toHaveBeenCalledTimes(1);
+      expect(component.currentStep).toBe(3);
+    });
+
+    it('should store each price plan once and only update the plans that changed', async () => {
+      persisted();
+      const patch = echoPatch();
+      let created = 0;
+      const postPrice = spyOn(api, 'postOfferingPrice').and.callFake(() => of({ id: `price-${++created}` }));
+      const updatePrice = spyOn(api, 'updateOfferingPrice').and.callFake((_body: any, id: string) => of({ id }));
+      component.productOfferForm.patchValue({
+        pricePlans: [{ id: 'temp-id:1', name: 'Tailored', priceType: 'custom', lifecycleStatus: 'Active', priceComponents: [] }]
+      });
+
+      await (component as any).saveOffer(() => {});
+
+      expect(postPrice).toHaveBeenCalledTimes(1);
+      expect(component.productOfferForm.get('pricePlans')?.value[0].id).toBe('price-1');
+      expect((patch.calls.mostRecent().args[0] as any).productOfferingPrice).toEqual([{ id: 'price-1', href: 'price-1' }]);
+
+      await (component as any).saveOffer(() => {});
+      expect(postPrice).toHaveBeenCalledTimes(1);
+      expect(updatePrice).not.toHaveBeenCalled();
+      expect(patch).toHaveBeenCalledTimes(1);
+
+      const plan = component.productOfferForm.get('pricePlans')?.value[0];
+      component.startEditTailoredPricePlan(plan);
+      component.tailoredPricePlanForm.patchValue({ description: 'Changed' });
+      component.saveTailoredPricePlan();
+      await (component as any).saveOffer(() => {});
+
+      expect(postPrice).toHaveBeenCalledTimes(1);
+      expect(updatePrice).toHaveBeenCalledOnceWith(jasmine.objectContaining({ description: 'Changed' }), 'price-1');
+      expect(patch).toHaveBeenCalledTimes(1);
+    });
+
+    it('should link the components added to a plan after it was first saved', async () => {
+      persisted();
+      echoPatch();
+      let created = 0;
+      const postPrice = spyOn(api, 'postOfferingPrice').and.callFake((body: any) =>
+        of({ id: `price-${++created}`, name: body.name }));
+      const updatePrice = spyOn(api, 'updateOfferingPrice').and.callFake((body: any, id: string) =>
+        of({ id, name: body.name }));
+      // A paid plan as savePaidPricePlan adds it: no isBundle field
+      component.productOfferForm.patchValue({ pricePlans: [{
+        id: 'temp-id:1', name: 'Paid', description: 'Plan', currency: 'EUR', priceType: 'one time',
+        paymentOnline: true, lifecycleStatus: 'Active', planSubType: 'flex',
+        productProfile: { selectedValues: [] }, forbiddenCharacteristic: [],
+        priceComponents: [{ id: 'temp-id:c1', name: 'Setup', price: 10, priceType: 'one time' }]
+      }] });
+
+      await (component as any).saveOffer(() => {});
+
+      expect(postPrice.calls.argsFor(1)[0]).toEqual(jasmine.objectContaining({
+        isBundle: true, bundledPopRelationship: [{ id: 'price-1', href: 'price-1', name: 'Setup' }]
+      }));
+      const stored = component.productOfferForm.get('pricePlans')?.value[0];
+      expect(stored.isBundle).toBeTrue();
+
+      // Edit the plan and add a second component, as savePaidPricePlan does
+      component.productOfferForm.patchValue({ pricePlans: [{
+        ...stored,
+        priceComponents: [...stored.priceComponents, { id: 'temp-id:c2', name: 'Monthly', price: 5, priceType: 'recurring', recurringPeriod: 'month' }]
+      }] });
+      await (component as any).saveOffer(() => {});
+
+      expect(postPrice).toHaveBeenCalledTimes(3);
+      expect(updatePrice).toHaveBeenCalledOnceWith(jasmine.objectContaining({
+        isBundle: true,
+        bundledPopRelationship: [
+          { id: 'price-1', href: 'price-1', name: 'Setup' },
+          { id: 'price-3', href: 'price-3', name: 'Monthly' }
+        ]
+      }), 'price-2');
+    });
+
+    it('should link the components of a plan without isBundle when it is updated', async () => {
+      const updatePrice = spyOn(api, 'updateOfferingPrice').and.callFake((_body: any, id: string) => of({ id }));
+
+      await (component as any).updateCurrentFormPricePlan(
+        { id: 'plan-1', name: 'Paid', paymentOnline: true },
+        [{ id: 'comp-1', href: 'comp-1', name: 'Fee' }],
+        []
+      );
+
+      expect(updatePrice).toHaveBeenCalledOnceWith(jasmine.objectContaining({
+        isBundle: true, bundledPopRelationship: [{ id: 'comp-1', href: 'comp-1', name: 'Fee' }]
+      }), 'plan-1');
+    });
+
+    it('should not store an untouched plan again after opening and saving it in the plan form', async () => {
+      persisted();
+      echoPatch();
+      let created = 0;
+      const postPrice = spyOn(api, 'postOfferingPrice').and.callFake((body: any) => of({ id: `price-${++created}`, name: body.name }));
+      const updatePrice = spyOn(api, 'updateOfferingPrice').and.callFake((body: any, id: string) => of({ id, name: body.name }));
+      component.productOfferForm.patchValue({ pricePlans: [{
+        id: 'temp-id:1', name: 'Paid', description: 'Plan', currency: 'EUR', priceType: 'one time',
+        paymentOnline: true, lifecycleStatus: 'Active', planSubType: 'flex',
+        productProfile: { selectedValues: [] }, forbiddenCharacteristic: [],
+        priceComponents: [{ id: 'temp-id:c1', name: 'Setup', price: 10, priceType: 'one time',
+          discountValue: 5, discountUnit: 'percentage', discountDuration: 1, discountDurationUnit: 'month' }]
+      }] });
+      await (component as any).saveOffer(() => {});
+      const createdCalls = postPrice.calls.count();
+
+      // Open the stored plan in the plan form and save it without changes
+      component.startEditPaidPricePlan(component.productOfferForm.get('pricePlans')?.value[0]);
+      component.savePaidPricePlan();
+      await (component as any).saveOffer(() => {});
+      expect(postPrice.calls.count()).toBe(createdCalls);
+      expect(updatePrice).not.toHaveBeenCalled();
+
+      // Add a component: only the new one is created and the plan updated
+      component.startEditPaidPricePlan(component.productOfferForm.get('pricePlans')?.value[0]);
+      component.paidPriceComponents = [...component.paidPriceComponents, { id: 'temp-id:c2', name: 'Monthly', price: 5, priceType: 'one time' }];
+      component.savePaidPricePlan();
+      await (component as any).saveOffer(() => {});
+
+      expect(postPrice.calls.count()).toBe(createdCalls + 1);
+      expect(updatePrice).toHaveBeenCalledTimes(1);
+      expect(updatePrice.calls.mostRecent().args[1]).toBe('price-3');
+    });
+
+    it('should not update the unchanged components of a changed plan', async () => {
+      const component1 = {
+        id: 'comp-1', name: 'Fee', price: 10, priceType: 'one time',
+        discountValue: 5, discountUnit: 'percentage', discountDuration: 1, discountDurationUnit: 'month'
+      };
+      const plan = { id: 'plan-1', name: 'Plan', isBundle: true, currency: 'EUR', paymentOnline: true, priceComponents: [component1] };
+      component.productOfferForm.patchValue({ pricePlans: [plan] });
+      (component as any).rememberSavedState();
+      const postPrice = spyOn(api, 'postOfferingPrice');
+      const updatePrice = spyOn(api, 'updateOfferingPrice').and.callFake((_body: any, id: string) => of({ id }));
+      component.productOfferForm.patchValue({ pricePlans: [{ ...plan, name: 'Renamed' }] });
+
+      await (component as any).syncPricePlans();
+
+      // Updating the component would create a new discount
+      expect(postPrice).not.toHaveBeenCalled();
+      expect(updatePrice).toHaveBeenCalledOnceWith(jasmine.objectContaining({
+        name: 'Renamed', bundledPopRelationship: [{ id: 'comp-1', href: 'comp-1', name: 'Fee' }]
+      }), 'plan-1');
+    });
+
+    it('should keep the ids of the plans stored before a failure, so a retry does not store them again', async () => {
+      fillGeneralInfo();
+      const postPrice = spyOn(api, 'postOfferingPrice').and.returnValues(
+        of({ id: 'price-1' }), throwError(() => ({ status: 500 })), of({ id: 'price-2' })
+      );
+      const postOffer = spyOn(api, 'postProductOffering').and.callFake((body: any) => of({ ...body, id: 'offer-1' }));
+      component.productOfferForm.patchValue({
+        pricePlans: [
+          { id: 'temp-id:1', name: 'First', priceType: 'custom', priceComponents: [] },
+          { id: 'temp-id:2', name: 'Second', priceType: 'custom', priceComponents: [] }
+        ]
+      });
+
+      await (component as any).saveOffer(() => {});
+      expect(component.showError).toBeTrue();
+      expect(postOffer).not.toHaveBeenCalled();
+      expect(component.productOfferForm.get('pricePlans')?.value.map((plan: any) => plan.id)).toEqual(['price-1', 'temp-id:2']);
+
+      await (component as any).saveOffer(() => {});
+      expect(postPrice).toHaveBeenCalledTimes(3);
+      expect((postOffer.calls.mostRecent().args[0] as any).productOfferingPrice).toEqual([
+        { id: 'price-1', href: 'price-1' }, { id: 'price-2', href: 'price-2' }
+      ]);
+    });
+
+    it('should only reach steps already reached from the stepper while creating, without saving', () => {
+      const post = spyOn(api, 'postProductOffering');
+      fillGeneralInfo();
+      fillRest();
+
+      expect(component.canNavigate(1)).toBeFalse();
+      component.handleStepClick(2);
+      expect(component.currentStep).toBe(0);
+      expect(post).not.toHaveBeenCalled();
+
+      component.highestStep = 2;
+      component.handleStepClick(2);
+      expect(component.currentStep).toBe(2);
+      expect(post).not.toHaveBeenCalled();
+    });
+
+    it('should let the stepper jump to any valid step in edit mode, without saving', () => {
+      const patch = spyOn(api, 'updateProductOffering');
+      component.formType = 'update';
+      component.offer = { id: 'offer-1', productOfferingTerm: [] };
+      fillGeneralInfo();
+      fillRest();
+
+      component.handleStepClick(3);
+
+      expect(component.currentStep).toBe(3);
+      expect(patch).not.toHaveBeenCalled();
+    });
+
+    it('should leave without asking once everything has been saved', () => {
+      persisted();
+      const goBack = spyOn(component, 'goBack');
+
+      component.onBackClick();
+
+      expect(component.showLeaveModal).toBeFalse();
+      expect(goBack).toHaveBeenCalled();
+    });
+
+    it('should ask before leaving with unsaved changes and patch the offer when saving', async () => {
+      persisted();
+      const patch = echoPatch();
+      const toast = spyOn(eventMessage, 'emitSpecCreated');
+      const goBack = spyOn(component, 'goBack');
+      component.productOfferForm.get('generalInfo')?.patchValue({ name: 'Renamed' });
+
+      component.onBackClick();
+      expect(component.showLeaveModal).toBeTrue();
+      component.confirmLeave();
+      await settle();
+
+      expect(patch).toHaveBeenCalledOnceWith(jasmine.objectContaining({ name: 'Renamed' }), 'offer-1');
+      expect(toast).toHaveBeenCalledWith('CREATE_OFFER._draft_saved');
+      expect(goBack).toHaveBeenCalled();
+    });
+
+    it('should ignore product specification and catalog changes once the offer is stored', async () => {
+      persisted();
+      component.selectedProdSpecId = 'prod-spec-1';
+      component.selectedCatalogId = 'catalogue-1';
+      const specSelect = { value: 'prod-spec-2' } as HTMLSelectElement;
+      const catalogSelect = { value: 'catalogue-2' } as HTMLSelectElement;
+
+      await component.onProdSpecChange({ target: specSelect } as any);
+      component.onCatalogChange({ target: catalogSelect } as any);
+
+      expect(specSelect.value).toBe('prod-spec-1');
+      expect(catalogSelect.value).toBe('catalogue-1');
+      expect(component.productOfferForm.get('prodSpec')?.value.id).toBe('prod-spec-1');
+      expect(component.showProdSpecChangeModal).toBeFalse();
+    });
+
+    it('should warn that the product specification cannot change before the first save, and lock it after', () => {
+      fixture.detectChanges();
+      component.loadingProdSpecs = false;
+      fixture.detectChanges();
+      const root: HTMLElement = fixture.nativeElement;
+      expect(root.querySelector('[data-cy="productSpecLockNote"]')).not.toBeNull();
+      expect(root.querySelector('[data-cy="productSpecUpdateLocked"]')).toBeNull();
+
+      component.createdOfferId = 'offer-1';
+      fixture.detectChanges();
+
+      expect(root.querySelector('[data-cy="productSpecLockNote"]')).toBeNull();
+      expect(root.querySelector('[data-cy="productSpecUpdateLocked"]')).not.toBeNull();
+      expect((root.querySelector('#prodSpecSelect') as HTMLSelectElement).disabled).toBeTrue();
+    });
+
+    describe('final preview', () => {
+      it('should open the preview and allow publishing a complete offer when launch validation is off', async () => {
+        persisted();
+        fillRest();
+        const check = spyOn(api, 'checkOfferingLaunch');
+        const preview = spyOn(component.publishRequested, 'emit');
+
+        component.submitForm();
+        await settle();
+
+        expect(preview).toHaveBeenCalledTimes(1);
+        expect(check).not.toHaveBeenCalled();
+        expect(component.launchCheck).toEqual({ loading: false, canPublish: true, reasonKey: '' });
+      });
+
+      it('should not allow publishing an incomplete offer', async () => {
+        persisted();
+        await component.refreshLaunchCheck();
+        expect(component.launchCheck.canPublish).toBeFalse();
+        expect(component.launchCheck.reasonKey).toBe('CREATE_OFFER._publish_blocked_incomplete');
+      });
+
+      it('should ask the backend whether the offer can be launched when launch validation is on', async () => {
+        environment.LAUNCH_VALIDATION_ENABLED = true;
+        persisted();
+        fillRest();
+        const check = spyOn(api, 'checkOfferingLaunch').and.resolveTo({ canBeLaunched: false });
+
+        await component.refreshLaunchCheck();
+        expect(check).toHaveBeenCalledOnceWith('offer-1');
+        expect(component.launchCheck).toEqual({ loading: false, canPublish: false, reasonKey: 'CREATE_OFFER._publish_blocked_requirements' });
+
+        check.and.resolveTo({ canBeLaunched: true });
+        await component.refreshLaunchCheck();
+        expect(component.launchCheck.canPublish).toBeTrue();
+
+        check.and.rejectWith(new Error('offline'));
+        await component.refreshLaunchCheck();
+        expect(component.launchCheck).toEqual({ loading: false, canPublish: false, reasonKey: 'CREATE_OFFER._publish_check_failed' });
+      });
+
+      it('should save the last step and publish the offer', async () => {
+        persisted();
+        fillRest();
+        component.launchCheck = { loading: false, canPublish: true, reasonKey: '' };
+        const patch = echoPatch();
+        const stats = spyOn(eventMessage, 'emitProviderStatsTransition');
+        const toast = spyOn(eventMessage, 'emitSpecCreated');
+        const goBack = spyOn(component, 'goBack');
+
+        await component.saveFromPreview(true);
+        await settle();
+
+        expect(patch).toHaveBeenCalledTimes(2);
+        expect(patch.calls.argsFor(0)[0]).toEqual(jasmine.objectContaining({ category: [{ id: 'cat-1', href: 'cat-1' }] }));
+        expect(patch.calls.argsFor(1)).toEqual([{ lifecycleStatus: 'Launched' }, 'offer-1']);
+        expect(stats).toHaveBeenCalledWith({ entity: 'productOffering', previousLifecycleStatus: 'Active', nextLifecycleStatus: 'Launched' });
+        expect(toast).toHaveBeenCalledWith('OFFERINGS._offer_publish_success');
+        expect(goBack).toHaveBeenCalled();
+      });
+
+      it('should keep the offer saved as a draft when publishing fails', async () => {
+        persisted();
+        fillRest();
+        component.launchCheck = { loading: false, canPublish: true, reasonKey: '' };
+        spyOn(api, 'updateProductOffering').and.callFake((body: any) => body.lifecycleStatus === 'Launched'
+          ? throwError(() => ({ status: 403, error: { error: 'Not ready' } }))
+          : of({ id: 'offer-1', ...body }));
+        const goBack = spyOn(component, 'goBack');
+
+        await component.saveFromPreview(true);
+        await settle();
+
+        expect(goBack).not.toHaveBeenCalled();
+        expect(component.showError).toBeTrue();
+        expect(component.errorMessage).toContain('CREATE_OFFER._publish_error');
+        expect(component.loading).toBeFalse();
+      });
+
+      it('should not publish when the launch check does not allow it', async () => {
+        persisted();
+        fillRest();
+        component.launchCheck = { loading: false, canPublish: false, reasonKey: 'CREATE_OFFER._publish_blocked_requirements' };
+        const patch = spyOn(api, 'updateProductOffering');
+
+        await component.saveFromPreview(true);
+
+        expect(patch).not.toHaveBeenCalled();
+      });
+
+      it('should save as a draft from the preview without publishing', async () => {
+        persisted();
+        fillRest();
+        const patch = echoPatch();
+        const toast = spyOn(eventMessage, 'emitSpecCreated');
+        spyOn(component, 'goBack');
+
+        await component.saveFromPreview(false);
+
+        expect(patch).toHaveBeenCalledTimes(1);
+        expect(patch.calls.mostRecent().args[0]).not.toEqual(jasmine.objectContaining({ lifecycleStatus: 'Launched' }));
+        expect(toast).toHaveBeenCalledWith('CREATE_OFFER._draft_saved');
+      });
+
+      it('should only save the changes of an offer that is already published', async () => {
+        component.formType = 'update';
+        component.offer = { id: 'offer-1', lifecycleStatus: 'Launched', productOfferingTerm: [] };
+        fillGeneralInfo();
+        fillRest();
+        (component as any).rememberSavedState();
+        component.productOfferForm.get('generalInfo')?.patchValue({ name: 'Renamed' });
+        const patch = spyOn(api, 'updateProductOffering').and.callFake((body: any) => of({ id: 'offer-1', lifecycleStatus: 'Launched', ...body }));
+        const toast = spyOn(eventMessage, 'emitSpecCreated');
+        spyOn(component, 'goBack');
+
+        expect(component.isPublished).toBeTrue();
+        await component.saveFromPreview(true);
+        await settle();
+
+        expect(patch).toHaveBeenCalledTimes(1);
+        expect(patch.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ name: 'Renamed' }));
+        expect(toast).toHaveBeenCalledWith('UPDATE_OFFER._update_success');
+      });
     });
   });
 });

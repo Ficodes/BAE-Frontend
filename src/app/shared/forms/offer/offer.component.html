@@ -28,6 +28,7 @@
         @for (step of steps; track i; let i = $index; let last = $last) {
           <li class="relative">
             <button type="button" (click)="handleStepClick(i)"
+              [attr.data-cy]="'offerStep-' + stepKeyAt(i)"
               [disabled]="!canNavigate(i)"
               [class.cursor-not-allowed]="!canNavigate(i)"
               class="w-full flex items-center gap-3 py-3 pl-3 pr-2 rounded-lg text-left">
@@ -95,31 +96,54 @@
 
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label for="prodSpecSelect" class="block text-sm font-semibold text-offerings-text dark:text-offerings-on-dark mb-2">{{ 'CREATE_OFFER._product_specifications' | translate }}<span class="text-status-danger-border ml-0.5">*</span></label>
+                  <span id="prodSpecLabel" class="block text-sm font-semibold text-offerings-text dark:text-offerings-on-dark mb-2">{{ 'CREATE_OFFER._product_specifications' | translate }}<span class="text-status-danger-border ml-0.5">*</span></span>
                   @if(loadingProdSpecs){
                     <div class="text-sm text-offerings-muted-text dark:text-offerings-on-dark-body p-3">{{ 'CREATE_OFFER._loading' | translate }}</div>
                   } @else {
-                    <select id="prodSpecSelect"
-                      [value]="selectedProdSpecId"
-                      (change)="onProdSpecChange($event)"
-                      [disabled]="formType === 'update'"
-                      [attr.title]="formType === 'update' ? ('CREATE_OFFER._product_spec_update_locked' | translate) : null"
-                      class="block w-full p-3 bg-offerings-surface dark:bg-secondary-300 border text-sm text-offerings-text dark:text-offerings-on-dark rounded-lg focus:ring-primary-100 focus:border-primary-100"
-                      [class.cursor-not-allowed]="formType === 'update'"
-                      [class.opacity-60]="formType === 'update'"
-                      [class.border-offerings-border-strong]="!(shouldShowRequiredErrors() && !selectedProdSpecId)"
-                      [class.border-status-danger-border]="shouldShowRequiredErrors() && !selectedProdSpecId">
-                      <option value="" [selected]="!selectedProdSpecId">{{ 'CREATE_OFFER._select' | translate }}</option>
-                      @for(ps of availableProdSpecs; track ps.id){
-                        <option [value]="ps.id" [selected]="ps.id === selectedProdSpecId">{{ ps.name }}</option>
-                      }
-                    </select>
-                    @if(formType === 'update'){
-                      <p data-cy="productSpecUpdateLocked" class="mt-1 text-xs text-offerings-muted-text dark:text-offerings-on-dark-body">
+                    <details #prodSpecPicker class="group relative" (focusout)="onPickerFocusOut(prodSpecPicker, $event)"
+                      (keydown.escape)="prodSpecPicker.open = false; prodSpecTrigger.focus(); $event.stopPropagation()">
+                      <summary #prodSpecTrigger data-cy="prodSpecTrigger" aria-labelledby="prodSpecLabel prodSpecValue"
+                        [attr.aria-describedby]="identityLocked ? 'prodSpecLocked' : null"
+                        class="flex items-center justify-between gap-2 w-full p-3 cursor-pointer list-none rounded-lg border bg-offerings-surface dark:bg-secondary-300 text-sm text-offerings-text dark:text-offerings-on-dark focus-visible:outline-primary-100 group-open:relative group-open:z-20 [&::-webkit-details-marker]:hidden"
+                        [class.border-offerings-border-strong]="!(shouldShowRequiredErrors() && !selectedProdSpecId)"
+                        [class.border-status-danger-border]="shouldShowRequiredErrors() && !selectedProdSpecId">
+                        <span id="prodSpecValue" class="truncate">{{ selectedProdSpecLabel || ('CREATE_OFFER._select' | translate) }}</span>
+                        <svg class="h-4 w-4 shrink-0 text-offerings-muted-text group-open:rotate-180" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/>
+                        </svg>
+                      </summary>
+                      <div aria-hidden="true" class="fixed inset-0 z-10" (click)="prodSpecPicker.open = false"></div>
+                      <div class="absolute left-0 right-0 z-20 mt-1 rounded-xl border border-offerings-border bg-offerings-surface dark:bg-secondary-300 shadow-lg">
+                        <select id="prodSpecSelect" aria-labelledby="prodSpecLabel" aria-required="true"
+                          [size]="prodSpecListSize"
+                          [value]="selectedProdSpecId" [disabled]="identityLocked"
+                          (change)="onProdSpecChange($event); prodSpecPicker.open = !showProdSpecChangeModal"
+                          (click)="onPickerOptionClick($event, prodSpecPicker, prodSpecTrigger)"
+                          (keydown.enter)="$event.preventDefault(); prodSpecPicker.open = false; prodSpecTrigger.focus()"
+                          class="block w-full appearance-none bg-transparent border-0 rounded-t-xl p-1 text-sm text-offerings-text dark:text-offerings-on-dark disabled:opacity-60 focus-visible:outline-primary-100">
+                          <option class="px-3 py-2" value="" [selected]="!selectedProdSpecId">{{ 'CREATE_OFFER._select' | translate }}</option>
+                          @for(ps of availableProdSpecs; track ps.id){
+                            <option class="px-3 py-2" [value]="ps.id" [selected]="ps.id === selectedProdSpecId">{{ ps.name }}</option>
+                          }
+                        </select>
+                        <a routerLink="/my-offerings" [queryParams]="{ section: 'productspec' }" target="_blank" rel="noopener"
+                          data-cy="createProductSpecLink" class="flex items-center gap-2 border-t border-offerings-border px-4 py-3 text-sm font-semibold text-primary-100 hover:underline focus-visible:underline">
+                          {{ 'CREATE_PROD_SPEC._create' | translate }}
+                          <ng-container [ngTemplateOutlet]="externalLinkIcon"></ng-container>
+                        </a>
+                      </div>
+                    </details>
+                    @if(identityLocked){
+                      <p id="prodSpecLocked" data-cy="productSpecUpdateLocked" class="mt-1 text-xs text-offerings-muted-text dark:text-offerings-on-dark-body">
                         {{ 'CREATE_OFFER._product_spec_update_locked' | translate }}
                       </p>
-                    } @else if(shouldShowRequiredErrors() && !selectedProdSpecId){
-                      <p class="mt-1 text-xs text-status-danger-border">{{ 'CREATE_OFFER._mandatory_field' | translate }}</p>
+                    } @else {
+                      @if(shouldShowRequiredErrors() && !selectedProdSpecId){
+                        <p class="mt-1 text-xs text-status-danger-border">{{ 'CREATE_OFFER._mandatory_field' | translate }}</p>
+                      }
+                      <p data-cy="productSpecLockNote" class="mt-1 text-xs text-offerings-muted-text dark:text-offerings-on-dark-body">
+                        {{ 'CREATE_OFFER._product_spec_lock_note' | translate }}
+                      </p>
                     }
                   }
                 </div>
@@ -134,6 +158,10 @@
                         data-cy="offerCatalogSelect"
                         [value]="selectedCatalogId"
                         (change)="onCatalogChange($event)"
+                        [disabled]="identityLocked"
+                        [attr.title]="identityLocked ? ('CREATE_OFFER._catalog_update_locked' | translate) : null"
+                        [class.cursor-not-allowed]="identityLocked"
+                        [class.opacity-60]="identityLocked"
                         class="block w-full p-3 bg-offerings-surface dark:bg-secondary-300 border text-sm text-offerings-text dark:text-offerings-on-dark rounded-lg focus:ring-primary-100 focus:border-primary-100"
                         [class.border-offerings-border-strong]="!(shouldShowRequiredErrors() && !selectedCatalogId)"
                         [class.border-status-danger-border]="shouldShowRequiredErrors() && !selectedCatalogId">
@@ -142,8 +170,17 @@
                           <option [value]="cat.id" [selected]="cat.id === selectedCatalogId">{{ cat.name }}</option>
                         }
                       </select>
-                      @if(shouldShowRequiredErrors() && !selectedCatalogId){
-                        <p class="mt-1 text-xs text-status-danger-border">{{ 'CREATE_OFFER._mandatory_field' | translate }}</p>
+                      @if(identityLocked){
+                        <p data-cy="catalogUpdateLocked" class="mt-1 text-xs text-offerings-muted-text dark:text-offerings-on-dark-body">
+                          {{ 'CREATE_OFFER._catalog_update_locked' | translate }}
+                        </p>
+                      } @else {
+                        @if(shouldShowRequiredErrors() && !selectedCatalogId){
+                          <p class="mt-1 text-xs text-status-danger-border">{{ 'CREATE_OFFER._mandatory_field' | translate }}</p>
+                        }
+                        <p data-cy="catalogLockNote" class="mt-1 text-xs text-offerings-muted-text dark:text-offerings-on-dark-body">
+                          {{ 'CREATE_OFFER._catalog_lock_note' | translate }}
+                        </p>
                       }
                       @if(availableCatalogs.length === 0){
                         <p class="mt-1 text-xs text-offerings-muted-text dark:text-offerings-on-dark-body">{{ 'CREATE_OFFER._no_catalogue_available' | translate }}</p>
@@ -318,8 +355,7 @@
               <app-edc-contract-definition-form
                 [data]="offer"
                 [form]="productOfferForm.controls['edcContractDefinition']"
-                [formType]="formType"
-                (formChange)="handleSubformChange($event)">
+                [formType]="formType">
               </app-edc-contract-definition-form>
             </div>
           } @else if (isOfferStep('price')) {
@@ -589,13 +625,15 @@
             } @else {
               <div class="flex flex-col gap-5">
                 <div>
-                  <h2 class="dome-heading-6">{{ 'CREATE_OFFER._price_plans' | translate }}</h2>
+                  <h2 class="dome-heading-6">{{ 'CREATE_OFFER._step_price_plans' | translate }}</h2>
                   <p class="dome-body-small mt-2">{{ 'CREATE_OFFER._step4_subtitle' | translate }}</p>
                 </div>
 
-                <div class="grid grid-cols-1 gap-6" [ngClass]="availablePriceTiers.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-3'">
+                <div data-cy="offerKinds" class="grid grid-cols-1 gap-6" [ngClass]="{'md:grid-cols-2': availablePriceTiers.length === 2}">
                   @for(tier of availablePriceTiers; track tier.id){
                     <button type="button" (click)="selectPriceTier(tier.id)"
+                      [attr.data-cy]="'offerKind-' + tier.id"
+                      [attr.aria-pressed]="selectedPriceTier === tier.id"
                       class="plan-card text-left rounded-2xl border p-6"
                       [class.bg-offerings-surface]="selectedPriceTier !== tier.id"
                       [class.border-offerings-border]="selectedPriceTier !== tier.id"
@@ -613,10 +651,13 @@
                     <div class="flex items-start justify-between gap-4">
                       <div>
                         <h3 class="dome-heading-6">
-                          {{ (selectedPriceTier === 'tailored' ? 'CREATE_OFFER._tailored_price_plans' : 'CREATE_OFFER._online_paid_price_plans') | translate }}
+                          {{ (selectedPriceTier === 'tailored' ? 'CREATE_OFFER._price_tier_tailored' : 'CREATE_OFFER._price_tier_online') | translate }}
                         </h3>
                         <p class="dome-body-small mt-2">
-                          {{ (selectedPriceTier === 'tailored' ? 'CREATE_OFFER._tailored_price_plans_hint' : 'CREATE_OFFER._online_paid_price_plans_hint') | translate }}
+                          {{ (selectedPriceTier === 'tailored' ? 'CREATE_OFFER._quoted_offer_selected' : 'CREATE_OFFER._online_offer_selected') | translate }}
+                          @if(!isCustomOffer){
+                            {{ 'CREATE_OFFER._change_offer_kind_hint' | translate }}
+                          }
                         </p>
                       </div>
                       <button data-cy="addPricePlan" type="button"
@@ -639,7 +680,7 @@
                         </div>
                         <p class="dome-heading-6">{{ 'CREATE_OFFER._no_price_plans_yet' | translate }}</p>
                         <p class="dome-body-small mt-2">{{ 'CREATE_OFFER._no_price_plans_yet_subtitle' | translate }}</p>
-                        <button data-cy="addPricePlan" type="button"
+                        <button data-cy="addFirstPricePlan" type="button"
                           (click)="selectedPriceTier === 'tailored' ? openAddTailoredPricePlan() : openSelectPlanTypeModal()"
                           class="mt-4 inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-primary-100 rounded-lg border border-primary-100 hover:bg-primary-50/10">
                           <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
@@ -666,7 +707,7 @@
                                 <td class="px-4 py-3 text-offerings-body">{{ plan.description }}</td>
                                 <td class="px-4 py-3 text-offerings-body">{{ plan.paymentOnline ? 'Yes' : ('CREATE_OFFER._pp_online_no' | translate) }}</td>
                                 <td class="px-4 py-3 text-right relative">
-                                  <button type="button" (click)="toggleActionMenu(i); $event.stopPropagation()"
+                                  <button data-cy="pricePlanActions" type="button" (click)="toggleActionMenu(i); $event.stopPropagation()"
                                     class="p-1 rounded hover:bg-offerings-neutral"
                                     [attr.aria-label]="'CREATE_OFFER._pp_col_action' | translate">
                                     <svg class="w-5 h-5 text-offerings-body" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 24 24">
@@ -709,8 +750,7 @@
               <app-procurement-mode
                 [data]="offer"
                 [form]="productOfferForm.controls['procurementMode']"
-                [formType]="formType"
-                (formChange)="handleSubformChange($event)">
+                [formType]="formType">
               </app-procurement-mode>
             </div>
           }
@@ -721,7 +761,7 @@
       @if(!loading){
         <div class="flex items-center justify-end gap-3 pb-2">
           @if(isOfferStep('price') && pricePlanFormMode === 'form'){
-            <button type="button" (click)="cancelCurrentPricePlanForm()"
+            <button data-cy="ppCancel" type="button" (click)="cancelCurrentPricePlanForm()"
               class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-offerings-body rounded-lg hover:bg-offerings-page">
               {{ 'CREATE_OFFER._pp_go_back' | translate }}
             </button>
@@ -733,29 +773,29 @@
             </button>
           } @else {
             @if(currentStep === 0){
-              <button type="button" (click)="onBackClick()"
+              <button data-cy="offerCancel" type="button" (click)="onBackClick()"
                 class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-offerings-body rounded-lg hover:bg-offerings-page">
                 {{ 'CREATE_OFFER._cancel' | translate }}
               </button>
             } @else {
-              <button type="button" (click)="goToStep(currentStep - 1)"
+              <button data-cy="offerPrevious" type="button" (click)="goToStep(currentStep - 1)"
                 class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-offerings-body rounded-lg hover:bg-offerings-page">
                 {{ 'CREATE_OFFER._previous_step' | translate }}
               </button>
             }
             @if(currentStep < steps.length - 1){
-              <button data-cy="offerNext" type="button" (click)="goToStep(currentStep + 1)"
-                [disabled]="!canNavigate(currentStep + 1)"
-                [ngClass]="!canNavigate(currentStep + 1) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50'"
+              <button data-cy="offerNext" type="button" (click)="saveAndContinue()"
+                [disabled]="loading || !validateCurrentStep()"
+                [ngClass]="(loading || !validateCurrentStep()) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50'"
                 class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-offerings-on-dark rounded-lg bg-primary-100">
-                {{ 'CREATE_OFFER._save_continue' | translate }}
+                {{ (stepRequiresSave() ? 'CREATE_OFFER._save_continue' : 'CREATE_OFFER._continue') | translate }}
               </button>
             } @else {
               <button data-cy="offerFinish" type="button" (click)="submitForm()"
                 [disabled]="!canSubmitOffer() || loading"
                 [ngClass]="(loading || !canSubmitOffer()) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50'"
                 class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-offerings-on-dark rounded-lg bg-primary-100">
-                {{ formType === 'update' ? ('UPDATE_OFFER._finish_update' | translate) : ('CREATE_OFFER._finish_create' | translate) }}
+                {{ (isCustomOffer ? 'CREATE_OFFER._finish_create' : 'CREATE_OFFER._finish_preview') | translate }}
               </button>
             }
           }
@@ -798,7 +838,7 @@
             class="flex-1 px-4 py-2.5 text-sm font-semibold text-status-danger-text rounded-lg border border-status-danger-bg hover:bg-status-danger-bg">
             {{ 'CREATE_OFFER._leave_discard' | translate }}
           </button>
-          <button type="button" (click)="confirmLeave()" [disabled]="!canSaveDraftOffer()"
+          <button data-cy="offerLeaveSave" type="button" (click)="confirmLeave()" [disabled]="!canSaveDraftOffer()"
             class="flex-1 px-4 py-2.5 text-sm font-semibold text-offerings-on-dark rounded-lg bg-primary-100 hover:bg-primary-50 disabled:bg-offerings-border-strong disabled:text-offerings-muted-text disabled:cursor-not-allowed disabled:hover:bg-offerings-border-strong">
             {{ 'CREATE_OFFER._leave_save_draft' | translate }}
           </button>
@@ -876,7 +916,7 @@
             </p>
           }
         </button>
-        <button type="button" (click)="selectedNewPlanType = 'flex'"
+        <button data-cy="flexPlanType" type="button" (click)="selectedNewPlanType = 'flex'"
           class="plan-card text-left rounded-2xl border p-6"
           [class.bg-offerings-surface]="selectedNewPlanType !== 'flex'"
           [class.border-offerings-border]="selectedNewPlanType !== 'flex'"
@@ -1026,6 +1066,46 @@
     </div>
   </div>
 }
+
+<ng-template #externalLinkIcon>
+  <svg class="h-5 w-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+    <path fill-rule="evenodd" d="M4.25 5.5a.75.75 0 0 0-.75.75v8.5c0 .414.336.75.75.75h8.5a.75.75 0 0 0 .75-.75v-4a.75.75 0 0 1 1.5 0v4A2.25 2.25 0 0 1 12.75 17h-8.5A2.25 2.25 0 0 1 2 14.75v-8.5A2.25 2.25 0 0 1 4.25 4h5a.75.75 0 0 1 0 1.5h-5Z" clip-rule="evenodd"/>
+    <path fill-rule="evenodd" d="M6.194 12.753a.75.75 0 0 0 1.06.053L16.5 4.44v2.81a.75.75 0 0 0 1.5 0v-4.5a.75.75 0 0 0-.75-.75h-4.5a.75.75 0 0 0 0 1.5h2.553l-9.056 8.194a.75.75 0 0 0-.053 1.06Z" clip-rule="evenodd"/>
+  </svg>
+</ng-template>
+
+<ng-template #metricPicker let-fieldId="id" let-form="form" let-spec="spec">
+  <span [id]="fieldId + 'Label'" class="block text-sm font-semibold text-offerings-text mb-2">{{ 'CREATE_OFFER._pc_metric' | translate }}</span>
+  <details #picker class="group relative" (focusout)="onPickerFocusOut(picker, $event)"
+    (keydown.escape)="picker.open = false; trigger.focus(); $event.stopPropagation()">
+    <summary #trigger [id]="fieldId" [attr.data-cy]="fieldId" [attr.aria-labelledby]="fieldId + 'Label ' + fieldId + 'Value'"
+      class="flex items-center justify-between gap-2 w-full p-3 cursor-pointer list-none rounded-lg border border-offerings-border-strong bg-offerings-surface text-sm text-offerings-text focus-visible:outline-primary-100 group-open:relative group-open:z-20 [&::-webkit-details-marker]:hidden">
+      <span [id]="fieldId + 'Value'" class="truncate">{{ form.controls.usageUnit.value || ('CREATE_OFFER._select' | translate) }}</span>
+      <svg class="h-4 w-4 shrink-0 text-offerings-muted-text group-open:rotate-180" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/>
+      </svg>
+    </summary>
+    <div aria-hidden="true" class="fixed inset-0 z-10" (click)="picker.open = false"></div>
+    <div class="absolute left-0 right-0 z-20 mt-1 rounded-xl border border-offerings-border bg-offerings-surface shadow-lg">
+      <fieldset [formGroup]="form" [attr.aria-labelledby]="fieldId + 'Label'" class="max-h-56 overflow-y-auto py-1"
+        (keydown.enter)="$event.preventDefault(); picker.open = false; trigger.focus()">
+        @for(name of metricNames(spec, form.controls.usageUnit.value); track name){
+          <label class="flex items-center gap-3 px-4 py-2 cursor-pointer text-sm text-offerings-text hover:bg-offerings-page focus-within:bg-offerings-page"
+            (click)="onPickerOptionClick($event, picker, trigger)">
+            <input type="radio" formControlName="usageUnit" [attr.name]="fieldId" [value]="name" [attr.value]="name"
+              [attr.data-cy]="fieldId + 'Option'" class="shrink-0 accent-primary-100"/>
+            <span class="break-words">{{ name || ('CREATE_OFFER._select' | translate) }}</span>
+          </label>
+        }
+      </fieldset>
+      <a routerLink="/my-offerings" [queryParams]="{ section: 'usagespec' }" target="_blank" rel="noopener"
+        [attr.data-cy]="fieldId + 'Manage'" class="flex items-center gap-2 border-t border-offerings-border px-4 py-3 text-sm font-semibold text-primary-100 hover:underline focus-visible:underline">
+        {{ 'CREATE_OFFER._manage_metrics' | translate }}
+        <ng-container [ngTemplateOutlet]="externalLinkIcon"></ng-container>
+      </a>
+    </div>
+  </details>
+</ng-template>
 
 @if(showPriceComponentModal){
   <div class="fixed inset-0 z-50 bg-offerings-overlay transition-opacity duration-300"
@@ -1190,14 +1270,7 @@
                 </select>
               </div>
               <div>
-                <label for="pcMetric" class="block text-sm font-semibold text-offerings-text mb-2">{{ 'CREATE_OFFER._pc_metric' | translate }}</label>
-                <select data-cy="pcMetric" id="pcMetric" formControlName="usageUnit"
-                  class="block w-full p-3 bg-offerings-surface border border-offerings-border-strong rounded-lg text-sm text-offerings-text focus:ring-primary-100 focus:border-primary-100">
-                  <option value="">{{ 'CREATE_OFFER._select' | translate }}</option>
-                  @for(metric of selectedUsageSpec?.specCharacteristic; track metric.name){
-                    <option [value]="metric.name">{{ metric.name }}</option>
-                  }
-                </select>
+                <ng-container [ngTemplateOutlet]="metricPicker" [ngTemplateOutletContext]="{ id: 'pcMetric', form: priceComponentForm, spec: selectedUsageSpec }"></ng-container>
               </div>
             </div>
           }
@@ -1411,14 +1484,7 @@
                       </select>
                     </div>
                     <div>
-                      <label for="tierMetric" class="block text-sm font-semibold text-offerings-text mb-2">{{ 'CREATE_OFFER._pc_metric' | translate }}</label>
-                      <select data-cy="tierMetric" id="tierMetric" formControlName="usageUnit"
-                        class="block w-full p-3 bg-offerings-surface border border-offerings-border-strong rounded-lg text-sm text-offerings-text focus:ring-primary-100 focus:border-primary-100">
-                        <option value="">{{ 'CREATE_OFFER._select' | translate }}</option>
-                        @for(metric of selectedTierUsageSpec?.specCharacteristic; track metric.name){
-                          <option [value]="metric.name">{{ metric.name }}</option>
-                        }
-                      </select>
+                      <ng-container [ngTemplateOutlet]="metricPicker" [ngTemplateOutletContext]="{ id: 'tierMetric', form: tierForm, spec: selectedTierUsageSpec }"></ng-container>
                     </div>
                   </div>
                 }

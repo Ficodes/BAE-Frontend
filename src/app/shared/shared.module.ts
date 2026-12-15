@@ -7,7 +7,6 @@ import { HttpClientModule } from "@angular/common/http";
 import { NgModule } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from "@angular/forms";
 import { RouterLink } from "@angular/router";
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { CartDrawerComponent } from "./cart-drawer/cart-drawer.component";
 import { CategoriesPanelComponent } from "./categories-panel/categories-panel.component";
@@ -15,6 +14,7 @@ import { EuropeTrademarkComponent } from './europe-trademark/europe-trademark.co
 import { FeedbackModalComponent } from './feedback-modal/feedback-modal.component';
 import { FooterComponent } from './footer/footer.component';
 import { HeaderComponent } from './header/header.component';
+import { IconComponent } from './icon/icon.component';
 import { QuoteRequestModalComponent } from './quote-request-modal/quote-request-modal.component';
 
 // Lista de componentes que pertenecen a este módulo.
@@ -30,7 +30,7 @@ const SHARED_MODULES = [
   CommonModule,
   FormsModule,
   ReactiveFormsModule,
-  FontAwesomeModule,
+  IconComponent,
   TranslateModule,
   HttpClientModule,
   QuoteRequestModalComponent

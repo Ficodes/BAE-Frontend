@@ -1,7 +1,6 @@
 import { Component, input } from "@angular/core";
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faBagShopping, faHandshake, faMagnifyingGlass, faUser } from '@fortawesome/pro-solid-svg-icons';
 import { TranslateModule } from '@ngx-translate/core';
+import { IconComponent } from 'src/app/shared/icon/icon.component';
 
 type ProcureStep = {
   key: string;
@@ -12,7 +11,7 @@ type ProcureStep = {
 @Component({
   selector: "app-landing-customers-procure-steps",
   standalone: true,
-  imports: [TranslateModule, FontAwesomeModule],
+  imports: [TranslateModule, IconComponent],
   templateUrl: "./landing-customers-procure-steps.component.html",
   styleUrl: "./landing-customers-procure-steps.component.css"
 })
@@ -20,9 +19,9 @@ export class LandingCustomersProcureStepsComponent {
   url = input.required<string>();
 
   steps: ProcureStep[] = [
-    { key: 'step1', icon: faUser },
-    { key: 'step2', icon: faMagnifyingGlass },
-    { key: 'step3', icon: faBagShopping },
-    { key: 'step4', icon: faHandshake }
+    { key: 'step1', icon: 'user' },
+    { key: 'step2', icon: 'search' },
+    { key: 'step3', icon: 'shopping-bag' },
+    { key: 'step4', icon: 'heart-handshake' }
   ];
 }

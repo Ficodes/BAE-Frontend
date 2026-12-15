@@ -18,7 +18,7 @@
     <div class="procure-steps-grid">
       @for (step of steps; track step.key; let i = $index) {
       <article class="procure-step-card">
-        <fa-icon [icon]="step.icon" class="procure-step-icon" aria-hidden="true"></fa-icon>
+        <app-icon [name]="step.icon" class="procure-step-icon" aria-hidden="true"></app-icon>
 
         <div class="procure-step-number">
           {{ i + 1 }}

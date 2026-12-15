@@ -1,11 +1,11 @@
 <div class="w-full flex-1 flex flex-col">
-  <h1 class="text-3xl font-extrabold text-gray-900 mb-6">
-    {{ (formType === 'update' ? 'USAGE_SPECS._update' : 'USAGE_SPECS._create') | translate }}
+  <h1 class="text-3xl font-extrabold text-offerings-text mb-6">
+    {{ (isEditMode ? 'USAGE_SPECS._update' : 'USAGE_SPECS._create') | translate }}
   </h1>
 
   @if(loadingData){
     <div role="status" class="w-full flex justify-center items-center py-24">
-      <svg aria-hidden="true" class="w-10 h-10 text-gray-200 animate-spin fill-primary-100" viewBox="0 0 100 101" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg aria-hidden="true" class="w-10 h-10 text-offerings-border animate-spin fill-primary-100" viewBox="0 0 100 101" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z" fill="currentColor"/>
         <path d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z" fill="currentFill"/>
       </svg>
@@ -16,11 +16,11 @@
       <!-- Stepper -->
       <div class="hidden lg:flex lg:flex-col lg:w-[260px] lg:shrink-0 pt-2">
         @for (step of steps; track i; let i = $index; let last = $last) {
-          <div class="flex items-start gap-3 cursor-pointer" (click)="handleStepClick(i)" [class.cursor-not-allowed]="!canNavigate(i) && currentStep !== i" [class.opacity-50]="!canNavigate(i) && currentStep !== i">
+          <div data-cy="usageSpecStep" class="flex items-start gap-3 cursor-pointer" (click)="handleStepClick(i)" [class.cursor-not-allowed]="!canNavigate(i) && currentStep !== i" [class.opacity-50]="!canNavigate(i) && currentStep !== i">
             <div class="flex flex-col items-center">
               <div class="flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold shrink-0"
-                [ngClass]="currentStep === i ? 'bg-primary-100 text-white' : (i < highestStep ? 'text-white' : 'bg-white border-2 border-gray-300 text-gray-500')"
-                [style.background-color]="(i < highestStep && currentStep !== i) ? '#339988' : null">
+                [ngClass]="currentStep === i ? 'bg-primary-100 text-offerings-on-dark' : (i < highestStep ? 'text-offerings-on-dark' : 'bg-offerings-surface border-2 border-offerings-border-strong text-offerings-muted-text')"
+                [style.background-color]="(i < highestStep && currentStep !== i) ? 'rgb(var(--theme-status-complete-bg))' : null">
                 @if (i < highestStep && currentStep !== i) {
                   <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/>
@@ -30,89 +30,164 @@
                 }
               </div>
               @if (!last) {
-                <div class="w-px h-8 bg-gray-300 my-1"></div>
+                <div class="w-px h-8 bg-offerings-border-strong my-1"></div>
               }
             </div>
-            <span class="mt-1 text-base font-medium" [ngClass]="currentStep === i ? 'text-primary-100' : 'text-gray-600'">{{ step }}</span>
+            <span class="mt-1 text-base font-medium" [ngClass]="currentStep === i ? 'text-primary-100' : 'text-offerings-body'">{{ step | translate }}</span>
           </div>
         }
       </div>
 
       <div class="flex-1 min-w-0 flex flex-col">
         <!-- Mobile step title -->
-        <h3 class="block lg:hidden mb-4 text-xl font-bold text-gray-900">{{ steps[currentStep] }}</h3>
+        <h3 class="block lg:hidden mb-4 text-xl font-bold text-offerings-text">{{ steps[currentStep] | translate }}</h3>
 
-        <div class="bg-white rounded-2xl border border-[#EBECEE] shadow-sm p-6 w-full flex-1 flex flex-col">
-          <!-- Step Forms -->
+        <fieldset [disabled]="loading" class="bg-offerings-surface rounded-2xl border border-offerings-border shadow-sm p-6 w-full min-w-0 flex-1 flex flex-col">
           @if (currentStep === 0) {
             <usage-spec-general-info
               [data]="usageSpec"
               [formType]="formType"
-              [form]="usageSpecForm.controls['generalInfo']"
-              (formChange)="handleSubformChange($event)">
+              [form]="usageSpecForm.controls['generalInfo']">
             </usage-spec-general-info>
           } @else if (currentStep === 1) {
             <usage-spec-metrics
               [data]="usageSpec"
               [formType]="formType"
-              formControlName="metrics"
-              (formChange)="handleSubformChange($event)">
+              formControlName="metrics">
             </usage-spec-metrics>
-          } @else if (currentStep === 2) {
-            <usage-spec-summary [usageSpecForm]="usageSpecForm"></usage-spec-summary>
           }
           @if(usageSpecForm.get('metrics')?.hasError('duplicateMetricNames')){
             <p data-cy="duplicateMetricNamesError" role="alert" class="mt-4 text-sm text-status-danger-border">{{ 'USAGE_SPECS._duplicate_metric_names' | translate }}</p>
           }
-        </div>
+        </fieldset>
 
         <!-- Navigation Buttons -->
         <div class="flex justify-between items-center mt-6">
           @if (currentStep > 0) {
-            <button data-cy="usageSpecPrevious" type="button" (click)="goToStep(currentStep - 1)" class="text-sm font-semibold text-primary-100 hover:underline px-2 py-2">
-              {{ 'USAGE_SPECS._previous' | translate }}
+            <button data-cy="usageSpecPrevious" type="button" (click)="goToStep(currentStep - 1)" [disabled]="loading" class="text-sm font-semibold text-primary-100 hover:underline px-2 py-2">
+              {{ 'USAGE_SPECS._back' | translate }}
             </button>
           } @else {
-            <button type="button" (click)="goBack()" class="text-sm font-semibold text-primary-100 hover:underline px-2 py-2">
-              {{ 'USAGE_SPECS._back' | translate }}
+            <button data-cy="usageSpecCancel" type="button" (click)="onBackClick()" [disabled]="loading" class="text-sm font-semibold text-primary-100 hover:underline px-2 py-2">
+              {{ 'USAGE_SPECS._cancel' | translate }}
             </button>
           }
 
-          <div class="flex items-center gap-3">
-            @if (currentStep < steps.length - 1) {
-              <button data-cy="usageSpecNext" type="button" (click)="goToStep(currentStep + 1)"
-                [disabled]="!validateCurrentStep() || !canNavigate(currentStep)"
-                [ngClass]="(!validateCurrentStep() || !canNavigate(currentStep)) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50'"
-                class="h-10 px-5 bg-primary-100 text-white rounded-lg text-sm font-semibold">
-                {{ 'USAGE_SPECS._next' | translate }}
-              </button>
-            }
-            @if((formType === 'create' && currentStep === 2) || formType === 'update'){
-              <button data-cy="btnCreateUsageSpec" type="button" (click)="submitForm()"
-                [disabled]="!usageSpecForm.valid"
-                [ngClass]="!usageSpecForm.valid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50'"
-                class="h-10 px-5 bg-primary-100 text-white rounded-lg text-sm font-semibold">
-                {{ (formType === 'create' ? 'USAGE_SPECS._create' : 'USAGE_SPECS._update') | translate }}
-              </button>
-            }
-          </div>
+          @if (currentStep < steps.length - 1) {
+            <button data-cy="usageSpecNext" type="button" (click)="saveAndContinue()"
+              [disabled]="loading || !validateCurrentStep()"
+              [ngClass]="loading || !validateCurrentStep() ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50'"
+              class="h-10 px-5 bg-primary-100 text-offerings-on-dark rounded-lg text-sm font-semibold">
+              {{ (stepRequiresSave() ? 'USAGE_SPECS._save_continue' : 'USAGE_SPECS._continue') | translate }}
+            </button>
+          } @else {
+            <button data-cy="btnCreateUsageSpec" type="button" (click)="submitForm()"
+              [disabled]="!canSave()"
+              [ngClass]="!canSave() ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50'"
+              class="h-10 px-5 bg-primary-100 text-offerings-on-dark rounded-lg text-sm font-semibold flex items-center justify-center gap-2">
+              @if(loading){
+                <svg class="w-4 h-4 animate-spin" viewBox="0 0 100 101" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z" fill="currentColor" opacity="0.3"/>
+                  <path d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z" fill="currentColor"/>
+                </svg>
+              }
+              {{ (isEditMode ? 'USAGE_SPECS._save_changes' : 'USAGE_SPECS._save_create') | translate }}
+            </button>
+          }
         </div>
       </div>
     </form>
   }
 </div>
 
+@if(showLeaveModal){
+  <div data-cy="usageSpecLeaveModal" class="fixed inset-0 z-50 flex items-center justify-center bg-offerings-overlay bg-opacity-40 p-4" (click)="cancelLeave()">
+    <div class="bg-offerings-surface rounded-2xl shadow-xl p-8 w-full max-w-lg" (click)="$event.stopPropagation()">
+      <div class="flex justify-end">
+        <button type="button" (click)="cancelLeave()" class="text-offerings-muted-text hover:text-offerings-body">
+          <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="flex flex-col items-center text-center -mt-4">
+        <div class="w-16 h-16 rounded-full flex items-center justify-center mb-4" style="background-color: rgb(var(--theme-secondary-50));">
+          <svg class="w-8 h-8" xmlns="http://www.w3.org/2000/svg" fill="rgb(var(--theme-primary-100))" viewBox="0 0 24 24">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+          </svg>
+        </div>
+        <h3 class="text-xl font-extrabold text-offerings-text mb-3">{{ 'USAGE_SPECS._leave_title' | translate }}</h3>
+        <p class="text-sm text-offerings-body mb-6">{{ 'USAGE_SPECS._leave_text' | translate }}</p>
+        @if(!canSave()){
+          <p class="text-xs text-status-warning-text bg-status-warning-bg border border-status-warning-bg rounded-lg px-3 py-2 mb-4 w-full">
+            {{ 'USAGE_SPECS._draft_missing_required' | translate }}
+          </p>
+        }
+        <div class="flex flex-col sm:flex-row gap-3 w-full">
+          <button type="button" (click)="cancelLeave()"
+            class="flex-1 px-4 py-2.5 text-sm font-semibold text-primary-100 rounded-lg border border-primary-100 hover:bg-primary-50/10">
+            {{ 'USAGE_SPECS._continue_editing' | translate }}
+          </button>
+          <button type="button" data-cy="usageSpecDiscardChanges" (click)="discardLeave()"
+            class="flex-1 px-4 py-2.5 text-sm font-semibold text-status-danger-text rounded-lg border border-status-danger-bg hover:bg-status-danger-bg">
+            {{ 'USAGE_SPECS._leave_discard' | translate }}
+          </button>
+          <button type="button" data-cy="usageSpecLeaveSave" (click)="confirmLeave()" [disabled]="!canSave()"
+            class="flex-1 px-4 py-2.5 text-sm font-semibold text-offerings-on-dark rounded-lg bg-primary-100 hover:bg-primary-50 disabled:bg-offerings-border-strong disabled:text-offerings-muted-text disabled:cursor-not-allowed disabled:hover:bg-offerings-border-strong">
+            {{ 'USAGE_SPECS._leave_save_draft' | translate }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+@if(showSuccessModal){
+  <div data-cy="usageSpecSavedModal" (click)="finishAsDraft()" class="fixed inset-0 z-50 flex items-center justify-center px-4" style="background-color: rgb(var(--theme-offerings-backdrop) / 0.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);">
+    <div (click)="$event.stopPropagation()" class="bg-offerings-surface rounded-2xl shadow-xl w-full max-w-[560px]">
+      <div class="p-10">
+        <div class="flex justify-end mb-2">
+          <button type="button" (click)="finishAsDraft()" class="text-offerings-muted-text hover:text-offerings-body">
+            <svg class="w-6 h-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+        <div class="flex flex-col items-center text-center">
+          <div class="w-[88px] h-[88px] rounded-full flex items-center justify-center mb-6" style="background-color: rgb(var(--theme-secondary-50));">
+            <div class="w-[60px] h-[60px] rounded-full flex items-center justify-center" style="background-color: rgb(var(--theme-primary-100));">
+              <svg class="w-8 h-8 text-offerings-on-dark" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/>
+              </svg>
+            </div>
+          </div>
+          <h2 class="text-2xl font-bold text-offerings-text mb-3">{{ (isEditMode ? 'USAGE_SPECS._saved_title_edit' : 'USAGE_SPECS._saved_title') | translate }}</h2>
+          <p class="text-sm text-offerings-muted-text mb-8 max-w-md">{{ (isEditMode ? 'USAGE_SPECS._saved_desc_edit' : 'USAGE_SPECS._saved_desc') | translate }}</p>
+          <div class="flex flex-col sm:flex-row gap-3 w-full">
+            <button type="button" data-cy="usageSpecLater" (click)="finishAsDraft()" [disabled]="loading" class="flex-1 h-12 px-5 border border-primary-100 text-primary-100 rounded-lg text-sm font-semibold hover:bg-secondary-50/50 disabled:opacity-50">
+              {{ 'USAGE_SPECS._later' | translate }}
+            </button>
+            <button type="button" data-cy="usageSpecValidate" (click)="validateSpec()" [disabled]="loading" class="flex-1 h-12 px-5 bg-primary-100 text-offerings-on-dark rounded-lg text-sm font-semibold hover:bg-primary-50 disabled:opacity-50">
+              {{ 'USAGE_SPECS._validate' | translate }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
 @if(showError){
   <div class="flex justify-center items-center fixed w-fit top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-50">
-    <div class="p-4 mb-4 text-red-800 border border-red-300 rounded-lg bg-red-50" role="alert">
+    <div data-cy="usageSpecError" class="p-4 mb-4 text-red-800 border border-red-300 rounded-lg bg-red-50 dark:bg-red-900 dark:border-red-900 dark:text-white" role="alert">
       <div class="flex items-center">
         <svg class="flex-shrink-0 w-4 h-4 me-2" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20">
           <path d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5ZM9.5 4a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM12 15H8a1 1 0 0 1 0-2h1v-3H8a1 1 0 0 1 0-2h2a1 1 0 0 1 1 1v4h1a1 1 0 0 1 0 2Z"/>
         </svg>
         <h3 class="text-lg font-medium">Error</h3>
       </div>
-      <div class="mt-2 mb-4 text-sm">
-        {{errorMessage}}
+      <div class="mt-2 mb-4 text-sm whitespace-pre-line break-words">
+        {{ errorMessage }}
       </div>
     </div>
   </div>
