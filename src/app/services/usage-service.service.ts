@@ -126,6 +126,12 @@ export class UsageServiceService {
     return this.http.post<any>(url, usageSpec);
   }
 
+  /** Permanently deletes a usage spec; the backend only allows it for drafts (Active). */
+  deleteUsageSpec(id: string) {
+    const url = `${UsageServiceService.BASE_URL}/usage/usageSpecification/${id}`;
+    return this.http.delete<void>(url);
+  }
+
   updateUsageSpec(usageSpec:any,id:any){
     let url = `${UsageServiceService.BASE_URL}/usage/usageSpecification/${id}`;
 

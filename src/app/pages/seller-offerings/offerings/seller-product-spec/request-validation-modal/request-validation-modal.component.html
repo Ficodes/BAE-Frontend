@@ -1,0 +1,124 @@
+<div data-cy="requestValidationDrawer" class="fixed inset-0 z-50 bg-offerings-overlay transition-opacity duration-300"
+  [class.bg-opacity-40]="showModal" [class.bg-opacity-0]="!showModal"
+  [class.pointer-events-none]="!showModal"
+  [attr.aria-hidden]="!showModal"
+  (click)="closeModal.emit()">
+  <div role="dialog" aria-modal="true" aria-labelledby="request-validation-title"
+    class="absolute top-0 right-0 h-full w-full sm:max-w-[720px] bg-offerings-surface shadow-2xl flex flex-col transform transition-transform duration-300"
+    [class.translate-x-0]="showModal" [class.translate-x-full]="!showModal"
+    (click)="$event.stopPropagation()">
+
+    <div class="flex items-start justify-between gap-4 px-8 pt-6 pb-4 shrink-0">
+      <div>
+        <h3 id="request-validation-title" class="text-2xl font-extrabold text-offerings-text">{{ 'REQUEST_VALIDATION._title' | translate }}</h3>
+        <p class="mt-1 text-sm text-offerings-muted-text">{{ 'REQUEST_VALIDATION._desc' | translate }}</p>
+      </div>
+      <button type="button" (click)="closeModal.emit()" class="text-offerings-muted-text hover:text-offerings-body" [attr.aria-label]="'REQUEST_VALIDATION._close' | translate">
+        <svg class="w-6 h-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto px-8 py-2 flex flex-col gap-6">
+      <!-- Evidence -->
+      <section class="flex flex-col gap-3">
+        <h4 class="text-base font-semibold text-offerings-text">{{ 'REQUEST_VALIDATION._evidence_title' | translate }}</h4>
+        <div class="relative w-full border border-offerings-border rounded-2xl overflow-hidden">
+          <table class="w-full table-fixed text-sm text-left text-offerings-body">
+            <colgroup>
+              <col class="w-[38%]" />
+              <col class="w-[38%]" />
+              <col class="w-[24%]" />
+            </colgroup>
+            <thead class="text-xs text-offerings-muted-text uppercase">
+              <tr class="border-b border-offerings-border">
+                <th scope="col" class="px-6 py-3 font-semibold">{{ 'REQUEST_VALIDATION._col_type' | translate }}</th>
+                <th scope="col" class="px-6 py-3 font-semibold">{{ 'REQUEST_VALIDATION._col_name' | translate }}</th>
+                <th scope="col" class="px-6 py-3 font-semibold text-right">{{ 'REQUEST_VALIDATION._col_document' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (evidence of validationEvidenceRows; track evidence.type + evidence.name + evidence.value) {
+                <tr data-cy="requestValidationEvidence" class="border-t border-offerings-border hover:bg-offerings-page">
+                  <td class="px-6 py-4 align-top text-offerings-text break-words">{{ evidence.type | translate }}</td>
+                  <td class="px-6 py-4 align-top text-offerings-body break-words">{{ evidence.name || '-' }}</td>
+                  <td class="px-6 py-4 align-top text-right">
+                    @if (evidence.missing) {
+                      <span class="font-medium text-status-danger-border">{{ 'REQUEST_VALIDATION._not_provided' | translate }}</span>
+                    } @else if (isHttpUrl(evidence.value)) {
+                      <a data-cy="requestValidationDownload" [href]="evidence.value" [title]="evidence.value" target="_blank" rel="noopener" download
+                        [attr.aria-label]="('REQUEST_VALIDATION._download' | translate) + ' ' + (evidence.name || (evidence.type | translate))"
+                        class="inline-flex items-center gap-1.5 font-semibold text-primary-100 hover:underline">
+                        <svg class="w-5 h-5 shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                          <path fill-rule="evenodd" d="M12 2.25a.75.75 0 01.75.75v11.69l3.22-3.22a.75.75 0 111.06 1.06l-4.5 4.5a.75.75 0 01-1.06 0l-4.5-4.5a.75.75 0 111.06-1.06l3.22 3.22V3a.75.75 0 01.75-.75zm-9 13.5a.75.75 0 01.75.75v2.25a1.5 1.5 0 001.5 1.5h13.5a1.5 1.5 0 001.5-1.5V16.5a.75.75 0 011.5 0v2.25a3 3 0 01-3 3H6.75a3 3 0 01-3-3V16.5a.75.75 0 01.75-.75z" clip-rule="evenodd"/>
+                        </svg>
+                        {{ 'REQUEST_VALIDATION._download' | translate }}
+                      </a>
+                    } @else {
+                      <span class="block max-w-full overflow-hidden text-ellipsis whitespace-nowrap" [title]="evidence.value">{{ evidence.value }}</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Organization info -->
+      <section class="flex flex-col gap-3">
+        <h4 class="text-base font-semibold text-offerings-text">{{ 'REQUEST_VALIDATION._organization_title' | translate }}</h4>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          @for (field of organizationFields; track field.key) {
+            <div data-cy="requestValidationOrgField">
+              <p class="block text-sm font-semibold text-offerings-text mb-2">{{ field.label | translate }}</p>
+              <p class="bg-offerings-page border text-sm rounded-lg w-full p-3 break-all min-h-[46px]"
+                [class.border-offerings-border-strong]="!isMissing(organizationInfo[field.key])"
+                [class.text-offerings-text]="!isMissing(organizationInfo[field.key])"
+                [class.border-status-danger-border]="isMissing(organizationInfo[field.key])"
+                [class.text-status-danger-border]="isMissing(organizationInfo[field.key])">
+                {{ isMissing(organizationInfo[field.key]) ? ('REQUEST_VALIDATION._not_provided' | translate) : organizationInfo[field.key] }}
+              </p>
+            </div>
+          }
+        </div>
+      </section>
+
+      @if (hasMissingOrganizationInfo()) {
+        <div data-cy="requestValidationMissingOrg" role="alert" class="flex items-center gap-3 px-3 py-2 rounded-lg"
+          style="background: rgb(var(--theme-status-critical-bg)); border: 0.5px solid rgb(var(--theme-status-critical-border)); color: rgb(var(--theme-status-critical-text));">
+          <svg class="w-6 h-6 shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+            <path fill-rule="evenodd" d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12Zm9.75-4.5a.75.75 0 0 0-.75.75v3.75a.75.75 0 0 0 1.5 0V8.25a.75.75 0 0 0-.75-.75Zm0 8.25a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z" clip-rule="evenodd"/>
+          </svg>
+          <p class="text-sm" style="line-height: 24px;">{{ 'REQUEST_VALIDATION._missing_org_info' | translate }}</p>
+        </div>
+      }
+      @if (requestValidationError) {
+        <div data-cy="requestValidationError" role="alert" class="flex items-center gap-3 px-3 py-2 rounded-lg"
+          style="background: rgb(var(--theme-status-critical-bg)); border: 0.5px solid rgb(var(--theme-status-critical-border)); color: rgb(var(--theme-status-critical-text));">
+          <p class="text-sm break-words" style="line-height: 24px;">{{ requestValidationError }}</p>
+        </div>
+      }
+    </div>
+
+    <div class="flex justify-end items-center gap-4 px-8 py-4 shrink-0 border-t border-offerings-border">
+      <button type="button" (click)="closeModal.emit()"
+        class="inline-flex items-center gap-2 px-5 py-2.5 text-base font-semibold text-primary-100 rounded-lg hover:bg-offerings-page">
+        {{ 'REQUEST_VALIDATION._cancel' | translate }}
+      </button>
+      <button data-cy="requestValidationSubmit" type="button" (click)="submitRequestValidation()"
+        [disabled]="!canSubmit()"
+        [ngClass]="!canSubmit() ? 'opacity-50 cursor-not-allowed bg-offerings-border-strong text-offerings-disabled-strong' : 'bg-primary-100 text-offerings-on-dark hover:bg-primary-50'"
+        class="inline-flex items-center gap-2 px-6 py-2.5 text-base font-semibold rounded-lg">
+        @if (requestValidationLoading) {
+          <svg class="w-4 h-4 animate-spin" viewBox="0 0 100 101" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z" fill="currentColor" opacity="0.3"/>
+            <path d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z" fill="currentColor"/>
+          </svg>
+        }
+        {{ 'REQUEST_VALIDATION._submit' | translate }}
+      </button>
+    </div>
+  </div>
+</div>

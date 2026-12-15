@@ -103,7 +103,7 @@
                     <details #prodSpecPicker class="group relative" (focusout)="onPickerFocusOut(prodSpecPicker, $event)"
                       (keydown.escape)="prodSpecPicker.open = false; prodSpecTrigger.focus(); $event.stopPropagation()">
                       <summary #prodSpecTrigger data-cy="prodSpecTrigger" aria-labelledby="prodSpecLabel prodSpecValue"
-                        [attr.aria-describedby]="formType === 'update' ? 'prodSpecLocked' : null"
+                        [attr.aria-describedby]="identityLocked ? 'prodSpecLocked' : null"
                         class="flex items-center justify-between gap-2 w-full p-3 cursor-pointer list-none rounded-lg border bg-offerings-surface dark:bg-secondary-300 text-sm text-offerings-text dark:text-offerings-on-dark focus-visible:outline-primary-100 group-open:relative group-open:z-20 [&::-webkit-details-marker]:hidden"
                         [class.border-offerings-border-strong]="!(shouldShowRequiredErrors() && !selectedProdSpecId)"
                         [class.border-status-danger-border]="shouldShowRequiredErrors() && !selectedProdSpecId">
@@ -116,7 +116,7 @@
                       <div class="absolute left-0 right-0 z-20 mt-1 rounded-xl border border-offerings-border bg-offerings-surface dark:bg-secondary-300 shadow-lg">
                         <select id="prodSpecSelect" aria-labelledby="prodSpecLabel" aria-required="true"
                           [size]="prodSpecListSize"
-                          [value]="selectedProdSpecId" [disabled]="formType === 'update'"
+                          [value]="selectedProdSpecId" [disabled]="identityLocked"
                           (change)="onProdSpecChange($event); prodSpecPicker.open = !showProdSpecChangeModal"
                           (click)="onPickerOptionClick($event, prodSpecPicker, prodSpecTrigger)"
                           (keydown.enter)="$event.preventDefault(); prodSpecPicker.open = false; prodSpecTrigger.focus()"
@@ -133,12 +133,17 @@
                         </a>
                       </div>
                     </details>
-                    @if(formType === 'update'){
+                    @if(identityLocked){
                       <p id="prodSpecLocked" data-cy="productSpecUpdateLocked" class="mt-1 text-xs text-offerings-muted-text dark:text-offerings-on-dark-body">
                         {{ 'CREATE_OFFER._product_spec_update_locked' | translate }}
                       </p>
-                    } @else if(shouldShowRequiredErrors() && !selectedProdSpecId){
-                      <p class="mt-1 text-xs text-status-danger-border">{{ 'CREATE_OFFER._mandatory_field' | translate }}</p>
+                    } @else {
+                      @if(shouldShowRequiredErrors() && !selectedProdSpecId){
+                        <p class="mt-1 text-xs text-status-danger-border">{{ 'CREATE_OFFER._mandatory_field' | translate }}</p>
+                      }
+                      <p data-cy="productSpecLockNote" class="mt-1 text-xs text-offerings-muted-text dark:text-offerings-on-dark-body">
+                        {{ 'CREATE_OFFER._product_spec_lock_note' | translate }}
+                      </p>
                     }
                   }
                 </div>
@@ -153,6 +158,10 @@
                         data-cy="offerCatalogSelect"
                         [value]="selectedCatalogId"
                         (change)="onCatalogChange($event)"
+                        [disabled]="identityLocked"
+                        [attr.title]="identityLocked ? ('CREATE_OFFER._catalog_update_locked' | translate) : null"
+                        [class.cursor-not-allowed]="identityLocked"
+                        [class.opacity-60]="identityLocked"
                         class="block w-full p-3 bg-offerings-surface dark:bg-secondary-300 border text-sm text-offerings-text dark:text-offerings-on-dark rounded-lg focus:ring-primary-100 focus:border-primary-100"
                         [class.border-offerings-border-strong]="!(shouldShowRequiredErrors() && !selectedCatalogId)"
                         [class.border-status-danger-border]="shouldShowRequiredErrors() && !selectedCatalogId">
@@ -161,8 +170,17 @@
                           <option [value]="cat.id" [selected]="cat.id === selectedCatalogId">{{ cat.name }}</option>
                         }
                       </select>
-                      @if(shouldShowRequiredErrors() && !selectedCatalogId){
-                        <p class="mt-1 text-xs text-status-danger-border">{{ 'CREATE_OFFER._mandatory_field' | translate }}</p>
+                      @if(identityLocked){
+                        <p data-cy="catalogUpdateLocked" class="mt-1 text-xs text-offerings-muted-text dark:text-offerings-on-dark-body">
+                          {{ 'CREATE_OFFER._catalog_update_locked' | translate }}
+                        </p>
+                      } @else {
+                        @if(shouldShowRequiredErrors() && !selectedCatalogId){
+                          <p class="mt-1 text-xs text-status-danger-border">{{ 'CREATE_OFFER._mandatory_field' | translate }}</p>
+                        }
+                        <p data-cy="catalogLockNote" class="mt-1 text-xs text-offerings-muted-text dark:text-offerings-on-dark-body">
+                          {{ 'CREATE_OFFER._catalog_lock_note' | translate }}
+                        </p>
                       }
                       @if(availableCatalogs.length === 0){
                         <p class="mt-1 text-xs text-offerings-muted-text dark:text-offerings-on-dark-body">{{ 'CREATE_OFFER._no_catalogue_available' | translate }}</p>
@@ -337,8 +355,7 @@
               <app-edc-contract-definition-form
                 [data]="offer"
                 [form]="productOfferForm.controls['edcContractDefinition']"
-                [formType]="formType"
-                (formChange)="handleSubformChange($event)">
+                [formType]="formType">
               </app-edc-contract-definition-form>
             </div>
           } @else if (isOfferStep('price')) {
@@ -690,7 +707,7 @@
                                 <td class="px-4 py-3 text-offerings-body">{{ plan.description }}</td>
                                 <td class="px-4 py-3 text-offerings-body">{{ plan.paymentOnline ? 'Yes' : ('CREATE_OFFER._pp_online_no' | translate) }}</td>
                                 <td class="px-4 py-3 text-right relative">
-                                  <button type="button" (click)="toggleActionMenu(i); $event.stopPropagation()"
+                                  <button data-cy="pricePlanActions" type="button" (click)="toggleActionMenu(i); $event.stopPropagation()"
                                     class="p-1 rounded hover:bg-offerings-neutral"
                                     [attr.aria-label]="'CREATE_OFFER._pp_col_action' | translate">
                                     <svg class="w-5 h-5 text-offerings-body" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 24 24">
@@ -733,8 +750,7 @@
               <app-procurement-mode
                 [data]="offer"
                 [form]="productOfferForm.controls['procurementMode']"
-                [formType]="formType"
-                (formChange)="handleSubformChange($event)">
+                [formType]="formType">
               </app-procurement-mode>
             </div>
           }
@@ -757,29 +773,29 @@
             </button>
           } @else {
             @if(currentStep === 0){
-              <button type="button" (click)="onBackClick()"
+              <button data-cy="offerCancel" type="button" (click)="onBackClick()"
                 class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-offerings-body rounded-lg hover:bg-offerings-page">
                 {{ 'CREATE_OFFER._cancel' | translate }}
               </button>
             } @else {
-              <button type="button" (click)="goToStep(currentStep - 1)"
+              <button data-cy="offerPrevious" type="button" (click)="goToStep(currentStep - 1)"
                 class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-offerings-body rounded-lg hover:bg-offerings-page">
                 {{ 'CREATE_OFFER._previous_step' | translate }}
               </button>
             }
             @if(currentStep < steps.length - 1){
-              <button data-cy="offerNext" type="button" (click)="goToStep(currentStep + 1)"
-                [disabled]="!canNavigate(currentStep + 1)"
-                [ngClass]="!canNavigate(currentStep + 1) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50'"
+              <button data-cy="offerNext" type="button" (click)="saveAndContinue()"
+                [disabled]="loading || !validateCurrentStep()"
+                [ngClass]="(loading || !validateCurrentStep()) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50'"
                 class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-offerings-on-dark rounded-lg bg-primary-100">
-                {{ 'CREATE_OFFER._save_continue' | translate }}
+                {{ (stepRequiresSave() ? 'CREATE_OFFER._save_continue' : 'CREATE_OFFER._continue') | translate }}
               </button>
             } @else {
               <button data-cy="offerFinish" type="button" (click)="submitForm()"
                 [disabled]="!canSubmitOffer() || loading"
                 [ngClass]="(loading || !canSubmitOffer()) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary-50'"
                 class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-offerings-on-dark rounded-lg bg-primary-100">
-                {{ formType === 'update' ? ('UPDATE_OFFER._finish_update' | translate) : ('CREATE_OFFER._finish_create' | translate) }}
+                {{ (isCustomOffer ? 'CREATE_OFFER._finish_create' : 'CREATE_OFFER._finish_preview') | translate }}
               </button>
             }
           }
@@ -822,7 +838,7 @@
             class="flex-1 px-4 py-2.5 text-sm font-semibold text-status-danger-text rounded-lg border border-status-danger-bg hover:bg-status-danger-bg">
             {{ 'CREATE_OFFER._leave_discard' | translate }}
           </button>
-          <button type="button" (click)="confirmLeave()" [disabled]="!canSaveDraftOffer()"
+          <button data-cy="offerLeaveSave" type="button" (click)="confirmLeave()" [disabled]="!canSaveDraftOffer()"
             class="flex-1 px-4 py-2.5 text-sm font-semibold text-offerings-on-dark rounded-lg bg-primary-100 hover:bg-primary-50 disabled:bg-offerings-border-strong disabled:text-offerings-muted-text disabled:cursor-not-allowed disabled:hover:bg-offerings-border-strong">
             {{ 'CREATE_OFFER._leave_save_draft' | translate }}
           </button>

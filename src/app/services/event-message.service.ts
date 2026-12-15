@@ -16,7 +16,7 @@ export interface EventMessage {
   'AdminCategories' | 'CreateCategory' | 'UpdateCategory' | 'ShowCartToast' | 'HideCartToast' | 'CloseContact' | 'OpenServiceDetails' | 'OpenResourceDetails' | 'OpenProductInvDetails' |
   'SavePricePlan' | 'UpdatePricePlan' | 'ToggleEditPrice' | 'ToggleNewPrice' |
   'SubformChange' | 'CloseFeedback' | 'UpdateOffer' | 'CloseQuoteRequest' | 'UpdateUsageSpec' | 'UsageSpecList' | 'CreateUsageSpec' |
-  'FiltersCommitted' | 'SpecCreated' | 'LeaveOfferEditorRequest' | 'LeaveProductSpecEditorRequest' | 'LeaveServiceSpecEditorRequest' | 'LeaveResourceSpecEditorRequest' | 'UsageSpecChanged' | 'ProviderStatsLoaded' | 'ProviderStatsTransition';
+  'FiltersCommitted' | 'SpecCreated' | 'LeaveOfferEditorRequest' | 'LeaveProductSpecEditorRequest' | 'LeaveServiceSpecEditorRequest' | 'LeaveResourceSpecEditorRequest' | 'LeaveUsageSpecEditorRequest' | 'UsageSpecChanged' | 'ProviderStatsLoaded' | 'ProviderStatsTransition';
   text?: string,
   toastType?: 'success' | 'error',
   refreshCounts?: boolean,
@@ -147,6 +147,10 @@ export class EventMessageService {
 
   emitLeaveResourceSpecEditorRequest(){
     this.eventMessageSubject.next({ type: 'LeaveResourceSpecEditorRequest' });
+  }
+
+  emitLeaveUsageSpecEditorRequest(){
+    this.eventMessageSubject.next({ type: 'LeaveUsageSpecEditorRequest' });
   }
 
   emitSellerCatalog(show:boolean){

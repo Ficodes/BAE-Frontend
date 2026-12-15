@@ -9,6 +9,8 @@ import { By } from '@angular/platform-browser';
 import { UsageSpecComponent } from './usage-spec.component';
 import { UsageServiceService } from 'src/app/services/usage-service.service';
 import { UsageSpecMetricsComponent } from './usage-spec-metrics/usage-spec-metrics.component';
+import { EventMessageService } from 'src/app/services/event-message.service';
+import { of, throwError } from 'rxjs';
 
 describe('UsageSpecComponent', () => {
   let component: UsageSpecComponent;
@@ -103,7 +105,7 @@ describe('UsageSpecComponent', () => {
   }));
 
   it('blocks advancing and submission throughout the debounce and both responses', fakeAsync(() => {
-    const create = spyOn(component, 'createUsageSpec');
+    const create = spyOn(TestBed.inject(UsageServiceService), 'postUsageSpec').and.returnValue(of({ id: 'created' }) as any);
     addMetric();
     name.setValue('Requests');
     component.goToStep(1);
@@ -130,11 +132,14 @@ describe('UsageSpecComponent', () => {
     const post = spyOn(service, 'postUsageSpec');
     const patch = spyOn(service, 'updateUsageSpec');
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[data-cy="btnCreateUsageSpec"]').disabled).toBeTrue();
     expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('USAGE_SPECS._checking_name');
-    component.updateUsageSpec();
+    component.currentStep = 1;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-cy="btnCreateUsageSpec"]').disabled).toBeTrue();
+    component.submitForm();
+    component.confirmLeave();
     component.formType = 'create';
-    component.createUsageSpec();
+    component.submitForm();
     expect(post).not.toHaveBeenCalled();
     expect(patch).not.toHaveBeenCalled();
     tick(500);
@@ -257,24 +262,27 @@ describe('UsageSpecComponent', () => {
     tick();
   }));
 
-  it('blocks summary navigation when no metrics have been added', fakeAsync(() => {
+  it('blocks saving when no metrics have been added', fakeAsync(() => {
     name.setValue('Requests');
     tick(500);
     expectChecks('Requests').forEach(req => req.flush([]));
-    component.currentStep = 1;
+    component.goToStep(1);
+    fixture.detectChanges();
     expect(component.validateCurrentStep()).toBeFalse();
-    expect(component.canNavigate(2)).toBeFalse();
+    expect(fixture.nativeElement.querySelector('[data-cy="btnCreateUsageSpec"]').disabled).toBeTrue();
+    component.submitForm();
+    httpMock.expectNone(() => true);
   }));
 
-  it('allows summary navigation after validating the name and adding a metric', fakeAsync(() => {
+  it('allows saving after validating the name and adding a metric', fakeAsync(() => {
     name.setValue('Requests');
     tick(500);
     expectChecks('Requests').forEach(req => req.flush([]));
+    component.goToStep(1);
     addMetric();
-    component.currentStep = 1;
+    fixture.detectChanges();
     expect(component.validateCurrentStep()).toBeTrue();
-    component.goToStep(2);
-    expect(component.currentStep).toBe(2);
+    expect(fixture.nativeElement.querySelector('[data-cy="btnCreateUsageSpec"]').disabled).toBeFalse();
   }));
 
   for (const formType of ['create', 'update'] as const) {
@@ -294,15 +302,12 @@ describe('UsageSpecComponent', () => {
 
       expect(component.usageSpecForm.get('metrics')?.hasError('duplicateMetricNames')).toBeTrue();
       expect(component.validateCurrentStep()).toBeFalse();
-      expect(component.canNavigate(2)).toBeFalse();
       expect(fixture.nativeElement.querySelector('[data-cy="duplicateMetricNamesError"]').textContent).toContain('USAGE_SPECS._duplicate_metric_names');
-      expect(fixture.nativeElement.querySelector('[data-cy="usageSpecNext"]').disabled).toBeTrue();
-      if (formType === 'update') expect(fixture.nativeElement.querySelector('[data-cy="btnCreateUsageSpec"]').disabled).toBeTrue();
-      component.goToStep(2);
-      expect(component.currentStep).toBe(1);
+      expect(fixture.nativeElement.querySelector('[data-cy="btnCreateUsageSpec"]').disabled).toBeTrue();
       component.submitForm();
-      component.createUsageSpec();
-      component.updateUsageSpec();
+      component.confirmLeave();
+      component.currentStep = 0;
+      component.saveAndContinue();
       httpMock.expectNone(() => true);
     }));
 
@@ -324,7 +329,6 @@ describe('UsageSpecComponent', () => {
       fixture.detectChanges();
       expect(component.usageSpecForm.valid).toBeTrue();
       expect(fixture.nativeElement.querySelector('[data-cy="duplicateMetricNamesError"]')).toBeNull();
-      component.goToStep(2);
       component.submitForm();
       const req = httpMock.expectOne(request => request.method === (formType === 'create' ? 'POST' : 'PATCH'));
       expect(req.request.body.specCharacteristic).toEqual([
@@ -372,7 +376,7 @@ describe('UsageSpecComponent', () => {
     child.saveMetric();
     const staleRows = [...child.metrics];
     child.deleteMetric(child.metrics[1]);
-    component.handleSubformChange({
+    TestBed.inject(EventMessageService).emitSubformChange({
       subformType: 'metrics', isDirty: true, dirtyFields: ['creatingMetrics'], originalValue: [], currentValue: staleRows
     });
     component.submitForm();
@@ -415,4 +419,224 @@ describe('UsageSpecComponent', () => {
     req.flush({});
     tick();
   }));
+
+  describe('saving and leaving', () => {
+    let service: UsageServiceService;
+    let eventMessage: EventMessageService;
+
+    beforeEach(() => {
+      service = TestBed.inject(UsageServiceService);
+      eventMessage = TestBed.inject(EventMessageService);
+    });
+
+    function validName(value = 'Requests', limit = 1) {
+      name.setValue(value);
+      tick(500);
+      expectChecks(value, limit).forEach(req => req.flush([]));
+    }
+
+    function openExisting(spec: any) {
+      component.formType = 'update';
+      component.usageSpec = spec;
+      component.ngOnInit();
+      tick(500);
+      expectChecks(spec.name, 2).forEach(req => req.flush([]));
+      fixture.detectChanges();
+    }
+
+    function button(cy: string): HTMLButtonElement {
+      return fixture.nativeElement.querySelector(`[data-cy="${cy}"]`);
+    }
+
+    const existing = () => ({
+      id: 'spec-1', name: 'Requests', description: 'Desc', lifecycleStatus: 'Active',
+      specCharacteristic: [{ name: 'API calls', valueType: 'number' }]
+    });
+
+    it('should have only the general info and metrics steps', () => {
+      expect(component.steps).toEqual(['USAGE_SPECS._general_info', 'USAGE_SPECS._metrics']);
+      expect(fixture.nativeElement.querySelectorAll('[data-cy="usageSpecStep"]').length).toBe(2);
+    });
+
+    it('should not save general info while creating, and create the spec with the final save', fakeAsync(() => {
+      const post = spyOn(service, 'postUsageSpec').and.returnValue(of({ id: 'created', lifecycleStatus: 'Active' }) as any);
+      const stats = spyOn(eventMessage, 'emitProviderStatsTransition');
+      validName();
+      fixture.detectChanges();
+      expect(button('usageSpecNext').textContent).toContain('USAGE_SPECS._continue');
+
+      button('usageSpecNext').click();
+      expect(component.currentStep).toBe(1);
+      expect(post).not.toHaveBeenCalled();
+
+      addMetric();
+      component.submitForm();
+      expect(post).toHaveBeenCalledOnceWith({
+        name: 'Requests', description: '', specCharacteristic: [{ name: 'API calls', valueType: 'number' }],
+        lifecycleStatus: 'Active', relatedParty: [jasmine.objectContaining({ id: 'party-1' })]
+      } as any);
+      expect(stats).toHaveBeenCalledOnceWith({ entity: 'usageSpecification', previousLifecycleStatus: null, nextLifecycleStatus: 'Active' });
+      fixture.detectChanges();
+      const text = fixture.nativeElement.textContent;
+      expect(text).toContain('USAGE_SPECS._saved_title');
+      expect(text).toContain('USAGE_SPECS._saved_desc');
+      expect(text).not.toContain('_saved_title_edit');
+    }));
+
+    it('should close as a draft with Later', fakeAsync(() => {
+      spyOn(service, 'postUsageSpec').and.returnValue(of({ id: 'created' }) as any);
+      const toast = spyOn(eventMessage, 'emitSpecCreated');
+      const list = spyOn(eventMessage, 'emitUsageSpecList');
+      validName();
+      addMetric();
+      component.submitForm();
+
+      component.finishAsDraft();
+
+      expect(toast).toHaveBeenCalledWith('USAGE_SPECS._draft_saved');
+      expect(list).toHaveBeenCalledWith(true);
+      expect(component.showSuccessModal).toBeFalse();
+    }));
+
+    it('should validate the saved spec from the modal', fakeAsync(() => {
+      spyOn(service, 'postUsageSpec').and.returnValue(of({ id: 'created' }) as any);
+      const patch = spyOn(service, 'updateUsageSpec').and.returnValue(of({}) as any);
+      const stats = spyOn(eventMessage, 'emitProviderStatsTransition');
+      const toast = spyOn(eventMessage, 'emitSpecCreated');
+      validName();
+      addMetric();
+      component.submitForm();
+
+      component.validateSpec();
+
+      expect(patch).toHaveBeenCalledOnceWith({ lifecycleStatus: 'Launched' }, 'created');
+      expect(stats).toHaveBeenCalledWith({ entity: 'usageSpecification', previousLifecycleStatus: 'Active', nextLifecycleStatus: 'Launched' });
+      expect(toast).toHaveBeenCalledWith('USAGE_SPECS._validate_success');
+    }));
+
+    it('should show the error and stay when the save fails', fakeAsync(() => {
+      spyOn(service, 'postUsageSpec').and.returnValue(throwError(() => ({ status: 500, error: { error: 'Boom' } })));
+      const list = spyOn(eventMessage, 'emitUsageSpecList');
+      validName();
+      addMetric();
+      component.submitForm();
+      fixture.detectChanges();
+
+      expect(component.loading).toBeFalse();
+      expect(component.showSuccessModal).toBeFalse();
+      expect(button('usageSpecError').textContent).toContain('USAGE_SPECS._create_error');
+      expect(list).not.toHaveBeenCalled();
+      tick(3000);
+    }));
+
+    it('should save edits with Save and continue, sending only the edited fields', fakeAsync(() => {
+      openExisting(existing());
+      const patch = spyOn(service, 'updateUsageSpec').and.returnValue(of({ id: 'spec-1', lifecycleStatus: 'Active' }) as any);
+      expect(button('usageSpecNext').textContent).toContain('USAGE_SPECS._save_continue');
+      validName('Renamed', 2);
+
+      component.saveAndContinue();
+
+      expect(patch).toHaveBeenCalledOnceWith({
+        name: 'Renamed', description: 'Desc', specCharacteristic: [{ name: 'API calls', valueType: 'number' }]
+      } as any, 'spec-1');
+      expect(component.currentStep).toBe(1);
+
+      component.submitForm();
+      expect(patch).toHaveBeenCalledTimes(1);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('USAGE_SPECS._saved_title_edit');
+      expect(fixture.nativeElement.textContent).toContain('USAGE_SPECS._saved_desc_edit');
+    }));
+
+    it('should not offer validation when saving a spec that is already validated', fakeAsync(() => {
+      openExisting({ ...existing(), lifecycleStatus: 'Launched' });
+      spyOn(service, 'updateUsageSpec').and.returnValue(of({ id: 'spec-1', lifecycleStatus: 'Launched' }) as any);
+      const toast = spyOn(eventMessage, 'emitSpecCreated');
+      component.usageSpecForm.get('generalInfo.description')?.setValue('Changed');
+
+      component.submitForm();
+
+      expect(component.showSuccessModal).toBeFalse();
+      expect(toast).toHaveBeenCalledWith('USAGE_SPECS._update_success');
+    }));
+
+    it('should leave an untouched existing spec without asking', fakeAsync(() => {
+      openExisting(existing());
+      const list = spyOn(eventMessage, 'emitUsageSpecList');
+
+      component.onBackClick();
+
+      expect(component.showLeaveModal).toBeFalse();
+      expect(list).toHaveBeenCalledWith(true);
+    }));
+
+    it('should ask before leaving with unsaved changes, also from the header', fakeAsync(() => {
+      const list = spyOn(eventMessage, 'emitUsageSpecList');
+      name.setValue('Draft');
+      fixture.detectChanges();
+
+      button('usageSpecCancel').click();
+      fixture.detectChanges();
+      expect(component.showLeaveModal).toBeTrue();
+      expect(button('usageSpecLeaveModal')).not.toBeNull();
+      component.cancelLeave();
+
+      eventMessage.emitLeaveUsageSpecEditorRequest();
+      expect(component.showLeaveModal).toBeTrue();
+      expect(list).not.toHaveBeenCalled();
+      tick(500);
+      expectChecks('Draft').forEach(req => req.flush([]));
+    }));
+
+    it('should leave without saving when discarding', fakeAsync(() => {
+      const post = spyOn(service, 'postUsageSpec');
+      const list = spyOn(eventMessage, 'emitUsageSpecList');
+      validName();
+      component.onBackClick();
+
+      component.discardLeave();
+
+      expect(post).not.toHaveBeenCalled();
+      expect(list).toHaveBeenCalledWith(true);
+    }));
+
+    it('should only save a draft from the leave modal once the required data is complete', fakeAsync(() => {
+      const post = spyOn(service, 'postUsageSpec').and.returnValue(of({ id: 'created' }) as any);
+      const toast = spyOn(eventMessage, 'emitSpecCreated');
+      validName();
+      component.onBackClick();
+      fixture.detectChanges();
+      expect(button('usageSpecLeaveSave').disabled).toBeTrue();
+      component.confirmLeave();
+      expect(post).not.toHaveBeenCalled();
+
+      addMetric();
+      component.confirmLeave();
+
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(toast).toHaveBeenCalledWith('USAGE_SPECS._draft_saved');
+    }));
+
+    it('should only reach steps already reached from the stepper while creating', fakeAsync(() => {
+      validName();
+      component.handleStepClick(1);
+      expect(component.currentStep).toBe(0);
+      component.saveAndContinue();
+      component.handleStepClick(0);
+      component.handleStepClick(1);
+      expect(component.currentStep).toBe(1);
+    }));
+
+    it('should let the stepper jump to the metrics step when editing, without saving', fakeAsync(() => {
+      openExisting(existing());
+      const patch = spyOn(service, 'updateUsageSpec');
+      component.usageSpecForm.get('generalInfo.description')?.setValue('Changed');
+
+      component.handleStepClick(1);
+
+      expect(component.currentStep).toBe(1);
+      expect(patch).not.toHaveBeenCalled();
+    }));
+  });
 });

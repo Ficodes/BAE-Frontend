@@ -445,16 +445,21 @@ export class SellerOfferComponent implements OnInit, OnDestroy {
     this.performDeleteOffer(offer);
   }
 
+  /** Drafts (Active) are deleted permanently; other states are archived. */
+  get deleteIsPermanent(): boolean {
+    return this.deleteConfirmation?.lifecycleStatus === 'Active';
+  }
+
   get deleteOfferTitleKey(): string {
-    return 'OFFERINGS._delete_offer_title';
+    return this.deleteIsPermanent ? 'OFFERINGS._delete_offer_permanent_title' : 'OFFERINGS._delete_offer_title';
   }
 
   get deleteOfferDescriptionKey(): string {
-    return 'OFFERINGS._delete_offer_desc';
+    return this.deleteIsPermanent ? 'OFFERINGS._delete_offer_permanent_desc' : 'OFFERINGS._delete_offer_desc';
   }
 
   get deleteOfferConfirmKey(): string {
-    return 'OFFERINGS._delete';
+    return this.deleteIsPermanent ? 'OFFERINGS._delete_permanently' : 'OFFERINGS._delete';
   }
 
   get deleteOfferName(): string {
@@ -473,13 +478,16 @@ export class SellerOfferComponent implements OnInit, OnDestroy {
   }
 
   private performDeleteOffer(offer: any){
+    const permanent = offer.lifecycleStatus === 'Active';
     const onSuccess = () => {
       this.clearDeleteConfirmation();
-      this.eventMessage.emitSpecCreated(this.translate.instant('OFFERINGS._offer_delete_success'));
+      this.eventMessage.emitSpecCreated(this.translate.instant(permanent
+        ? 'OFFERINGS._offer_delete_permanent_success'
+        : 'OFFERINGS._offer_delete_success'));
       this.eventMessage.emitProviderStatsTransition({
         entity: 'productOffering',
         previousLifecycleStatus: offer.lifecycleStatus as LifecycleStatus,
-        nextLifecycleStatus: 'Obsolete'
+        nextLifecycleStatus: permanent ? null : 'Obsolete'
       });
       this.getOffers(false);
       this.loadStatusCounts();
@@ -487,9 +495,15 @@ export class SellerOfferComponent implements OnInit, OnDestroy {
     const onError = (err: any) => {
       this.clearDeleteConfirmation();
       console.error('Product offer delete failed', err);
-      this.emitApiError('OFFERINGS._offer_delete_error', err);
+      this.emitApiError(permanent ? 'OFFERINGS._offer_delete_permanent_error' : 'OFFERINGS._offer_delete_error', err);
     };
-    if(offer.lifecycleStatus === 'Launched'){
+    if(permanent){
+      // The backend also deletes the price plans of the offer
+      this.api.deleteProductOffering(offer.id).subscribe({
+        next: onSuccess,
+        error: onError
+      });
+    } else if(offer.lifecycleStatus === 'Launched'){
       this.api.updateProductOffering({ lifecycleStatus: 'Retired' }, offer.id).subscribe({
         next: () => {
           this.api.updateProductOffering({ lifecycleStatus: 'Obsolete' }, offer.id).subscribe({

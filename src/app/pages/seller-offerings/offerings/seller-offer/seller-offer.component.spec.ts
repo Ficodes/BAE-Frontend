@@ -35,6 +35,7 @@ describe('SellerOfferComponent', () => {
       'getProductById',
       'checkOfferingLaunch',
       'updateProductOffering',
+      'deleteProductOffering',
     ]);
     paginationSpy = jasmine.createSpyObj<PaginationService>('PaginationService', ['getItemsPaginated']);
     localStorageSpy = jasmine.createSpyObj<LocalStorageService>('LocalStorageService', ['getObject']);
@@ -468,22 +469,59 @@ describe('SellerOfferComponent', () => {
     });
   });
 
-  it('deleteOffer should archive an active offer with one request after confirmation', () => {
+  it('deleteOffer should permanently delete a draft offer with a DELETE request after confirmation', () => {
     spyOn(component, 'getOffers');
     spyOn(component, 'loadStatusCounts');
+    apiSpy.deleteProductOffering.and.returnValue(of(undefined) as any);
     const offer = { id: 'off-3', name: 'Offer Three', lifecycleStatus: 'Active' };
 
     component.deleteOffer(offer);
 
     expect(component.deleteConfirmation).toBe(offer);
-    expect(apiSpy.updateProductOffering).not.toHaveBeenCalled();
+    expect(component.deleteIsPermanent).toBeTrue();
+    expect(component.deleteOfferTitleKey).toBe('OFFERINGS._delete_offer_permanent_title');
+    expect(component.deleteOfferDescriptionKey).toBe('OFFERINGS._delete_offer_permanent_desc');
+    expect(component.deleteOfferConfirmKey).toBe('OFFERINGS._delete_permanently');
+    expect(apiSpy.deleteProductOffering).not.toHaveBeenCalled();
 
     component.confirmDeleteOffer();
 
-    expect(apiSpy.updateProductOffering).toHaveBeenCalledWith({ lifecycleStatus: 'Obsolete' }, 'off-3');
-    expect(apiSpy.updateProductOffering).toHaveBeenCalledTimes(1);
+    expect(apiSpy.deleteProductOffering).toHaveBeenCalledOnceWith('off-3');
+    expect(apiSpy.updateProductOffering).not.toHaveBeenCalled();
+    expect(eventMessageSpy.emitSpecCreated).toHaveBeenCalledWith('OFFERINGS._offer_delete_permanent_success');
+    expect(eventMessageSpy.emitProviderStatsTransition).toHaveBeenCalledOnceWith({
+      entity: 'productOffering', previousLifecycleStatus: 'Active', nextLifecycleStatus: null
+    });
     expect(component.deleteConfirmation).toBeNull();
     expect(component.deleteLoading).toBeFalse();
+  });
+
+  it('deleteOffer should keep archiving offers that are not drafts', () => {
+    spyOn(component, 'getOffers');
+    spyOn(component, 'loadStatusCounts');
+    const offer = { id: 'off-6', name: 'Offer Six', lifecycleStatus: 'Retired' };
+
+    component.deleteOffer(offer);
+    expect(component.deleteIsPermanent).toBeFalse();
+    expect(component.deleteOfferTitleKey).toBe('OFFERINGS._delete_offer_title');
+    component.confirmDeleteOffer();
+
+    expect(apiSpy.deleteProductOffering).not.toHaveBeenCalled();
+    expect(apiSpy.updateProductOffering).toHaveBeenCalledOnceWith({ lifecycleStatus: 'Obsolete' }, 'off-6');
+  });
+
+  it('deleteOffer should explain why a draft offer cannot be deleted', () => {
+    const reason = 'The product offering cannot be deleted because it is included in offering bundles';
+    apiSpy.deleteProductOffering.and.returnValue(throwError(() => ({ status: 409, error: { error: reason } })) as any);
+
+    component.deleteOffer({ id: 'off-7', lifecycleStatus: 'Active' });
+    component.confirmDeleteOffer();
+
+    const [message, type] = eventMessageSpy.emitSpecCreated.calls.mostRecent().args;
+    expect(message).toContain('OFFERINGS._offer_delete_permanent_error');
+    expect(message).toContain('ERRORS._reason');
+    expect(type).toBe('error');
+    expect(eventMessageSpy.emitProviderStatsTransition).not.toHaveBeenCalled();
   });
 
   it('cancelDeleteOffer should clear pending delete without calling API', () => {

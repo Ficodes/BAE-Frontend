@@ -154,13 +154,15 @@ describe('HeaderComponent', () => {
     expect(component.activeEditor).toBeNull();
   });
 
-  it('workspace back should return usage spec editors to the usage spec list', () => {
+  it('workspace back should request usage spec editor leave handling', () => {
+    const leaveSpy = spyOn(eventMessage, 'emitLeaveUsageSpecEditorRequest').and.callThrough();
     const usageListSpy = spyOn(eventMessage, 'emitUsageSpecList').and.callThrough();
     component.activeEditor = 'usageSpec';
 
     component.onWorkspaceBackClick();
 
-    expect(usageListSpy).toHaveBeenCalledOnceWith(true);
+    expect(leaveSpy).toHaveBeenCalledTimes(1);
+    expect(usageListSpy).not.toHaveBeenCalled();
   });
 
   it('workspace back should request product spec editor leave handling', () => {

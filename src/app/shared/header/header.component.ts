@@ -404,7 +404,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, DoCheck, OnDestro
         this.eventMessage.emitLeaveResourceSpecEditorRequest();
         break;
       case 'usageSpec':
-        this.eventMessage.emitUsageSpecList(true);
+        this.eventMessage.emitLeaveUsageSpecEditorRequest();
         break;
       case 'catalog':
         this.eventMessage.emitSellerCatalog(true);

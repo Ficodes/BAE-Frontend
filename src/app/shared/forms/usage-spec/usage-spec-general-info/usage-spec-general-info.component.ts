@@ -38,7 +38,6 @@ export class UsageSpecGeneralInfoComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
 
   constructor(private eventMessage: EventMessageService) {
-    console.log('🔄 Initializing GeneralInfoComponent');
   }
 
   get formGroup(): FormGroup {
@@ -68,11 +67,9 @@ export class UsageSpecGeneralInfoComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
-    console.log('📝 Initializing form in', this.formType, 'mode');
     this.isEditMode = this.formType === 'update';
     
     if (this.isEditMode && this.data) {
-      console.log('Initializing form in update mode with data:', this.data);
       this.formGroup.addControl('name', new FormControl<string>(this.data.name, [Validators.required, Validators.maxLength(100), noWhitespaceValidator]));
       this.formGroup.addControl('description', new FormControl<string>(this.data.description, Validators.maxLength(100000)));
       
@@ -81,9 +78,7 @@ export class UsageSpecGeneralInfoComponent implements OnInit, OnDestroy {
         name: this.data.name,
         description: this.data.description
       };
-      console.log('📝 Original value stored:', this.originalValue);
     } else {
-      console.log('Initializing form in create mode');
       this.formGroup.addControl('name', new FormControl<string>('', [Validators.required, Validators.maxLength(100), noWhitespaceValidator]));
       this.formGroup.addControl('description', new FormControl<string>(''));
     }
@@ -94,7 +89,6 @@ export class UsageSpecGeneralInfoComponent implements OnInit, OnDestroy {
         debounceTime(500), // Esperar 500ms después del último cambio antes de emitir
         takeUntil(this.destroy$)
       ).subscribe((newValue) => {
-        console.log('📝 Form value changed:', newValue);
         const dirtyFields = this.getDirtyFields(newValue);
         
         if (dirtyFields.length > 0) {
@@ -106,7 +100,6 @@ export class UsageSpecGeneralInfoComponent implements OnInit, OnDestroy {
             originalValue: this.originalValue,
             currentValue: newValue
           };
-          console.log('🚀 Emitting change state:', changeState);
           this.eventMessage.emitSubformChange(changeState);
         } else {
           this.hasBeenModified = false;
@@ -116,7 +109,6 @@ export class UsageSpecGeneralInfoComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
-    console.log('🗑️ Destroying GeneralInfoComponent');
     this.destroy$.next();
     this.destroy$.complete();
   }

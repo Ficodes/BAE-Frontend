@@ -14,6 +14,7 @@ import { environment } from 'src/environments/environment';
 import { TranslateService } from '@ngx-translate/core';
 import { formatApiErrorMessage } from 'src/app/shared/error-message/api-error-message';
 import { LifecycleStatus, ProviderStats, tabCountsFromProviderStats } from 'src/app/models/provider-stats.model';
+import { isProductSpecValidatable } from 'src/app/shared/product-spec/product-spec-completeness';
 
 @Component({
   selector: 'seller-product-spec',
@@ -34,6 +35,7 @@ export class SellerProductSpecComponent implements OnInit, OnDestroy {
   filter: any = undefined;
   status: any[] = ['Active'];
   selectedTab: string = 'Draft';
+  private validatableCache = new WeakMap<object, boolean>();
   tabStatusMap: { [k: string]: LifecycleStatus[] } = {
     Draft: ['Active'],
     Validated: ['Launched'],
@@ -209,21 +211,33 @@ export class SellerProductSpecComponent implements OnInit, OnDestroy {
   }
 
   rowStatusBadge(prod: any): { text: string, bg: string, color: string } {
-    const hasChars = (prod?.productSpecCharacteristic && prod.productSpecCharacteristic.length > 0);
     if (prod?.lifecycleStatus === 'Launched') {
       return { text: 'Validated', bg: 'rgb(var(--theme-status-success-bg))', color: 'rgb(var(--theme-status-success-text))' };
     }
     if (prod?.lifecycleStatus === 'Retired' || prod?.lifecycleStatus === 'Obsolete') {
       return { text: 'Deleted', bg: 'rgb(var(--theme-status-danger-bg))', color: 'rgb(var(--theme-status-danger-text))' };
     }
-    if (hasChars) {
+    if (this.canValidateProd(prod)) {
       return { text: 'Ready to be validated', bg: 'rgb(var(--theme-status-ready-bg))', color: 'rgb(var(--theme-status-ready-text))' };
     }
     return { text: 'Not completed', bg: 'rgb(var(--theme-status-warning-bg))', color: 'rgb(var(--theme-status-warning-text))' };
   }
 
+  /** An Active spec can be validated once its mandatory information is saved. */
+  canValidateProd(prod: any): boolean {
+    if (prod?.lifecycleStatus !== 'Active') return false;
+    // The check parses the description, and the template calls it several
+    // times per row on each change detection, so cache it per spec object.
+    let validatable = this.validatableCache.get(prod);
+    if (validatable === undefined) {
+      validatable = isProductSpecValidatable(prod);
+      this.validatableCache.set(prod, validatable);
+    }
+    return validatable;
+  }
+
   validateProd(prod: any) {
-    if (!prod?.id) return;
+    if (!prod?.id || !this.canValidateProd(prod)) return;
     this.prodSpecService.updateProdSpec({ lifecycleStatus: 'Launched' }, prod.id).subscribe({
       next: () => {
         this.openMenuIdx = null;
@@ -273,28 +287,41 @@ export class SellerProductSpecComponent implements OnInit, OnDestroy {
     this.deleteConfirmation = null;
   }
 
+  /** Drafts (Active) are deleted permanently; other states are only marked as deleted. */
+  get deleteIsPermanent(): boolean {
+    return this.deleteConfirmation?.lifecycleStatus === 'Active';
+  }
+
   private performDeleteProd(prod: any) {
+    const permanent = prod.lifecycleStatus === 'Active';
+    const lifecycleStatus: LifecycleStatus | null = permanent ? null : 'Retired';
     const onSuccess = () => {
-        this.clearDeleteConfirmation();
-        this.eventMessage.emitSpecCreated(this.translate.instant('OFFERINGS._product_spec_delete_success'));
-        this.eventMessage.emitProviderStatsTransition({
-          entity: 'productSpecification',
-          previousLifecycleStatus: prod.lifecycleStatus as LifecycleStatus,
-          nextLifecycleStatus: lifecycleStatus as LifecycleStatus
-        });
-        this.getProdSpecs(false);
-        this.loadStatusCounts();
-      };
+      this.clearDeleteConfirmation();
+      this.eventMessage.emitSpecCreated(this.translate.instant(permanent
+        ? 'OFFERINGS._product_spec_delete_permanent_success'
+        : 'OFFERINGS._product_spec_delete_success'));
+      this.eventMessage.emitProviderStatsTransition({
+        entity: 'productSpecification',
+        previousLifecycleStatus: prod.lifecycleStatus as LifecycleStatus,
+        nextLifecycleStatus: lifecycleStatus
+      });
+      this.getProdSpecs(false);
+      this.loadStatusCounts();
+    };
     const onError = (err: any) => {
       this.clearDeleteConfirmation();
-      console.error('Product spec delete failed', err);
+      console.error('Prod spec delete failed', err);
       this.eventMessage.emitSpecCreated(
-        formatApiErrorMessage(this.translate, 'OFFERINGS._product_spec_delete_error', err),
+        formatApiErrorMessage(this.translate, permanent
+          ? 'OFFERINGS._product_spec_delete_permanent_error'
+          : 'OFFERINGS._product_spec_delete_error', err),
         'error'
       );
     };
-    const lifecycleStatus = prod.lifecycleStatus === 'Active' ? 'Obsolete' : 'Retired';
-    this.prodSpecService.updateProdSpec({ lifecycleStatus }, prod.id).subscribe({
+    const request$ = permanent
+      ? this.prodSpecService.deleteProdSpec(prod.id)
+      : this.prodSpecService.updateProdSpec({ lifecycleStatus }, prod.id);
+    request$.subscribe({
       next: onSuccess,
       error: onError
     });

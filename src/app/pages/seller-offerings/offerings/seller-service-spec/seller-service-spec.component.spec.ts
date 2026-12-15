@@ -3,7 +3,7 @@ import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { RouterTestingModule } from '@angular/router/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { EventMessageService } from 'src/app/services/event-message.service';
 import { ServiceSpecServiceService } from 'src/app/services/service-spec-service.service';
 
@@ -80,16 +80,59 @@ describe('SellerServiceSpecComponent', () => {
     expect(component.deleteLoading).toBeFalse();
   });
 
-  it('deleteServ should archive an active service spec as obsolete with one request', () => {
-    const updateSpy = spyOn(serviceSpecService, 'updateServSpec').and.returnValue(of({}) as any);
-    spyOn(eventMessage, 'emitSpecCreated');
+  it('deleteServ should permanently delete a draft with a DELETE request', () => {
+    const deleteSpy = spyOn(serviceSpecService, 'deleteServSpec').and.returnValue(of(undefined) as any);
+    const updateSpy = spyOn(serviceSpecService, 'updateServSpec');
+    const toastSpy = spyOn(eventMessage, 'emitSpecCreated');
+    const statsSpy = spyOn(eventMessage, 'emitProviderStatsTransition');
     spyOn(component, 'getServSpecs');
     spyOn(component, 'loadStatusCounts');
+
+    component.deleteServ({ id: 'serv-active', name: 'Draft', lifecycleStatus: 'Active' });
+    expect(component.deleteIsPermanent).toBeTrue();
+    component.confirmDeleteServ();
+
+    expect(deleteSpy).toHaveBeenCalledOnceWith('serv-active');
+    expect(updateSpy).not.toHaveBeenCalled();
+    expect(toastSpy).toHaveBeenCalledWith('OFFERINGS._service_spec_delete_permanent_success');
+    expect(statsSpy).toHaveBeenCalledOnceWith({
+      entity: 'serviceSpecification', previousLifecycleStatus: 'Active', nextLifecycleStatus: null
+    });
+    expect(component.getServSpecs).toHaveBeenCalled();
+  });
+
+  it('deleteServ should warn that deleting a draft is permanent', () => {
+    component.deleteServ({ id: 'serv-active', name: 'Draft', lifecycleStatus: 'Active' });
+    fixture.detectChanges();
+    let text = fixture.nativeElement.textContent;
+    expect(text).toContain('OFFERINGS._delete_service_spec_permanent_title');
+    expect(text).toContain('OFFERINGS._delete_service_spec_permanent_desc');
+    expect(text).toContain('OFFERINGS._delete_permanently');
+
+    component.cancelDeleteServ();
+    component.deleteServ({ id: 'serv-launched', name: 'Validated', lifecycleStatus: 'Launched' });
+    fixture.detectChanges();
+    text = fixture.nativeElement.textContent;
+    expect(component.deleteIsPermanent).toBeFalse();
+    expect(text).toContain('OFFERINGS._delete_service_spec_title');
+    expect(text).not.toContain('_permanent');
+  });
+
+  it('deleteServ should explain why a draft cannot be deleted', () => {
+    const reason = 'The spec cannot be deleted because it is used by product offerings';
+    spyOn(serviceSpecService, 'deleteServSpec').and.returnValue(throwError(() => ({ status: 409, error: { error: reason } })) as any);
+    const toastSpy = spyOn(eventMessage, 'emitSpecCreated');
+    const statsSpy = spyOn(eventMessage, 'emitProviderStatsTransition');
 
     component.deleteServ({ id: 'serv-active', lifecycleStatus: 'Active' });
     component.confirmDeleteServ();
 
-    expect(updateSpy).toHaveBeenCalledOnceWith({ lifecycleStatus: 'Obsolete' }, 'serv-active');
+    const [message, type] = toastSpy.calls.mostRecent().args;
+    expect(message).toContain('OFFERINGS._service_spec_delete_permanent_error');
+    expect(message).toContain('ERRORS._reason');
+    expect(type).toBe('error');
+    expect(statsSpy).not.toHaveBeenCalled();
+    expect(component.deleteConfirmation).toBeNull();
   });
 
   it('should only show actions for draft and validated service specs', () => {
