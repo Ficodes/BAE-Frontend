@@ -68,10 +68,16 @@ describe('/my-offerings',{
             expect(interception.request.body.productOfferingTerm).to.deep.include({ name: 'License', description: 'description test' })
         })
 
-        // Nothing changes in the pricing and procurement steps: no further requests
-        selectFreePricing()
+        // Only quoted and online offers can be created: add a quoted plan
+        addQuotedPricePlan('Custom quote')
+        cy.wait('@offPricePOST').its('request.body.priceType').should('eq', 'custom')
+        cy.wait('@offPATCH').then((interception) => {
+            expect(interception.request.body.productOfferingPrice).to.deep.equal([{ id: priceId(0), href: priceId(0) }])
+        })
+
+        // Nothing changes in the procurement step: no further requests
         openFinalPreview()
-        cy.get('@offPATCH.all').should('have.length', 2)
+        cy.get('@offPATCH.all').should('have.length', 3)
 
         cy.getBySel('previewSaveDraft').should('be.visible')
         cy.getBySel('confirmPublish').should('be.enabled').click()
@@ -385,11 +391,6 @@ const fillTermsAndConditions = (description: string) => {
     cy.getBySel('offerNext').click()
 }
 
-const selectFreePricing = () => {
-    cy.contains('button.plan-card', 'Free').click()
-    cy.getBySel('offerNext').click()
-}
-
 const addPriceComponent = (priceComponent: PriceComponent) => {
     cy.getBySel('addPriceComponent').click()
     cy.getBySel('pcName').type(priceComponent.name)
@@ -408,10 +409,20 @@ const addPriceComponent = (priceComponent: PriceComponent) => {
     cy.getBySel('pcSave').click()
 }
 
+const addQuotedPricePlan = (name: string) => {
+    cy.getBySel('offerKinds').children('button').should('have.length', 2)
+    cy.getBySel('offerKind-online').should('be.visible')
+    cy.getBySel('offerKind-tailored').click()
+    cy.getBySel('addPricePlan').click()
+    cy.getBySel('ppName').type(name)
+    cy.getBySel('ppSave').click()
+    cy.getBySel('offerNext').click()
+}
+
 const addOnlinePaidPricePlan = (pricePlan:any, priceComponent:PriceComponent) => {
-    cy.contains('button.plan-card', 'Online paid price').click()
-    cy.getBySel('addPricePlan').first().click()
-    cy.contains('button.plan-card', 'Flex plan').click()
+    cy.getBySel('offerKind-online').click()
+    cy.getBySel('addPricePlan').click()
+    cy.getBySel('flexPlanType').click()
     cy.getBySel('selectPlanTypeContinue').click()
 
     cy.getBySel('paidName').type(pricePlan.name)

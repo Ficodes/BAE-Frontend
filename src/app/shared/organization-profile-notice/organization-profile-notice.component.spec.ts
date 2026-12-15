@@ -1,6 +1,7 @@
 import { HTTP_INTERCEPTORS } from '@angular/common/http';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { RequestInterceptor } from '../../interceptors/requests-interceptor';
@@ -78,23 +79,23 @@ describe('OrganizationProfileNoticeComponent', () => {
     expect(component.missingCountry).toBeTrue();
     expect(component.missingEmail).toBeTrue();
     expect(component.missingPaymentInfo).toBeFalse();
-    expect(component.missingDetails).not.toContain('_required_payment_info');
-    expect(fixture.nativeElement.querySelector('[data-cy="organizationNoticePaymentDashboard"]')).toBeNull();
-    expect(fixture.nativeElement.querySelector('[data-cy="organizationNoticeCountry"]')).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('[data-cy="organizationNoticeEmail"]')).toBeTruthy();
+    const items = Array.from(fixture.nativeElement.querySelectorAll('li'), (item: HTMLLIElement) => item.textContent?.trim());
+    expect(items).toEqual(['PROFILE._country', 'ORGANIZATION_PROFILE_NOTICE._contact_email']);
+    expect(fixture.nativeElement.querySelector('input, select, form')).toBeNull();
   });
 
-  it('only offers EU countries so the saved country can be selected in Profile', async () => {
-    await open();
-    const select: HTMLSelectElement = fixture.nativeElement.querySelector('[data-cy="organizationNoticeCountry"]');
-    const options = Array.from(select.options, option => option.value);
-    expect(options.length).toBe(28); // Placeholder and the 27 EU countries.
-    expect(options).toContain('ES');
-    expect(options).toContain('FR');
-    expect(options).toContain('DE');
-    for (const code of ['AF', 'GB', 'CH', 'US']) {
-      expect(options).not.toContain(code);
-    }
+  it('lists all missing items and opens the organization profile with one action', async () => {
+    await open({}, 0);
+    const dialog = fixture.nativeElement.querySelector('[role="dialog"]');
+    expect(dialog.querySelectorAll('li').length).toBe(3);
+    expect(dialog.querySelectorAll('a').length).toBe(1);
+    const router = TestBed.inject(Router);
+    router.resetConfig([{ path: 'profile', children: [] }]);
+    dialog.querySelector('[data-cy="organizationNoticeProfile"]').click();
+    await fixture.whenStable();
+    expect(router.url).toBe('/profile');
+    expect(component.isOpen).toBeFalse();
+    http.expectNone(request => request.method === 'PATCH');
   });
 
   for (const mediumType of ['Email', 'email', 'EMAIL']) {
@@ -111,13 +112,10 @@ describe('OrganizationProfileNoticeComponent', () => {
       expect(component.missingCountry).toBeFalse();
       expect(component.missingEmail).toBeFalse();
       expect(component.missingPaymentInfo).toBeTrue();
-      expect(fixture.nativeElement.querySelector('[data-cy="organizationNoticeCountry"]')).toBeNull();
-      expect(fixture.nativeElement.querySelector('[data-cy="organizationNoticeEmail"]')).toBeNull();
-      expect(fixture.nativeElement.querySelector('[data-cy="organizationNoticePaymentDashboard"]')).toBeTruthy();
-      expect(fixture.nativeElement.querySelector('[data-cy="saveOrganizationProfileNotice"]')).toBeNull();
-      await component.save();
-      http.expectNone(organizationUrl);
-      expect(component.isOpen).toBeTrue();
+      const items = fixture.nativeElement.querySelectorAll('li');
+      expect(items.length).toBe(1);
+      expect(items[0].textContent).toContain('ORGANIZATION_PROFILE_NOTICE._payment_info');
+      expect(fixture.nativeElement.querySelector('a').getAttribute('href')).toBe('/profile');
     });
   }
 
@@ -128,7 +126,7 @@ describe('OrganizationProfileNoticeComponent', () => {
     expect(component.isOpen).toBeTrue();
     expect(fixture.nativeElement.querySelector('form')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('ORGANIZATION_PROFILE_NOTICE._member_message');
-    await component.save();
+    expect(fixture.nativeElement.querySelector('a')).toBeNull();
     http.expectNone(request => request.method === 'PATCH');
   });
 
@@ -145,7 +143,7 @@ describe('OrganizationProfileNoticeComponent', () => {
     expect(component.canEdit).toBeFalse();
     expect(fixture.nativeElement.querySelector('form')).toBeNull();
     expect(fixture.nativeElement.querySelector('li').textContent).toContain('ORGANIZATION_PROFILE_NOTICE._payment_info');
-    expect(fixture.nativeElement.querySelector('[data-cy="organizationNoticePaymentDashboard"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('a')).toBeNull();
   });
 
   it('does not query an organization in an individual session', () => {
@@ -167,16 +165,16 @@ describe('OrganizationProfileNoticeComponent', () => {
 
   it('only asks for email when the country already exists', async () => {
     await open({ partyCharacteristic: completeProfile.partyCharacteristic });
-    expect(component.form.controls.country.disabled).toBeTrue();
-    expect(fixture.nativeElement.querySelector('[data-cy="organizationNoticeCountry"]')).toBeNull();
-    expect(fixture.nativeElement.querySelector('[data-cy="organizationNoticeEmail"]')).toBeTruthy();
+    const items = fixture.nativeElement.querySelectorAll('li');
+    expect(items.length).toBe(1);
+    expect(items[0].textContent.trim()).toBe('ORGANIZATION_PROFILE_NOTICE._contact_email');
   });
 
   it('only asks for country when an email medium already exists', async () => {
     await open({ contactMedium: completeProfile.contactMedium });
-    expect(component.form.controls.email.disabled).toBeTrue();
-    expect(fixture.nativeElement.querySelector('[data-cy="organizationNoticeEmail"]')).toBeNull();
-    expect(fixture.nativeElement.querySelector('[data-cy="organizationNoticeCountry"]')).toBeTruthy();
+    const items = fixture.nativeElement.querySelectorAll('li');
+    expect(items.length).toBe(1);
+    expect(items[0].textContent.trim()).toBe('PROFILE._country');
   });
 
   for (const emailAddress of [undefined, '', 'not-an-email']) {
@@ -201,91 +199,6 @@ describe('OrganizationProfileNoticeComponent', () => {
       expect(component.isOpen).toBeTrue();
     });
   }
-
-  it('requires values for missing fields without sending an empty submission', async () => {
-    await open({ partyCharacteristic: [{ name: 'country', value: null }] });
-    component.form.setValue({ country: 'ES', email: '' });
-    await component.save();
-    expect(component.form.controls.email.invalid).toBeTrue();
-    http.expectNone(request => request.method === 'PATCH');
-  });
-
-  for (const email of ['not-an-email', 'person@', 'person@example']) {
-    it(`rejects an invalid email entered in the form (${email})`, async () => {
-      await open();
-      component.form.setValue({ country: 'ES', email });
-      fixture.detectChanges();
-      expect(component.form.controls.email.invalid).toBeTrue();
-      expect(fixture.nativeElement.querySelector('[data-cy="organizationNoticeEmail"]').getAttribute('aria-invalid')).toBe('true');
-      expect(fixture.nativeElement.querySelector('#organization-notice-email-error').textContent).toContain('ORGANIZATION_PROFILE_NOTICE._email_invalid');
-      expect(fixture.nativeElement.querySelector('[data-cy="saveOrganizationProfileNotice"]').disabled).toBeTrue();
-      await component.save();
-      http.expectNone(organizationUrl);
-    });
-  }
-
-  it('preserves existing and recently added data while saving both missing attributes', async () => {
-    await open();
-    const phone = { mediumType: 'TelephoneNumber', characteristic: { phoneNumber: '+34600123456' } };
-    const description = { name: 'description', value: 'Keep this description' };
-    component.form.setValue({ country: 'ES', email: 'contact@example.com' });
-    const updated = spyOn(events, 'emitOrganizationProfileUpdated');
-    const saving = component.save();
-    http.expectOne(organizationUrl).flush({ partyCharacteristic: [description], contactMedium: [phone] });
-    await Promise.resolve();
-    const patch = http.expectOne(organizationUrl);
-    expect(patch.request.method).toBe('PATCH');
-    expect(patch.request.headers.get('X-Organization')).toBe('second');
-    expect(patch.request.body.partyCharacteristic).toEqual([description, { name: 'country', value: 'ES' }]);
-    expect(patch.request.body.contactMedium).toEqual([phone, {
-      mediumType: 'Email', preferred: true,
-      characteristic: { contactType: 'Email', emailAddress: 'contact@example.com' }
-    }]);
-    patch.flush({});
-    await saving;
-    expect(component.isOpen).toBeFalse();
-    expect(updated).toHaveBeenCalledOnceWith('party-second');
-  });
-
-  it('keeps the payment reminder open after saving the missing country and email', async () => {
-    await open({}, 0);
-    component.form.setValue({ country: 'ES', email: 'contact@example.com' });
-    const saving = component.save();
-    http.expectOne(organizationUrl).flush({});
-    await Promise.resolve();
-    http.expectOne(organizationUrl).flush({});
-    await saving;
-    fixture.detectChanges();
-    expect(component.isOpen).toBeTrue();
-    expect(component.missingCountry).toBeFalse();
-    expect(component.missingEmail).toBeFalse();
-    expect(component.missingPaymentInfo).toBeTrue();
-    expect(fixture.nativeElement.querySelector('[data-cy="saveOrganizationProfileNotice"]')).toBeNull();
-    expect(fixture.nativeElement.querySelector('[data-cy="organizationNoticePaymentDashboard"]')).toBeTruthy();
-  });
-
-  it('keeps attributes added elsewhere, including an email medium with an empty address', async () => {
-    await open();
-    component.form.setValue({ country: 'ES', email: 'contact@example.com' });
-    const saving = component.save();
-    http.expectOne(organizationUrl).flush({
-      partyCharacteristic: [{ name: 'country', value: 'FR' }],
-      contactMedium: [{ mediumType: 'email', preferred: false, characteristic: { contactType: 'Support', emailAddress: '', faxNumber: 'keep' } }]
-    });
-    await saving;
-    http.expectNone(request => request.method === 'PATCH');
-    expect(component.isOpen).toBeFalse();
-  });
-
-  it('skips the PATCH when another editor has already completed the profile', async () => {
-    await open();
-    component.form.setValue({ country: 'ES', email: 'contact@example.com' });
-    const saving = component.save();
-    http.expectOne(organizationUrl).flush(completeProfile);
-    await saving;
-    http.expectNone(request => request.method === 'PATCH');
-    expect(component.isOpen).toBeFalse();
-  });
 
   it('allows closing with X and does not reopen on ordinary navigation checks', async () => {
     await open();
@@ -329,23 +242,6 @@ describe('OrganizationProfileNoticeComponent', () => {
     expect(firstPayment.cancelled).toBeTrue();
   });
 
-  it('does not save to the old organization if the selection changes during the fresh read', async () => {
-    await open();
-    component.form.setValue({ country: 'ES', email: 'contact@example.com' });
-    const saving = component.save();
-    const freshRead = http.expectOne(organizationUrl);
-    session.logged_as = 'first';
-    events.emitChangedSession(session);
-    freshRead.flush({});
-    http.expectOne(firstOrganizationUrl).flush(completeProfile);
-    http.expectOne(paymentInfoUrl).flush({ gatewaysCount: 1 });
-    await saving;
-    await organizationCheck.calls.mostRecent().returnValue;
-    await fixture.whenStable();
-    http.expectNone(request => request.method === 'PATCH');
-    expect(component.isOpen).toBeFalse();
-  });
-
   it('shows a dismissible retry message if the initial read fails', async () => {
     fixture.detectChanges();
     http.expectOne(organizationUrl).flush({}, { status: 500, statusText: 'Server error' });
@@ -372,25 +268,5 @@ describe('OrganizationProfileNoticeComponent', () => {
     expect(component.loadFailed).toBeFalse();
     expect(component.isOpen).toBeTrue();
     expect(component.missingPaymentInfo).toBeTrue();
-  });
-
-  it('displays proxy validation errors without blocking dismissal', async () => {
-    await open();
-    component.form.setValue({ country: 'any country value', email: 'contact@example.com' });
-    expect(component.form.valid).toBeTrue();
-    const saving = component.save();
-    http.expectOne(organizationUrl).flush({});
-    await Promise.resolve();
-    const patch = http.expectOne(organizationUrl);
-    expect(patch.request.body.partyCharacteristic[0].value).toBe('any country value');
-    expect(patch.request.body.contactMedium[0].characteristic.emailAddress).toBe('contact@example.com');
-    patch.flush({ message: 'Invalid country code' }, { status: 422, statusText: 'Unprocessable Entity' });
-    await saving;
-    expect(component.saveFailed).toBeTrue();
-    expect(component.saveErrorMessage).toBe('Invalid country code');
-    expect(component.saving).toBeFalse();
-    expect(component.isOpen).toBeTrue();
-    component.dismiss();
-    expect(component.isOpen).toBeFalse();
   });
 });

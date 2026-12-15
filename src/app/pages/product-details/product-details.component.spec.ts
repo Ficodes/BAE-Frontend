@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subject } from 'rxjs';
+import { EMPTY, Subject } from 'rxjs';
 import { Location } from '@angular/common';
 
 import { ProductDetailsComponent } from './product-details.component';
@@ -88,6 +88,7 @@ describe('ProductDetailsComponent', () => {
         {
           provide: ActivatedRoute,
           useValue: {
+            paramMap: EMPTY,
             snapshot: {
               paramMap: { get: jasmine.createSpy('paramMap.get').and.returnValue('prod-1') },
             },
@@ -499,18 +500,51 @@ describe('ProductDetailsComponent', () => {
     expect(preview).toBe('1 - 3 (GB)');
   });
 
-  it('isOptionalCharacteristic should detect companion - enabled characteristic', () => {
-    component.prodSpec = {
-      productSpecCharacteristic: [
-        { name: 'Storage' },
-        { name: 'Storage - enabled' },
-        { name: 'RAM' },
-      ],
-    } as any;
+  for (const mode of ['published offer', 'seller preview']) {
+    it(`lists optional characteristics first and keeps catalog names in alphabetical order for a ${mode}`, async () => {
+      const translate = TestBed.inject(TranslateService);
+      translate.use('en');
+      const spec = { productSpecCharacteristic: [
+        { name: 'vCPU Max' },
+        { name: 'Storage', productSpecCharacteristicValue: [{ value: 'Small' }, { value: 'Large' }] },
+        { name: 'NetLink-42' },
+        { name: 'Nube Edge' },
+        { name: 'Ñandú-X2' },
+        { name: 'backup' },
+        { name: ' STORAGE - ENABLED ' },
+        { name: 'backup - enabled' },
+        { name: 'Compliance:SelfAtt' },
+      ] };
+      const catalogOrder = spec.productSpecCharacteristic.map(char => char.name);
+      if (mode === 'seller preview') {
+        component.previewProductOff = { productSpecification: spec } as any;
+        fixture.detectChanges();
+        await fixture.whenStable();
+      } else {
+        apiSpy.getProductById.and.resolveTo({ productSpecification: { id: 'spec-1' } });
+        apiSpy.getProductSpecification.and.resolveTo(spec);
+        await component.loadOffer('prod-1');
+      }
 
-    expect(component.isOptionalCharacteristic({ name: 'Storage' })).toBeTrue();
-    expect(component.isOptionalCharacteristic({ name: 'RAM' })).toBeFalse();
-  });
+      component.activeTab = 'pricing';
+      fixture.detectChanges();
+      const cards = Array.from(fixture.nativeElement.querySelectorAll('article')) as HTMLElement[];
+      const names = () => Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('article h3'))
+        .map(heading => heading.textContent?.trim());
+      const requiredNames = ['vCPU Max', 'NetLink-42', 'Nube Edge', 'Ñandú-X2'].sort((a, b) => a.localeCompare(b));
+      const expectedOrder = ['backup', 'Storage', ...requiredNames];
+      expect(names()).toEqual(expectedOrder);
+      expect(cards.map(card => card.textContent?.includes('PRODUCT_DETAILS._optional')))
+        .toEqual([true, true, false, false, false, false]);
+      const storageValues = Array.from(cards[1].querySelectorAll('span[title]'), value => value.textContent?.trim());
+      expect(storageValues).toEqual(['Small', 'Large']);
+
+      translate.use('es');
+      fixture.detectChanges();
+      expect(names()).toEqual(expectedOrder);
+      expect(spec.productSpecCharacteristic.map(char => char.name)).toEqual(catalogOrder);
+    });
+  }
 
   it('boolean helpers should classify boolean characteristics and return default state', () => {
     const boolChar = {
