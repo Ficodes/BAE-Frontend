@@ -2,7 +2,7 @@
   background-color: rgb(var(--theme-offerings-active-chip-bg));
   color: rgb(var(--theme-secondary-400));
   font-weight: 700;
-  line-height: 22px;
+  line-height: 20px;
 }
 
 :host-context(.dark) .settings-nav-item.nav-active {
