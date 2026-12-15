@@ -31,6 +31,11 @@ export class UserProfileComponent implements OnInit, OnDestroy {
   show_revenue: boolean = false;
   show_sovereignty: boolean = false;
   loggedAsUser: boolean = true;
+  /**
+   * Whether the organization the user acts for is a provider. This is a property of the organization
+   * (not of the user's roles) that onboarding does not store in the party yet, so it is hardcoded for now.
+   */
+  private readonly organizationIsProvider: boolean = true;
   isProvider: boolean = false;
   profile:any;
   partyId:any='';
@@ -83,7 +88,7 @@ export class UserProfileComponent implements OnInit, OnDestroy {
         let loggedOrg = aux.organizations.find((element: { id: any; }) => element.id == aux.logged_as);
         this.partyId = loggedOrg.partyId;
         this.loggedAsUser=false;
-        this.isProvider = (loggedOrg?.roles || []).some((role: any) => String(role.name).toLowerCase() === environment.SELLER_ROLE.toLowerCase());
+        this.isProvider = this.organizationIsProvider;
         this.show_profile=false;
         this.show_org_profile=true;
         this.getOrgProfile();

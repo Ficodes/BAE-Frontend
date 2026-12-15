@@ -5,6 +5,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { RouterTestingModule } from '@angular/router/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { ReactiveFormsModule } from '@angular/forms';
+import { NEVER } from 'rxjs';
 
 import { OrgInfoComponent } from './org-info.component';
 
@@ -29,7 +30,7 @@ describe('OrgInfoComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('preselects the country saved as an organization characteristic', () => {
+  it('locks the country saved as an organization characteristic', () => {
     component.loadProfileData({
       tradingName: 'Seller organization',
       partyCharacteristic: [{ name: 'country', value: 'ES' }]
@@ -37,9 +38,20 @@ describe('OrgInfoComponent', () => {
     component.loading = false;
     fixture.detectChanges();
 
-    const select: HTMLSelectElement = fixture.nativeElement.querySelector('select[data-cy="orgCountry"]');
-    expect(select.value).toBe('ES');
-    expect(select.selectedOptions[0].textContent?.trim()).toBe('Spain');
+    expect(component.countryLocked).toBeTrue();
+    expect(fixture.nativeElement.querySelector('select[data-cy="orgCountry"]')).toBeNull();
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('input[data-cy="orgCountry"]');
+    expect(input.readOnly).toBeTrue();
+    expect(input.value).toBe('Spain');
+  });
+
+  it('lets an org admin choose the country while none is saved', () => {
+    component.loadProfileData({ tradingName: 'Seller organization', partyCharacteristic: [] });
+    component.loading = false;
+    fixture.detectChanges();
+
+    expect(component.countryLocked).toBeFalse();
+    expect(fixture.nativeElement.querySelector('select[data-cy="orgCountry"]')).not.toBeNull();
   });
 
   it('shows the idm_id external reference as the organization identifier, whatever its position', () => {
@@ -61,6 +73,60 @@ describe('OrgInfoComponent', () => {
     });
 
     expect(component.vatNumber).toBe('');
+  });
+
+  it('recognizes email and postal address mediums whatever their case', () => {
+    const profile = {
+      tradingName: 'Seller organization',
+      contactMedium: [
+        { mediumType: 'email', characteristic: { emailAddress: 'info@seller.example' } },
+        { mediumType: 'postalAddress', characteristic: { city: 'Madrid', postCode: '28001', street1: 'Calle Mayor 1', country: 'Spain' } }
+      ]
+    };
+    component.profile = profile;
+    component.loadProfileData(profile);
+
+    expect(component.contactCards.length).toBe(1);
+    expect(component.hasMediumType(component.contactCards[0], 'Email')).toBeTrue();
+    expect(component.contactCards[0].characteristic.emailAddress).toBe('info@seller.example');
+    expect(component.addressForm.value).toEqual({ city: 'Madrid', postCode: '28001', street: 'Calle Mayor 1' });
+  });
+
+  it('loads phones whatever their case and keeps unclassified mediums out of the form', () => {
+    const profile = {
+      tradingName: 'Seller organization',
+      contactMedium: [
+        { mediumType: 'telephoneNumber', characteristic: { contactType: 'Office', phoneNumber: '+34600000000' } },
+        { mediumType: 'Post', characteristic: { city: 'Lyon', street1: 'Rue 1' } }
+      ]
+    };
+    component.profile = profile;
+    component.loadProfileData(profile);
+
+    expect(component.contactCards.length).toBe(1);
+    expect(component.contactCards[0].characteristic.phoneNumber).toBe('+34600000000');
+    expect(component.unclassifiedMediums).toEqual([profile.contactMedium[1]]);
+  });
+
+  it('sends unclassified mediums back unchanged when saving', () => {
+    const unknown = { mediumType: 'Post', preferred: false, characteristic: { city: 'Lyon', street1: 'Rue 1' } };
+    const profile = {
+      tradingName: 'Seller organization',
+      contactMedium: [
+        { mediumType: 'TelephoneNumber', characteristic: { contactType: 'Office', phoneNumber: '+34600000000' } },
+        unknown
+      ]
+    };
+    component.profile = profile;
+    component.loadProfileData(profile);
+    const update = spyOn((component as any).accountService, 'updateOrgInfo').and.returnValue(NEVER);
+
+    component.updateProfile();
+
+    const sent = update.calls.mostRecent().args[1] as any;
+    expect(sent.contactMedium.length).toBe(2);
+    expect(sent.contactMedium[0]).toEqual(jasmine.objectContaining({ mediumType: 'TelephoneNumber' }));
+    expect(sent.contactMedium[1]).toEqual(unknown);
   });
 
   it('should require a title before saving a contact medium', () => {

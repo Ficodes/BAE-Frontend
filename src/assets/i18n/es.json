@@ -2070,7 +2070,7 @@
     "_customer": "Customer",
     "_become_provider": "Want to become a provider?",
     "_click_here": "Click here",
-    "_country_locked": "The country of a provider can't be changed.",
+    "_country_locked": "The country can't be changed once it is saved.",
     "_company_information": "Company information",
     "_company_legal_name": "Company legal name",
     "_organization_identifier": "Organization identifier",

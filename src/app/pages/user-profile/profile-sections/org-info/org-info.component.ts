@@ -36,7 +36,11 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   email:string='';
   selectedDate:any;
   isReadOnly:boolean=false;
-  isProvider:boolean=false;
+  /**
+   * Whether the organization is a provider. This is a property of the organization (not of the
+   * user's roles) that onboarding does not store in the party yet, so it is hardcoded for now.
+   */
+  readonly isProvider: boolean = true;
   savedCountry:string='';
   vatNumber:string='';
   addressMediumId:string|null=null;
@@ -66,6 +70,8 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
     telephoneType: new FormControl('Mobile')
   });
   contactmediums:any[]=[];
+  /** Mediums of an unknown type: not shown in the form and sent back unchanged on save. */
+  unclassifiedMediums:any[]=[];
   emailSelected:boolean=true;
   addressSelected:boolean=false;
   phoneSelected:boolean=false;
@@ -146,7 +152,12 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   }
 
   get countryLocked(): boolean {
-    return this.isReadOnly || (this.isProvider && !!this.savedCountry);
+    return this.isReadOnly || !!this.savedCountry;
+  }
+
+  /** Medium types are compared without case: onboarding stores e.g. 'email' and 'postalAddress'. */
+  hasMediumType(medium: any, type: 'Email' | 'PostalAddress' | 'TelephoneNumber'): boolean {
+    return String(medium?.mediumType ?? '').toLowerCase() === type.toLowerCase();
   }
 
   get countryName(): string {
@@ -170,7 +181,6 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
           const orgRoles = loggedOrg.roles.map((role: any) => role.name);
           const hasOrgAdminRole = orgRoles.some((role: any) => role === environment.ORG_ADMIN_ROLE);
           this.isReadOnly = !hasOrgAdminRole;
-          this.isProvider = orgRoles.some((role: any) => String(role).toLowerCase() === environment.SELLER_ROLE.toLowerCase());
         }
       } else {
         this.partyId = aux.partyId;
@@ -241,7 +251,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
     }
     chars.push(...(this.profile?.partyCharacteristic ?? []).filter((c: any) => c.name === 'sovereigntyAssessment'));
     for(let i=0; i<this.contactmediums.length; i++){
-      if(this.contactmediums[i].mediumType == 'Email'){
+      if(this.hasMediumType(this.contactmediums[i], 'Email')){
         mediums.push({
           mediumType: 'Email',
           preferred: this.contactmediums[i].preferred,
@@ -250,7 +260,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
             emailAddress: this.contactmediums[i].characteristic.emailAddress
           }
         })
-      } else if(this.contactmediums[i].mediumType == 'PostalAddress'){
+      } else if(this.hasMediumType(this.contactmediums[i], 'PostalAddress')){
         mediums.push({
           mediumType: this.contactmediums[i].mediumType,
           preferred: this.contactmediums[i].preferred,
@@ -263,7 +273,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
             street1: this.contactmediums[i].characteristic.street1
           }
         })
-      } else {
+      } else if(this.hasMediumType(this.contactmediums[i], 'TelephoneNumber')){
         mediums.push({
           mediumType: this.contactmediums[i].mediumType,
           preferred: this.contactmediums[i].preferred,
@@ -275,6 +285,8 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
       }
     }
     
+    mediums.push(...this.unclassifiedMediums);
+
     let profile = {
       "tradingName": this.profileForm.value.name,
       "contactMedium": mediums,
@@ -311,9 +323,10 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
       typeof ref?.externalReferenceType === 'string' &&
       ref.externalReferenceType.toLowerCase() === 'idm_id');
     this.vatNumber = (identifier?.name ?? '').replace(/^did:elsi:/, '');
+    this.unclassifiedMediums = [];
     if(profile.contactMedium){
       for(let i=0; i<this.profile.contactMedium.length; i++){
-        if(profile.contactMedium[i].mediumType == 'Email'){
+        if(this.hasMediumType(profile.contactMedium[i], 'Email')){
           this.contactmediums.push({
             id: uuidv4(),
             mediumType: 'Email',
@@ -323,7 +336,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
               emailAddress: profile.contactMedium[i].characteristic.emailAddress
             }
           })
-        } else if(profile.contactMedium[i].mediumType == 'PostalAddress'){
+        } else if(this.hasMediumType(profile.contactMedium[i], 'PostalAddress')){
           this.contactmediums.push({
             id: uuidv4(),
             mediumType: profile.contactMedium[i].mediumType,
@@ -337,7 +350,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
               street1: profile.contactMedium[i].characteristic.street1
             }
           })
-        } else {
+        } else if(this.hasMediumType(profile.contactMedium[i], 'TelephoneNumber')){
           this.contactmediums.push({
             id: uuidv4(),
             mediumType: profile.contactMedium[i].mediumType,
@@ -347,6 +360,8 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
               phoneNumber: profile.contactMedium[i].characteristic.phoneNumber
             }
           })
+        } else {
+          this.unclassifiedMediums.push(profile.contactMedium[i]);
         }
       }
     }
@@ -376,7 +391,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   }
 
   loadAddressForm(){
-    const medium = this.contactmediums.find(item => item.mediumType == 'PostalAddress');
+    const medium = this.contactmediums.find(item => this.hasMediumType(item, 'PostalAddress'));
     this.addressMediumId = medium ? medium.id : null;
     this.addressForm.reset({
       city: medium?.characteristic?.city ?? '',
@@ -446,7 +461,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   }
 
   get contactCards(): any[] {
-    return this.contactmediums.filter(medium => medium.mediumType !== 'PostalAddress');
+    return this.contactmediums.filter(medium => !this.hasMediumType(medium, 'PostalAddress'));
   }
 
   getMediumContactType(medium: any, fallback: string = ''): string {
@@ -593,7 +608,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
           }, 2000);
           return;
         }
-        if(this.selectedMedium.mediumType=='Email'){
+        if(this.hasMediumType(this.selectedMedium, 'Email')){
           if (this.mediumForm.get('email')?.invalid) {
             this.toastVisibility = true;
             setTimeout(() => {
@@ -610,7 +625,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
               emailAddress: this.mediumForm.value.email
             }
           }
-        } else if(this.selectedMedium.mediumType=='PostalAddress'){
+        } else if(this.hasMediumType(this.selectedMedium, 'PostalAddress')){
           let fieldsToCheck = ['country', 'city', 'stateOrProvince', 'street'];
 
           fieldsToCheck.forEach(fieldName => {
@@ -682,10 +697,10 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   showEdit(medium:any){
     this.selectedMedium=medium;
     this.mediumForm.controls['contactTitle'].setValue(this.getMediumContactType(this.selectedMedium));
-    if(this.selectedMedium.mediumType=='Email'){
+    if(this.hasMediumType(this.selectedMedium, 'Email')){
       this.selectedMediumType='email';
       this.mediumForm.controls['email'].setValue(this.selectedMedium.characteristic.emailAddress);
-    } else if(this.selectedMedium.mediumType=='PostalAddress'){
+    } else if(this.hasMediumType(this.selectedMedium, 'PostalAddress')){
       this.selectedMediumType='address';
       this.mediumForm.controls['country'].setValue(this.selectedMedium.characteristic.country);
       this.mediumForm.controls['city'].setValue(this.selectedMedium.characteristic.city);
