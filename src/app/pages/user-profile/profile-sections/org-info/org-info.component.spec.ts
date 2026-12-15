@@ -42,6 +42,27 @@ describe('OrgInfoComponent', () => {
     expect(select.selectedOptions[0].textContent?.trim()).toBe('Spain');
   });
 
+  it('shows the idm_id external reference as the organization identifier, whatever its position', () => {
+    component.loadProfileData({
+      tradingName: 'Seller organization',
+      externalReference: [
+        { externalReferenceType: 'website', name: 'https://seller.example' },
+        { externalReferenceType: 'IDM_ID', name: 'did:elsi:VATES-B12345678' }
+      ]
+    });
+
+    expect(component.vatNumber).toBe('VATES-B12345678');
+  });
+
+  it('leaves the organization identifier empty without an idm_id external reference', () => {
+    component.loadProfileData({
+      tradingName: 'Seller organization',
+      externalReference: [{ externalReferenceType: 'website', name: 'https://seller.example' }]
+    });
+
+    expect(component.vatNumber).toBe('');
+  });
+
   it('should require a title before saving a contact medium', () => {
     component.emailSelected = true;
     component.addressSelected = false;

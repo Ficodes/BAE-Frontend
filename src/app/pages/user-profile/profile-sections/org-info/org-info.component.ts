@@ -307,7 +307,10 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
 
   loadProfileData(profile:any){
     this.profileForm.controls['name'].setValue(profile.tradingName);
-    this.vatNumber = (profile.externalReference?.[0]?.name ?? '').replace(/^did:elsi:/, '');
+    const identifier = (profile.externalReference ?? []).find((ref: any) =>
+      typeof ref?.externalReferenceType === 'string' &&
+      ref.externalReferenceType.toLowerCase() === 'idm_id');
+    this.vatNumber = (identifier?.name ?? '').replace(/^did:elsi:/, '');
     if(profile.contactMedium){
       for(let i=0; i<this.profile.contactMedium.length; i++){
         if(profile.contactMedium[i].mediumType == 'Email'){
