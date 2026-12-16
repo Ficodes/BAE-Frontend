@@ -197,41 +197,41 @@
             <form class="grid grid-cols-1 gap-4 md:grid-cols-2" [formGroup]="org.mediumForm">
                 <div class="flex flex-col gap-2 md:col-span-2">
                     <label for="editContactTitle" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._category_type' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
-                    <input id="editContactTitle" formControlName="contactTitle" name="editContactTitle" type="text"
+                    <input data-cy="editContactTitle" id="editContactTitle" formControlName="contactTitle" name="editContactTitle" type="text"
                     class="block h-10 w-full rounded-lg border bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:outline-none focus:ring-1"
                     [ngClass]="(org.mediumForm.get('contactTitle')?.invalid == true && org.mediumForm.value.contactTitle!='') || (org.mediumForm.get('contactTitle')?.touched == true && org.mediumForm.value.contactTitle=='') ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 focus:border-primary-100 dark:focus:border-primary-50 focus:ring-primary-100 dark:focus:ring-primary-50'">
                 </div>
                 @if(org.hasMediumType(org.selectedMedium, 'Email')){
                     <div class="flex flex-col gap-2 md:col-span-2">
                         <label for="edit-email" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._email' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
-                        <input formControlName="email" type="text" id="edit-email"
+                        <input data-cy="editContactEmail" formControlName="email" type="text" id="edit-email"
                         [ngClass]="org.mediumForm.get('email')?.invalid == true && org.mediumForm.value.email!='' ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 focus:border-primary-100 dark:focus:border-primary-50 focus:ring-primary-100 dark:focus:ring-primary-50'"
                         class="block h-10 w-full rounded-lg border bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:outline-none focus:ring-1" />
                     </div>
                 } @else if(org.hasMediumType(org.selectedMedium, 'PostalAddress')){
                     <div class="flex flex-col gap-2">
                         <label for="edit-address.country" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._country' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
-                        <input data-cy="orgCountry" id="edit-address.country" formControlName="country" name="address.country" type="text"
+                        <input data-cy="editContactCountry" id="edit-address.country" formControlName="country" name="address.country" type="text"
                         class="block h-10 w-full rounded-lg border border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:outline-none focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50">
                     </div>
                     <div class="flex flex-col gap-2">
                         <label for="edit-address.city" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._city' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
-                        <input id="edit-address.city" formControlName="city" name="address.city" type="text"
+                        <input data-cy="editContactCity" id="edit-address.city" formControlName="city" name="address.city" type="text"
                         class="block h-10 w-full rounded-lg border border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:outline-none focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50">
                     </div>
                     <div class="flex flex-col gap-2">
                         <label for="edit-address.state" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._state' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
-                        <input id="edit-address.state" formControlName="stateOrProvince" name="address.state" type="text"
+                        <input data-cy="editContactState" id="edit-address.state" formControlName="stateOrProvince" name="address.state" type="text"
                         class="block h-10 w-full rounded-lg border border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:outline-none focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50">
                     </div>
                     <div class="flex flex-col gap-2">
                         <label for="edit-address.zip" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._post_code' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
-                        <input id="edit-address.zip" formControlName="postCode" name="address.zip" type="text"
+                        <input data-cy="editContactPostCode" id="edit-address.zip" formControlName="postCode" name="address.zip" type="text"
                         class="block h-10 w-full rounded-lg border border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:outline-none focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50">
                     </div>
                     <div class="flex flex-col gap-2 md:col-span-2">
                         <label for="edit-address.street_address" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._street' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
-                        <textarea id="edit-address.street_address" formControlName="street" name="address.street_address"
+                        <textarea data-cy="editContactStreet" id="edit-address.street_address" formControlName="street" name="address.street_address"
                         class="block min-h-fit w-full rounded-lg border border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:outline-none focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50" rows="4"></textarea>
                     </div>
                 } @else {
@@ -259,7 +259,7 @@
                                         </ul>
                                     </div>
                                 }
-                                <input id="edit-phoneNumber" formControlName="telephoneNumber" name="phoneNumber" type="number" [ngClass]="org.mediumForm.get('telephoneNumber')?.errors?.['invalidPhoneNumber'] == true ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 focus:border-primary-100 dark:focus:border-primary-50 focus:ring-primary-100 dark:focus:ring-primary-50'"
+                                <input data-cy="editContactPhone" id="edit-phoneNumber" formControlName="telephoneNumber" name="phoneNumber" type="number" [ngClass]="org.mediumForm.get('telephoneNumber')?.errors?.['invalidPhoneNumber'] == true ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 focus:border-primary-100 dark:focus:border-primary-50 focus:ring-primary-100 dark:focus:ring-primary-50'"
                                 class="block h-10 w-full rounded-e-md border border-s-0 bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:outline-none focus:ring-1">
                             </div>
                         </div>
@@ -268,7 +268,7 @@
             </form>
         </div>
         <div class="flex w-full justify-end">
-            <button type="button" (click)="org.editMedium()" [disabled]="org.mediumForm.get('contactTitle')?.invalid" [ngClass]="org.mediumForm.get('contactTitle')?.invalid ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-secondary-400'" class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary-100 px-4 text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-on-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-100 dark:focus-visible:ring-primary-50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-tertiary-100">
+            <button data-cy="editContactSave" type="button" (click)="org.editMedium()" [disabled]="org.mediumForm.get('contactTitle')?.invalid" [ngClass]="org.mediumForm.get('contactTitle')?.invalid ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-secondary-400'" class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary-100 px-4 text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-on-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-100 dark:focus-visible:ring-primary-50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-tertiary-100">
                 {{ 'PROFILE._save' | translate }}
                 <svg class="h-4 w-4 rtl:rotate-180" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                     <path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M11 16h2m6.707-9.293-2.414-2.414A1 1 0 0 0 16.586 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V7.414a1 1 0 0 0-.293-.707ZM16 20v-6a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v6h8ZM9 4h6v3a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V4Z"/>
