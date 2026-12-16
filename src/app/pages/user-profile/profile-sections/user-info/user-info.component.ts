@@ -10,6 +10,7 @@ import { initFlowbite } from 'flowbite';
 import moment from 'moment';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import { TranslateService } from '@ngx-translate/core';
 
 @Component({
   selector: 'user-info',
@@ -46,6 +47,7 @@ export class UserInfoComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
 
   constructor(
+    private translate: TranslateService,
     private localStorage: LocalStorageService,
     private api: ApiServiceService,
     private cdr: ChangeDetectorRef,
@@ -133,9 +135,9 @@ export class UserInfoComponent implements OnInit, OnDestroy {
           console.error('There was an error while updating!', error);
           if(error.error.error){
             console.log(error)
-            this.errorMessage='Error: '+error.error.error;
+            this.errorMessage=this.translate.instant('ERRORS._error_prefix', { message: error.error.error });
           } else {
-            this.errorMessage='There was an error while updating profile!';
+            this.errorMessage=this.translate.instant('PROFILE._update_error');
           }
           this.showError=true;
           setTimeout(() => {

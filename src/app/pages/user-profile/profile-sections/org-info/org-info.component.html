@@ -440,7 +440,7 @@
                 </div>
                 @if(hasMediumType(selectedMedium, 'Email')){
                     <div class="flex flex-col gap-2 md:col-span-2">
-                        <label for="edit-email" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">Email<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
+                        <label for="edit-email" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._email' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
                         <input formControlName="email" type="text" id="edit-email"
                         [ngClass]="mediumForm.get('email')?.invalid == true && mediumForm.value.email!='' ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 focus:border-primary-100 dark:focus:border-primary-50 focus:ring-primary-100 dark:focus:ring-primary-50'"
                         class="block h-10 w-full rounded-lg border bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:outline-none focus:ring-1" />

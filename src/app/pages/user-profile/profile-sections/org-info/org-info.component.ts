@@ -17,6 +17,7 @@ import { NgxFileDropEntry, FileSystemFileEntry, FileSystemDirectoryEntry } from 
 import { environment } from 'src/environments/environment';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import { TranslateService } from '@ngx-translate/core';
 
 /** Logo formats accepted, as stated in the logo requirements. */
 const ALLOWED_LOGO_TYPES = new Set(['image/svg+xml', 'image/png']);
@@ -117,6 +118,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
 
   constructor(
+    private translate: TranslateService,
     private localStorage: LocalStorageService,
     private api: ApiServiceService,
     private cdr: ChangeDetectorRef,
@@ -279,12 +281,12 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   private showUploadError(error: any){
     console.error('There was an error while uploading!', error);
     if(error?.error?.error){
-      this.errorMessage='Error: '+error.error.error;
+      this.errorMessage=this.translate.instant('ERRORS._error_prefix', { message: error.error.error });
     } else {
-      this.errorMessage='There was an error while uploading the file!';
+      this.errorMessage=this.translate.instant('PROFILE._file_upload_error');
     }
     if (error?.status === 413) {
-      this.errorMessage='File size too large! Must be under 3MB.';
+      this.errorMessage=this.translate.instant('PROFILE._file_too_large');
     }
     this.showError=true;
     setTimeout(() => {
@@ -393,9 +395,9 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
           this.savingProfile = false;
           console.error('There was an error while updating!', error);
           if(error.error.error){
-            this.errorMessage='Error: '+error.error.error;
+            this.errorMessage=this.translate.instant('ERRORS._error_prefix', { message: error.error.error });
           } else {
-            this.errorMessage='There was an error while updating profile!';
+            this.errorMessage=this.translate.instant('PROFILE._update_error');
           }
           this.showError=true;
           setTimeout(() => {
@@ -952,7 +954,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
                 isPublic: true
               }
               if(!this.isValidFilename(fileBody.content.name)){
-                this.errorMessage='File names can only include alphabetical characters (A-Z, a-z) and a limited set of symbols, such as underscores (_), hyphens (-), and periods (.)';
+                this.errorMessage=this.translate.instant('PROFILE._file_name_invalid');
                 console.error('There was an error while uploading file!');
                 this.showError=true;
                 setTimeout(() => {
@@ -962,7 +964,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
               }
               //IF FILES ARE HIGHER THAN 3MB THROW AN ERROR
               if(file.size>this.MAX_FILE_SIZE){
-                this.errorMessage='File size must be under 3MB.';
+                this.errorMessage=this.translate.instant('PROFILE._file_too_large');
                 console.error('There was an error while uploading file!');
                 this.showError=true;
                 setTimeout(() => {
@@ -985,7 +987,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
                         this.showImgPreview=true;
                         this.imgPreview=data.content;
                       } else {
-                        this.errorMessage='File must have a valid image format!';
+                        this.errorMessage=this.translate.instant('PROFILE._invalid_image');
                         this.showError=true;
                         setTimeout(() => {
                           this.showError = false;
@@ -997,12 +999,12 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
                 error: error => {
                     console.error('There was an error while uploading!', error);
                     if(error.error.error){
-                      this.errorMessage='Error: '+error.error.error;
+                      this.errorMessage=this.translate.instant('ERRORS._error_prefix', { message: error.error.error });
                     } else {
-                      this.errorMessage='There was an error while uploading the file!';
+                      this.errorMessage=this.translate.instant('PROFILE._file_upload_error');
                     }
                     if (error.status === 413) {
-                      this.errorMessage='File size too large! Must be under 3MB.';
+                      this.errorMessage=this.translate.instant('PROFILE._file_too_large');
                     }
                     this.showError=true;
                     setTimeout(() => {

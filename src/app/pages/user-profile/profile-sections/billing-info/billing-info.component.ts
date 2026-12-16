@@ -15,6 +15,7 @@ import moment from 'moment';
 import { environment } from 'src/environments/environment';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import { TranslateService } from '@ngx-translate/core';
 
 @Component({
   selector: 'billing-info',
@@ -51,6 +52,7 @@ export class BillingInfoComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
 
   constructor(
+    private translate: TranslateService,
     private localStorage: LocalStorageService,
     private api: ApiServiceService,
     private cdr: ChangeDetectorRef,
@@ -280,9 +282,9 @@ export class BillingInfoComponent implements OnInit, OnDestroy {
           console.error('There was an error while updating!', error);
           if(error.error.error){
             console.log(error)
-            this.errorMessage='Error: '+error.error.error;
+            this.errorMessage=this.translate.instant('ERRORS._error_prefix', { message: error.error.error });
           } else {
-            this.errorMessage='There was an error while updating billing account!';
+            this.errorMessage=this.translate.instant('BILLING._update_error');
           }
           this.showError=true;
           setTimeout(() => {

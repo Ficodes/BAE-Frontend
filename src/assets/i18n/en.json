@@ -2061,6 +2061,11 @@
     "_fee": "Service fee*"
   },
   "PROFILE": {
+    "_update_error": "There was an error while updating the profile.",
+    "_file_upload_error": "There was an error while uploading the file.",
+    "_file_too_large": "The file must be under 3MB.",
+    "_file_name_invalid": "File names can only include letters (A-Z, a-z), numbers (0-9) and a limited set of symbols, such as underscores (_), hyphens (-) and periods (.).",
+    "_invalid_image": "The file must be a valid image.",
     "_general": "General",
     "_company_settings": "Company settings",
     "_profile_settings": "Profile settings",
@@ -2309,6 +2314,8 @@
     "_renew_sub": "Are you sure you want to renew this subscription?"
   },
   "BILLING": {
+    "_create_error": "There was an error while creating the billing account.",
+    "_update_error": "There was an error while updating the billing account.",
     "_title": "Title",
     "_email": "Email",
     "_postalAddress": "Postal address",
