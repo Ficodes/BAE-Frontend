@@ -171,7 +171,7 @@
                       }
                     </div>
                   } @else {
-                    <ngx-file-drop class="block w-full" dropZoneClassName="w-full" contentClassName="flex w-full flex-col gap-1" (onFileDrop)="dropped($event,'img')" (onFileOver)="fileOver($event)" (onFileLeave)="fileLeave($event)">
+                    <ngx-file-drop class="block w-full" [accept]="logoAccept" dropZoneClassName="w-full" contentClassName="flex w-full flex-col gap-1" (onFileDrop)="dropped($event,'img')" (onFileOver)="fileOver($event)" (onFileLeave)="fileLeave($event)">
                       <ng-template ngx-file-drop-content-tmp let-openFileSelector="openFileSelector">
                         <div class="relative flex h-[234px] w-full items-center justify-center overflow-hidden rounded-[9.33px] border border-offerings-price-border dark:border-secondary-400" [ngClass]="showImgPreview ? 'bg-offerings-surface dark:bg-tertiary-100' : 'bg-offerings-neutral dark:bg-secondary-200'">
                           @if(showImgPreview){
@@ -205,6 +205,9 @@
                         </div>
                       </ng-template>
                     </ngx-file-drop>
+                    @if(logoError){
+                      <p role="alert" data-cy="orgLogoError" class="text-[12px] leading-[14px] text-status-danger-text dark:text-status-danger-bg">{{ logoError | translate }}</p>
+                    }
                   }
                 </div>
 

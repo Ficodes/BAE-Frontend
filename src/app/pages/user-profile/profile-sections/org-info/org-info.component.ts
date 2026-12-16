@@ -18,6 +18,9 @@ import { environment } from 'src/environments/environment';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 
+/** Logo formats accepted, as stated in the logo requirements. */
+const ALLOWED_LOGO_TYPES = new Set(['image/svg+xml', 'image/png']);
+
 type OrganizationUpdate = components["schemas"]["Organization_Update"];
 
 @Component({
@@ -99,6 +102,9 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   attImageName = new FormControl('', [Validators.required, Validators.pattern('^https?:\\/\\/.*\\.(?:png|jpg|jpeg|gif|bmp|webp)$')])
   filenameRegex = /^[A-Za-z0-9_.-]+$/;
   MAX_FILE_SIZE: number=environment.MAX_FILE_SIZE;
+  readonly logoAccept = Array.from(ALLOWED_LOGO_TYPES).join(',');
+  /** Translation key of the error shown under the logo, if any. */
+  logoError: string = '';
 
   selectedCountry: string = ''; // Stores the selected country code
 
@@ -185,6 +191,8 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
 
   /** Whether the profile update request is in progress. */
   savingProfile: boolean = false;
+  /** Logo chosen but not uploaded yet: it is uploaded when the profile is saved. */
+  pendingLogo: any = null;
 
   get canSaveProfile(): boolean {
     return this.profileForm.valid && this.addressForm.valid && this.hasEmailContact;
@@ -250,6 +258,41 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
     if (this.savingProfile) {
       return;
     }
+    this.savingProfile = true;
+    if (this.pendingLogo) {
+      this.attachmentService.uploadFile(this.pendingLogo).subscribe({
+        next: data => {
+          this.pendingLogo = null;
+          this.imgPreview = data.content;
+          this.sendProfileUpdate();
+        },
+        error: error => {
+          this.savingProfile = false;
+          this.showUploadError(error);
+        }
+      });
+      return;
+    }
+    this.sendProfileUpdate();
+  }
+
+  private showUploadError(error: any){
+    console.error('There was an error while uploading!', error);
+    if(error?.error?.error){
+      this.errorMessage='Error: '+error.error.error;
+    } else {
+      this.errorMessage='There was an error while uploading the file!';
+    }
+    if (error?.status === 413) {
+      this.errorMessage='File size too large! Must be under 3MB.';
+    }
+    this.showError=true;
+    setTimeout(() => {
+      this.showError = false;
+    }, 3000);
+  }
+
+  private sendProfileUpdate(){
     this.syncAddressMedium();
     let mediums = [];
     let chars = [];
@@ -363,6 +406,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   }
 
   loadProfileData(profile:any){
+    this.pendingLogo = null;
     this.profileForm.controls['name'].setValue(profile.tradingName);
     const identifier = (profile.externalReference ?? []).find((ref: any) =>
       typeof ref?.externalReferenceType === 'string' &&
@@ -877,9 +921,27 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
         const fileEntry = droppedFile.fileEntry as FileSystemFileEntry;
         fileEntry.file((file: File) => {
 
+          if (file && sel == 'img') {
+            this.logoError = ALLOWED_LOGO_TYPES.has(file.type) ? '' : 'PROFILE._logo_invalid_type';
+            if (this.logoError) {
+              this.cdr.detectChanges();
+              return;
+            }
+          }
           if (file) {
             const reader = new FileReader();
             reader.onload = (e: any) => {
+              if (sel == 'img') {
+                // Like the product spec image: the content must decode as an image, whatever its extension.
+                this.decodeImage(e.target.result).then(() => upload(e), () => {
+                  this.logoError = 'PROFILE._logo_invalid_type';
+                  this.cdr.detectChanges();
+                });
+              } else {
+                upload(e);
+              }
+            };
+            const upload = (e: any) => {
               const base64String: string = e.target.result.split(',')[1];
               let fileBody = {
                 content: {
@@ -906,6 +968,14 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
                 setTimeout(() => {
                   this.showError = false;
                 }, 3000);
+                return;
+              }
+              if(sel=='img'){
+                // The logo is only previewed here; it is uploaded when the profile is saved.
+                this.pendingLogo = fileBody;
+                this.imgPreview = e.target.result;
+                this.showImgPreview = true;
+                this.cdr.detectChanges();
                 return;
               }
               this.attachmentService.uploadFile(fileBody).subscribe({
@@ -952,6 +1022,20 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Resolves when the data URL decodes as an image with a size, rejects otherwise. */
+  decodeImage(dataUrl: unknown): Promise<void> {
+    if (typeof dataUrl !== 'string') {
+      return Promise.reject();
+    }
+    const image = new Image();
+    image.src = dataUrl;
+    return image.decode().then(() => {
+      if (image.naturalWidth <= 0 || image.naturalHeight <= 0) {
+        throw new Error('Invalid image');
+      }
+    });
+  }
+
   isValidFilename(filename: string): boolean {
     return this.filenameRegex.test(filename);
   }
@@ -974,6 +1058,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   }
 
   removeImg(){    
+    this.pendingLogo=null;
     this.showImgPreview=false;
     this.imgPreview='';
     this.cdr.detectChanges();

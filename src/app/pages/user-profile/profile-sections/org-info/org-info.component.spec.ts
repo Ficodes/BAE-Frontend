@@ -5,7 +5,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { RouterTestingModule } from '@angular/router/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { ReactiveFormsModule } from '@angular/forms';
-import { NEVER, Subject } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
 
 import { OrgInfoComponent } from './org-info.component';
 
@@ -151,6 +151,92 @@ describe('OrgInfoComponent', () => {
 
     response.error({ error: {} });
     expect(component.savingProfile).toBeFalse();
+  });
+
+  it('rejects logos that are not SVG or PNG before uploading them', () => {
+    const upload = spyOn((component as any).attachmentService, 'uploadFile').and.returnValue(NEVER);
+    const read = jasmine.createSpy('readAsDataURL');
+    spyOn(window as any, 'FileReader').and.returnValue({ readAsDataURL: read });
+    const drop = (file: File) => component.dropped([{
+      relativePath: file.name,
+      fileEntry: { isFile: true, isDirectory: false, name: file.name, file: (callback: (f: File) => void) => callback(file) }
+    } as any], 'img');
+
+    drop(new File(['x'], 'logo.jpg', { type: 'image/jpeg' }));
+    expect(component.logoError).toBe('PROFILE._logo_invalid_type');
+    expect(upload).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
+
+    drop(new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' }));
+    expect(component.logoError).toBe('');
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('decodes real images and rejects other content with an image extension', async () => {
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+    const renamedText = 'data:image/png;base64,' + btoa('this is not an image');
+
+    await expectAsync(component.decodeImage(png)).toBeResolved();
+    await expectAsync(component.decodeImage(renamedText)).toBeRejected();
+  });
+
+  it('does not upload a logo whose content is not an image', async () => {
+    const upload = spyOn((component as any).attachmentService, 'uploadFile').and.returnValue(NEVER);
+    spyOn(component, 'decodeImage').and.returnValue(Promise.reject());
+    const reader: any = { readAsDataURL: () => reader.onload({ target: { result: 'data:image/png;base64,eA==' } }) };
+    spyOn(window as any, 'FileReader').and.returnValue(reader);
+    const file = new File(['x'], 'logo.png', { type: 'image/png' });
+
+    component.dropped([{
+      relativePath: file.name,
+      fileEntry: { isFile: true, isDirectory: false, name: file.name, file: (callback: (f: File) => void) => callback(file) }
+    } as any], 'img');
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(component.logoError).toBe('PROFILE._logo_invalid_type');
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('previews a chosen logo and only uploads it when saving', async () => {
+    const upload = spyOn((component as any).attachmentService, 'uploadFile').and.returnValue(of({ content: 'https://files.example/orglogo.png' }));
+    const update = spyOn((component as any).accountService, 'updateOrgInfo').and.returnValue(NEVER);
+    spyOn(component, 'decodeImage').and.returnValue(Promise.resolve());
+    const dataUrl = 'data:image/png;base64,eA==';
+    const reader: any = { readAsDataURL: () => reader.onload({ target: { result: dataUrl } }) };
+    spyOn(window as any, 'FileReader').and.returnValue(reader);
+    const file = new File(['x'], 'logo.png', { type: 'image/png' });
+
+    component.dropped([{
+      relativePath: file.name,
+      fileEntry: { isFile: true, isDirectory: false, name: file.name, file: (callback: (f: File) => void) => callback(file) }
+    } as any], 'img');
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(upload).not.toHaveBeenCalled();
+    expect(component.imgPreview).toBe(dataUrl);
+    expect(component.pendingLogo).not.toBeNull();
+
+    component.updateProfile();
+
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(component.pendingLogo).toBeNull();
+    const sent = update.calls.mostRecent().args[1] as any;
+    expect(sent.partyCharacteristic).toContain({ name: 'logo', value: 'https://files.example/orglogo.png' });
+  });
+
+  it('does not save the profile when the logo upload fails', () => {
+    spyOn((component as any).attachmentService, 'uploadFile').and.returnValue(throwError(() => ({ status: 500, error: {} })));
+    const update = spyOn((component as any).accountService, 'updateOrgInfo').and.returnValue(NEVER);
+    spyOn(console, 'error');
+    component.pendingLogo = { content: { name: 'orglogo.png', data: 'eA==' }, contentType: 'image/png', isPublic: true };
+
+    component.updateProfile();
+
+    expect(update).not.toHaveBeenCalled();
+    expect(component.savingProfile).toBeFalse();
+    expect(component.pendingLogo).not.toBeNull();
   });
 
   it('saves the state or province of the organization address', () => {
