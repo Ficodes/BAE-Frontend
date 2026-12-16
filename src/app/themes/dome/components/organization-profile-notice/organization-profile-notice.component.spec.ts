@@ -4,12 +4,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import { RequestInterceptor } from '../../interceptors/requests-interceptor';
-import { LoginInfo } from '../../models/interfaces';
-import { AccountServiceService } from '../../services/account-service.service';
-import { EventMessageService } from '../../services/event-message.service';
-import { LocalStorageService } from '../../services/local-storage.service';
-import { environment } from '../../../environments/environment';
+import { RequestInterceptor } from 'src/app/interceptors/requests-interceptor';
+import { LoginInfo } from 'src/app/models/interfaces';
+import { AccountServiceService } from 'src/app/services/account-service.service';
+import { EventMessageService } from 'src/app/services/event-message.service';
+import { LocalStorageService } from 'src/app/services/local-storage.service';
+import { environment } from 'src/environments/environment';
 import { OrganizationProfileNoticeComponent } from './organization-profile-notice.component';
 
 describe('OrganizationProfileNoticeComponent', () => {

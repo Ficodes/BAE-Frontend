@@ -6,11 +6,11 @@ import { TranslateModule } from '@ngx-translate/core';
 import { Subject, firstValueFrom } from 'rxjs';
 import { filter, takeUntil } from 'rxjs/operators';
 import moment from 'moment';
-import { LoginInfo } from '../../models/interfaces';
-import { AccountServiceService } from '../../services/account-service.service';
-import { EventMessageService } from '../../services/event-message.service';
-import { LocalStorageService } from '../../services/local-storage.service';
-import { environment } from '../../../environments/environment';
+import { LoginInfo } from 'src/app/models/interfaces';
+import { AccountServiceService } from 'src/app/services/account-service.service';
+import { EventMessageService } from 'src/app/services/event-message.service';
+import { LocalStorageService } from 'src/app/services/local-storage.service';
+import { environment } from 'src/environments/environment';
 
 interface OrganizationProfile {
   partyCharacteristic?: { name?: string; value?: unknown }[];

@@ -15,6 +15,9 @@ import moment from 'moment';
 import { environment } from 'src/environments/environment';
 import { lastValueFrom } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
+import { Type } from '@angular/core';
+import { ThemeService } from 'src/app/services/theme.service';
+import { OrgInfoComponent } from './profile-sections/org-info/org-info.component';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 
@@ -37,6 +40,8 @@ export class UserProfileComponent implements OnInit, OnDestroy {
    */
   private readonly organizationIsProvider: boolean = true;
   isProvider: boolean = false;
+  /** Organization form of the current theme; the default one unless the theme provides its own. */
+  orgInfoComponent: Type<unknown> = OrgInfoComponent;
 
   /** Whether the sovereignty assessment feature is enabled in the administration. */
   get sovereigntyEnabled(): boolean {
@@ -52,8 +57,12 @@ export class UserProfileComponent implements OnInit, OnDestroy {
     private localStorage: LocalStorageService,
     private cdr: ChangeDetectorRef,
     private eventMessage: EventMessageService,
-    private http: HttpClient
+    private http: HttpClient,
+    private themeService: ThemeService
   ) {
+    this.themeService.currentTheme$.pipe(takeUntil(this.destroy$)).subscribe(theme => {
+      this.orgInfoComponent = theme?.profile?.organizationInfo ?? OrgInfoComponent;
+    });
     this.eventMessage.messages$
     .pipe(takeUntil(this.destroy$))
     .subscribe(ev => {

@@ -45,18 +45,10 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
    * user's roles) that onboarding does not store in the party yet, so it is hardcoded for now.
    */
   readonly isProvider: boolean = true;
-  savedCountry:string='';
   vatNumber:string='';
-  addressMediumId:string|null=null;
-  addressForm = new FormGroup({
-    city: new FormControl('', [Validators.required, Validators.maxLength(250)]),
-    stateOrProvince: new FormControl('', [Validators.required, Validators.maxLength(250)]),
-    postCode: new FormControl('', [Validators.required, Validators.maxLength(250)]),
-    street: new FormControl('', [Validators.required, Validators.maxLength(1000)]),
-  }, { validators: (group: AbstractControl) => this.completeAddressValidator(group) });
   profileForm = new FormGroup({
-    name: new FormControl('', [Validators.required]),
-    website: new FormControl('', [Validators.required, Validators.pattern(/\S/)]),
+    name: new FormControl('', [Validators.required, Validators.pattern(/\S/)]),
+    website: new FormControl(''),
     description: new FormControl(''),
     country: new FormControl('', [Validators.required]),
     contractManagementAddress: new FormControl(''),
@@ -160,49 +152,20 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
     return environment.LEAR_URL;
   }
 
-  private static readonly ADDRESS_FIELDS = ['city', 'stateOrProvince', 'postCode', 'street'];
-
-  /** The address is mandatory and must be complete; values made only of spaces count as empty. */
-  completeAddressValidator(group: AbstractControl) {
-    const values = OrgInfoComponent.ADDRESS_FIELDS.map(field => String(group.get(field)?.value ?? '').trim());
-    const filled = values.filter(value => value !== '').length;
-    if (filled === values.length) {
-      return null;
-    }
-    return filled === 0 ? { addressRequired: true } : { incompleteAddress: true };
-  }
-
-  /** Whether a required address field is empty, once it was visited or other address fields are filled. */
-  addressFieldMissing(field: string): boolean {
-    const control = this.addressForm.get(field);
-    return String(control?.value ?? '').trim() === '' &&
-      (!!control?.touched || this.addressForm.hasError('incompleteAddress'));
-  }
-
-  /** Whether a required organization field is empty after it was visited. */
+  /** Whether a mandatory organization field is empty after it was visited. */
   profileFieldMissing(field: string): boolean {
     const control = this.profileForm.get(field);
-    return !!control?.touched && String(control?.value ?? '').trim() === '';
+    return !!control?.touched && !!control?.invalid && String(control?.value ?? '').trim() === '';
   }
 
-  /** The organization needs at least one email contact. */
-  get hasEmailContact(): boolean {
-    return this.contactmediums.some(medium =>
-      this.hasMediumType(medium, 'Email') && String(medium?.characteristic?.emailAddress ?? '').trim() !== '');
+  get canSaveProfile(): boolean {
+    return this.profileForm.valid;
   }
 
   /** Whether the profile update request is in progress. */
   savingProfile: boolean = false;
   /** Logo chosen but not uploaded yet: it is uploaded when the profile is saved. */
   pendingLogo: any = null;
-
-  get canSaveProfile(): boolean {
-    return this.profileForm.valid && this.addressForm.valid && this.hasEmailContact;
-  }
-
-  get countryLocked(): boolean {
-    return this.isReadOnly || !!this.savedCountry;
-  }
 
   /** Medium types are compared without case: onboarding stores e.g. 'email' and 'postalAddress'. */
   hasMediumType(medium: any, type: 'Email' | 'PostalAddress' | 'TelephoneNumber'): boolean {
@@ -294,8 +257,8 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
     }, 3000);
   }
 
-  private sendProfileUpdate(){
-    this.syncAddressMedium();
+  /** Builds the organization update from the form and sends it. */
+  protected sendProfileUpdate(){
     let mediums = [];
     let chars = [];
     if(this.imgPreview!=''){
@@ -456,8 +419,6 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
         }
       }
     }
-    this.loadAddressForm();
-    this.savedCountry='';
     if(profile.partyCharacteristic){
       for(let i=0;i<profile.partyCharacteristic.length;i++){
         if(profile.partyCharacteristic[i].name == 'logo'){
@@ -470,7 +431,6 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
           this.profileForm.controls['website'].setValue(profile.partyCharacteristic[i].value);
         } else if(profile.partyCharacteristic[i].name=='country') {
           this.profileForm.controls['country'].setValue(profile.partyCharacteristic[i].value);
-          this.savedCountry=profile.partyCharacteristic[i].value ?? '';
         } else if(profile.partyCharacteristic[i].name=='contractManagement') {
           const contractManagement = profile.partyCharacteristic[i].value ?? {};
           this.profileForm.controls['contractManagementAddress'].setValue(contractManagement.address ?? '');
@@ -478,53 +438,6 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
           this.profileForm.controls['contractManagementScopes'].setValue(this.formatContractManagementScopes(contractManagement.scope));
         }
       }
-    }
-  }
-
-  loadAddressForm(){
-    const medium = this.contactmediums.find(item => this.hasMediumType(item, 'PostalAddress'));
-    this.addressMediumId = medium ? medium.id : null;
-    this.addressForm.reset({
-      city: medium?.characteristic?.city ?? '',
-      stateOrProvince: medium?.characteristic?.stateOrProvince ?? '',
-      postCode: medium?.characteristic?.postCode ?? '',
-      street: medium?.characteristic?.street1 ?? ''
-    });
-  }
-
-  syncAddressMedium(){
-    if (this.addressForm.pristine) {
-      return;
-    }
-    const city = this.addressForm.value.city?.trim() ?? '';
-    const stateOrProvince = this.addressForm.value.stateOrProvince?.trim() ?? '';
-    const postCode = this.addressForm.value.postCode?.trim() ?? '';
-    const street1 = this.addressForm.value.street?.trim() ?? '';
-    const countryCode = this.profileForm.value.country ?? '';
-    const country = this.euCountries.find(item => item.code == countryCode)?.name ?? countryCode;
-    const index = this.contactmediums.findIndex(item => item.id === this.addressMediumId);
-    if (index !== -1) {
-      const current = this.contactmediums[index];
-      this.contactmediums[index] = {
-        ...current,
-        characteristic: { ...current.characteristic, city, stateOrProvince, postCode, street1, country }
-      };
-    } else if (city !== '' || stateOrProvince !== '' || postCode !== '' || street1 !== '') {
-      const id = uuidv4();
-      this.contactmediums.push({
-        id,
-        mediumType: 'PostalAddress',
-        preferred: false,
-        characteristic: {
-          contactType: 'PostalAddress',
-          city,
-          country,
-          postCode,
-          stateOrProvince,
-          street1
-        }
-      });
-      this.addressMediumId = id;
     }
   }
 
@@ -554,7 +467,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   }
 
   get contactCards(): any[] {
-    return this.contactmediums.filter(medium => !this.hasMediumType(medium, 'PostalAddress'));
+    return this.contactmediums;
   }
 
   getMediumContactType(medium: any, fallback: string = ''): string {
@@ -649,9 +562,6 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
     }
     this.mediumForm.reset();
     this.closeNewContact();
-    if (!this.addressMediumId && this.addressForm.pristine) {
-      this.loadAddressForm();
-    }
   }
 
   openNewContact(){
@@ -659,7 +569,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
       this.resetContactType();
       this.showNewContact = true;
     }
-    setTimeout(() => this.contactCategory?.nativeElement.focus());
+    setTimeout(() => document.getElementById('contactCategory')?.focus());
   }
 
   closeNewContact(){
@@ -684,9 +594,6 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
     const index = this.contactmediums.findIndex(item => item.id === medium.id);
     if (index !== -1) {
       this.contactmediums.splice(index, 1);
-    }
-    if (medium.id === this.addressMediumId) {
-      this.loadAddressForm();
     }
   }
 
@@ -781,9 +688,6 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
         }
         this.mediumForm.reset();
         this.showEditMedium=false;
-        if (this.selectedMedium.id === this.addressMediumId) {
-          this.loadAddressForm();
-        }
       }
   }
 

@@ -1,4 +1,4 @@
-import {Component, OnInit} from '@angular/core';
+import {Component, OnInit, Type} from '@angular/core';
 import { initFlowbite } from 'flowbite';
 import { TranslateService } from '@ngx-translate/core';
 import {LocalStorageService} from "./services/local-storage.service";
@@ -27,6 +27,8 @@ export class AppComponent implements OnInit {
   isProduction:boolean = environment.isProduction;
   showHeaderAndFooter = false;
   isWorkspaceRoute = false;
+  /** Notice the current theme shows to users acting for an organization, if any. */
+  sessionNoticeComponent: Type<unknown> | null = null;
   private workspaceRoutes = ['/my-offerings'];
 
   constructor(private translate: TranslateService,
@@ -60,6 +62,9 @@ export class AppComponent implements OnInit {
   ngOnInit(): void {
     const providerThemeName = environment.providerThemeName;
     this.themeService.initializeProviderTheme(providerThemeName);
+    this.themeService.currentTheme$.subscribe(theme => {
+      this.sessionNoticeComponent = theme?.profile?.sessionNotice ?? null;
+    });
 
     initFlowbite();
     if(!this.localStorage.getObject('selected_categories'))

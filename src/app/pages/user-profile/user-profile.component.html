@@ -99,7 +99,7 @@
             <user-info></user-info>
         }
         @if(show_org_profile && !loggedAsUser){
-            <org-info></org-info>
+            <ng-container *ngComponentOutlet="orgInfoComponent"></ng-container>
         }
         @if(show_orders){
             <order-info></order-info>

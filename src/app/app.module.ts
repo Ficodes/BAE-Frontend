@@ -9,7 +9,8 @@ import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { TranslateHttpLoader } from "@ngx-translate/http-loader";
 import { NgxFileDropModule } from 'ngx-file-drop';
 import { NotificationComponent } from './shared/notification/notification.component';
-import { OrganizationProfileNoticeComponent } from './shared/organization-profile-notice/organization-profile-notice.component';
+import { DomeOrgCompanyDetailsComponent, DomeOrgInfoComponent } from './themes/dome/components/org-info/dome-org-info.component';
+import { ORG_INFO_SECTIONS } from './pages/user-profile/profile-sections/org-info/sections/org-info-sections';
 import { MarkdownModule } from 'ngx-markdown';
 import { MatomoInitializationMode, MatomoInitializerService, MatomoModule, MatomoRouterModule } from 'ngx-matomo-client';
 import { CartCardComponent } from 'src/app/shared/cart-card/cart-card.component';
@@ -126,6 +127,9 @@ import { ConfirmDialogComponent } from './shared/confirm-dialog/confirm-dialog.c
     BillingAccountFormComponent,
     UserProfileComponent,
     OrgInfoComponent,
+    ...ORG_INFO_SECTIONS,
+    DomeOrgInfoComponent,
+    DomeOrgCompanyDetailsComponent,
     SellerOfferingsComponent,
     InventoryProductsComponent,
     UserInfoComponent,
@@ -180,7 +184,6 @@ import { ConfirmDialogComponent } from './shared/confirm-dialog/confirm-dialog.c
     NgxFileDropModule,
     ChatbotWidgetComponent,
     NotificationComponent,
-    OrganizationProfileNoticeComponent,
     QuotesModule,
     MarkdownModule.forRoot(),
     TranslateModule.forRoot({

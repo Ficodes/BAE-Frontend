@@ -1,0 +1,307 @@
+        <section class="flex flex-col gap-4" data-cy="orgContacts">
+          <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex flex-col gap-1">
+              <h3 class="text-lg font-bold leading-6 text-secondary-400 dark:text-offerings-on-dark">{{ 'PROFILE._contact_info' | translate }}<ng-content select="[contactsTitleSuffix]"></ng-content></h3>
+              <p class="text-sm leading-5 text-secondary-400 dark:text-offerings-on-dark">{{ 'PROFILE._contact_info_desc' | translate }}</p>
+              <ng-content></ng-content>
+            </div>
+            @if(!org.isReadOnly){
+              <button type="button" data-cy="addContact" (click)="org.openNewContact()" [attr.aria-expanded]="org.showNewContact" aria-controls="new-contact-form" class="inline-flex h-10 shrink-0 items-center justify-center gap-2 self-start rounded-lg border border-primary-100 dark:border-primary-50 bg-offerings-surface dark:bg-tertiary-100 px-4 text-[14px] font-semibold leading-4 tracking-[0.5px] text-primary-100 dark:text-primary-50 hover:bg-offerings-table-header dark:hover:bg-secondary-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-100 dark:focus-visible:ring-primary-50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-tertiary-100 sm:self-auto">
+                <svg class="h-5 w-5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                  <path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z"/>
+                </svg>
+                {{ 'PROFILE._add_new_contact' | translate }}
+              </button>
+            }
+          </div>
+
+          @if(cards.length > 0){
+            <ul class="flex flex-col gap-4" data-cy="contactCards">
+              @for(medium of cards; track medium) {
+                <li data-cy="contactCard" class="relative flex min-h-[70px] items-center gap-4 overflow-hidden rounded-xl border-2 border-primary-100/40 dark:border-primary-50/40 bg-offerings-surface dark:bg-tertiary-100 py-2.5 pl-4 pr-3 shadow-sm">
+                  @if(org.hasMediumType(medium, 'Email')){
+                    <svg class="pointer-events-none absolute -top-1 right-12 h-[124px] w-[124px] text-secondary-50 dark:text-secondary-200 sm:left-[67.75%] sm:right-auto" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M1.5 8.67v8.58a3 3 0 0 0 3 3h15a3 3 0 0 0 3-3V8.67l-8.928 5.493a3 3 0 0 1-3.144 0L1.5 8.67Z"/>
+                      <path d="M22.5 6.908V6.75a3 3 0 0 0-3-3h-15a3 3 0 0 0-3 3v.158l9.714 5.978a1.5 1.5 0 0 0 1.572 0L22.5 6.908Z"/>
+                    </svg>
+                  } @else if(org.hasMediumType(medium, 'PostalAddress')){
+                    <svg class="pointer-events-none absolute -top-1 right-12 h-[124px] w-[124px] text-secondary-50 dark:text-secondary-200 sm:left-[67.75%] sm:right-auto" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                      <path fill-rule="evenodd" d="m11.54 22.351.07.04.028.016a.76.76 0 0 0 .723 0l.028-.015.071-.041a16.975 16.975 0 0 0 1.144-.742 19.58 19.58 0 0 0 2.683-2.282c1.944-1.99 3.963-4.98 3.963-8.827a8.25 8.25 0 0 0-16.5 0c0 3.846 2.02 6.837 3.963 8.827a19.58 19.58 0 0 0 2.682 2.282 16.975 16.975 0 0 0 1.145.742ZM12 13.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" clip-rule="evenodd"/>
+                    </svg>
+                  } @else {
+                    <svg class="pointer-events-none absolute -top-1 right-12 h-[124px] w-[124px] text-secondary-50 dark:text-secondary-200 sm:left-[67.75%] sm:right-auto" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                      <path fill-rule="evenodd" d="M1.5 4.5a3 3 0 0 1 3-3h1.372c.86 0 1.61.586 1.819 1.42l1.105 4.423a1.875 1.875 0 0 1-.694 1.955l-1.293.97c-.135.101-.164.249-.126.352a11.285 11.285 0 0 0 6.697 6.697c.103.038.25.009.352-.126l.97-1.293a1.875 1.875 0 0 1 1.955-.694l4.423 1.105c.834.209 1.42.959 1.42 1.82V19.5a3 3 0 0 1-3 3h-2.25C8.552 22.5 1.5 15.448 1.5 6.75V4.5Z" clip-rule="evenodd"/>
+                    </svg>
+                  }
+                  <div class="relative z-10 flex min-w-0 flex-1 flex-col">
+                    <p class="break-words text-sm font-semibold leading-5 tracking-[0.5px] text-offerings-text dark:text-offerings-on-dark-body">{{ org.getMediumContactType(medium, medium.mediumType) }}:</p>
+                    <p class="break-all text-sm leading-5 text-secondary-400 dark:text-offerings-on-dark">
+                      @if(org.hasMediumType(medium, 'Email')){
+                        {{medium.characteristic.emailAddress}}
+                      } @else if(org.hasMediumType(medium, 'PostalAddress')){
+                        {{medium.characteristic.street1}}, {{medium.characteristic.postCode}} ({{medium.characteristic.city}}) {{medium.characteristic.stateOrProvince}}, {{medium.characteristic.country}}
+                      } @else {
+                        {{medium.characteristic.phoneNumber}}
+                      }
+                    </p>
+                  </div>
+                  @if(!org.isReadOnly){
+                    <div class="relative z-10 flex shrink-0 items-center gap-1">
+                      <button data-cy="editContact" type="button" (click)="org.closeNewContact(); org.showEdit(medium)" [attr.aria-label]="'PROFILE._edit' | translate" class="inline-flex h-10 w-10 items-center justify-center rounded-lg text-primary-100 dark:text-primary-50 hover:bg-offerings-table-header dark:hover:bg-secondary-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-100 dark:focus-visible:ring-primary-50">
+                        <svg class="h-6 w-6" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                          <path d="M21.731 2.269a2.625 2.625 0 0 0-3.712 0l-1.157 1.157 3.712 3.712 1.157-1.157a2.625 2.625 0 0 0 0-3.712ZM19.513 8.199l-3.712-3.712-8.4 8.4a5.25 5.25 0 0 0-1.32 2.214l-.8 2.685a.75.75 0 0 0 .933.933l2.685-.8a5.25 5.25 0 0 0 2.214-1.32l8.4-8.4Z"/>
+                          <path d="M5.25 5.25a3 3 0 0 0-3 3v10.5a3 3 0 0 0 3 3h10.5a3 3 0 0 0 3-3V13.5a.75.75 0 0 0-1.5 0v5.25a1.5 1.5 0 0 1-1.5 1.5H5.25a1.5 1.5 0 0 1-1.5-1.5V8.25a1.5 1.5 0 0 1 1.5-1.5h5.25a.75.75 0 0 0 0-1.5H5.25Z"/>
+                        </svg>
+                      </button>
+                      <button data-cy="deleteContact" type="button" (click)="org.removeMedium(medium)" [attr.aria-label]="'BILLING._delete' | translate" class="inline-flex h-10 w-10 items-center justify-center rounded-lg text-status-danger-text dark:text-status-danger-bg hover:bg-status-danger-bg dark:hover:bg-secondary-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-status-danger-border">
+                        <svg class="h-5 w-5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 24 24">
+                          <path fill-rule="evenodd" d="M8.586 2.586A2 2 0 0 1 10 2h4a2 2 0 0 1 2 2v2h3a1 1 0 1 1 0 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8a1 1 0 0 1 0-2h3V4a2 2 0 0 1 .586-1.414ZM10 6h4V4h-4v2Zm1 4a1 1 0 1 0-2 0v8a1 1 0 1 0 2 0v-8Zm4 0a1 1 0 1 0-2 0v8a1 1 0 1 0 2 0v-8Z" clip-rule="evenodd"/>
+                        </svg>
+                      </button>
+                    </div>
+                  }
+                </li>
+              }
+            </ul>
+          }
+
+          @if(!org.isReadOnly && org.showNewContact){
+            <div id="new-contact-form" data-cy="newContactForm" class="flex flex-col gap-7 rounded-xl border-2 border-primary-100/40 dark:border-primary-50/40 bg-offerings-surface dark:bg-tertiary-100 px-4 py-6 shadow-sm">
+              <h4 class="text-sm font-bold leading-5 text-secondary-400 dark:text-offerings-on-dark">{{ 'PROFILE._new_contact' | translate }}</h4>
+              <form class="flex flex-col gap-8 sm:px-4" [formGroup]="org.mediumForm" (ngSubmit)="org.saveMedium()">
+                <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-8">
+                  <div class="flex w-full flex-col gap-2 lg:w-[484px] lg:shrink-0">
+                    <label for="contactCategory" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._category_type' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
+                    <div class="flex flex-col gap-1">
+                      <input #contactCategory id="contactCategory" data-cy="contactCategory" formControlName="contactTitle" type="text" maxlength="50" aria-describedby="contactCategoryHelp"
+                      [placeholder]="'PROFILE._category_type_placeholder' | translate"
+                      class="block h-10 w-full rounded-lg border bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body placeholder:text-offerings-disabled-strong dark:placeholder:text-offerings-disabled focus:outline-none focus:ring-1"
+                      [ngClass]="org.mediumForm.get('contactTitle')?.invalid && (org.mediumForm.get('contactTitle')?.dirty || org.mediumForm.get('contactTitle')?.touched) ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 focus:border-primary-100 dark:focus:border-primary-50 focus:ring-primary-100 dark:focus:ring-primary-50'">
+                      <p id="contactCategoryHelp" class="text-[12px] leading-4 text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._max_50_characters' | translate }}</p>
+                    </div>
+                  </div>
+                  <div role="radiogroup" [attr.aria-label]="'PROFILE._medium_type' | translate" class="flex flex-wrap items-center gap-x-8 gap-y-3 lg:mt-6 lg:h-10">
+                    @for(type of types; track type){
+                      <label class="inline-flex cursor-pointer items-center gap-2 text-sm leading-5 text-offerings-body dark:text-offerings-on-dark-body">
+                        <input type="radio" name="newContactType" [value]="type" [attr.data-cy]="'contactType' + (type | titlecase)" [checked]="org.newContactType === type" (change)="org.selectContactType($event)"
+                        class="h-5 w-5 cursor-pointer border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-primary-100 dark:text-primary-50 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-50 focus:ring-offset-0">
+                        {{ contactTypeLabels[type] | translate }}
+                      </label>
+                    }
+                  </div>
+                </div>
+
+                @if(org.newContactType === 'email'){
+                  <div class="flex w-full flex-col gap-2 lg:w-[484px]">
+                    <label for="newContactEmail" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._email' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
+                    <input formControlName="email" type="text" id="newContactEmail" data-cy="contactEmail"
+                    class="block h-10 w-full rounded-lg border bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:outline-none focus:ring-1"
+                    [ngClass]="org.mediumForm.get('email')?.invalid && (org.mediumForm.get('email')?.dirty || org.mediumForm.get('email')?.touched) ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 focus:border-primary-100 dark:focus:border-primary-50 focus:ring-primary-100 dark:focus:ring-primary-50'"/>
+                  </div>
+                } @else if(org.newContactType === 'phone'){
+                  <div class="flex w-full flex-col gap-2 lg:w-[484px]">
+                    <label for="phoneNumber" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._phone' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
+                    <div class="relative flex items-center">
+                      <button (click)="org.prefixCheck=!org.prefixCheck" type="button"
+                      class="z-10 inline-flex h-10 flex-shrink-0 items-center rounded-s-md border border-offerings-price-border dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 px-3 text-[14px] text-offerings-text dark:text-offerings-on-dark-body hover:bg-offerings-table-header dark:hover:bg-secondary-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-100 dark:focus-visible:ring-primary-50">
+                        {{org.phonePrefix.flag}} {{org.phonePrefix.code}}
+                        <svg class="ms-2.5 h-2.5 w-2.5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 10 6"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 4 4 4-4"/></svg>
+                      </button>
+                      @if(org.prefixCheck==true){
+                        <div class="absolute bottom-12 right-0 z-20 max-h-48 w-full overflow-y-auto rounded-lg border border-offerings-border-strong dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 shadow">
+                          <ul class="py-2 text-[14px] text-offerings-text dark:text-offerings-on-dark-body" aria-labelledby="dropdown-phone-button">
+                            <li>
+                              @for(pref of org.prefixes;track pref.code){
+                                <button type="button" (click)="org.selectPrefix(pref)" class="inline-flex w-full px-4 py-2 hover:bg-offerings-table-header dark:hover:bg-secondary-200" role="menuitem">
+                                  <div class="inline-flex items-center">
+                                    {{pref.text}}
+                                  </div>
+                                </button>
+                              }
+                            </li>
+                          </ul>
+                        </div>
+                      }
+                      <input min="0" id="phoneNumber" data-cy="contactPhone" formControlName="telephoneNumber" name="phoneNumber" type="number"
+                      [ngClass]="org.mediumForm.get('telephoneNumber')?.errors?.['invalidPhoneNumber'] == true ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 focus:border-primary-100 dark:focus:border-primary-50 focus:ring-primary-100 dark:focus:ring-primary-50'"
+                      class="block h-10 w-full rounded-e-md border border-s-0 bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:outline-none focus:ring-1">
+                    </div>
+                  </div>
+                } @else if(org.newContactType === 'address'){
+                  <div class="grid w-full grid-cols-1 gap-4 md:grid-cols-2">
+                    <div class="flex flex-col gap-2">
+                      <label for="newContactCountry" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._country' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
+                      <input formControlName="country" type="text" id="newContactCountry" data-cy="contactCountry" class="block h-10 w-full rounded-lg border bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:outline-none focus:ring-1"
+                      [ngClass]="org.mediumForm.get('country')?.invalid && (org.mediumForm.get('country')?.dirty || org.mediumForm.get('country')?.touched) ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 focus:border-primary-100 dark:focus:border-primary-50 focus:ring-primary-100 dark:focus:ring-primary-50'"/>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                      <label for="newContactCity" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._city' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
+                      <input formControlName="city" type="text" id="newContactCity" data-cy="contactCity" class="block h-10 w-full rounded-lg border bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:outline-none focus:ring-1"
+                      [ngClass]="org.mediumForm.get('city')?.invalid && (org.mediumForm.get('city')?.dirty || org.mediumForm.get('city')?.touched) ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 focus:border-primary-100 dark:focus:border-primary-50 focus:ring-primary-100 dark:focus:ring-primary-50'"/>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                      <label for="newContactState" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._state' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
+                      <input formControlName="stateOrProvince" type="text" id="newContactState" data-cy="contactState" class="block h-10 w-full rounded-lg border bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:outline-none focus:ring-1"
+                      [ngClass]="org.mediumForm.get('stateOrProvince')?.invalid && (org.mediumForm.get('stateOrProvince')?.dirty || org.mediumForm.get('stateOrProvince')?.touched) ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 focus:border-primary-100 dark:focus:border-primary-50 focus:ring-primary-100 dark:focus:ring-primary-50'"/>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                      <label for="newContactPostCode" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._post_code' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
+                      <input formControlName="postCode" type="text" id="newContactPostCode" data-cy="contactPostCode" class="block h-10 w-full rounded-lg border bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:outline-none focus:ring-1"
+                      [ngClass]="org.mediumForm.get('postCode')?.invalid && (org.mediumForm.get('postCode')?.dirty || org.mediumForm.get('postCode')?.touched) ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 focus:border-primary-100 dark:focus:border-primary-50 focus:ring-primary-100 dark:focus:ring-primary-50'"/>
+                    </div>
+                    <div class="flex flex-col gap-2 md:col-span-2">
+                      <label for="newContactStreet" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._street' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
+                      <input formControlName="street" type="text" id="newContactStreet" data-cy="contactStreet" class="block h-10 w-full rounded-lg border bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:outline-none focus:ring-1"
+                      [ngClass]="org.mediumForm.get('street')?.invalid && (org.mediumForm.get('street')?.dirty || org.mediumForm.get('street')?.touched) ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 focus:border-primary-100 dark:focus:border-primary-50 focus:ring-primary-100 dark:focus:ring-primary-50'"/>
+                    </div>
+                  </div>
+                }
+
+                <div class="flex items-center justify-center gap-4 sm:gap-10">
+                  <button type="button" data-cy="cancelContact" (click)="org.closeNewContact()" class="inline-flex h-10 items-center justify-center rounded-lg px-4 text-sm font-semibold leading-5 text-primary-100 dark:text-primary-50 hover:bg-offerings-table-header dark:hover:bg-secondary-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-100 dark:focus-visible:ring-primary-50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-tertiary-100">
+                    {{ 'PROFILE._cancel_contact' | translate }}
+                  </button>
+                  <button data-cy="saveOrgProfile" type="submit" [disabled]="!org.newContactType || !org.mediumForm.valid" [ngClass]="(!org.newContactType || !org.mediumForm.valid) ? 'cursor-not-allowed border-offerings-border-strong dark:border-secondary-400 text-offerings-disabled' : 'cursor-pointer border-primary-100 dark:border-primary-50 text-primary-100 dark:text-primary-50 hover:bg-offerings-table-header dark:hover:bg-secondary-200'" class="inline-flex h-10 items-center justify-center rounded-lg border-2 bg-offerings-surface dark:bg-tertiary-100 px-4 text-sm font-semibold leading-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-100 dark:focus-visible:ring-primary-50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-tertiary-100">
+                    {{ 'PROFILE._save_contact' | translate }}
+                  </button>
+                </div>
+              </form>
+            </div>
+          }
+        </section>
+
+@if(org.showEditMedium){
+<div id="edit-medium-modal" [ngClass]="org.showEditMedium ? 'backdrop-blur-sm': ''" tabindex="-1" aria-hidden="true" class="fixed left-0 right-0 top-0 z-40 flex h-fit max-h-full w-full items-center justify-center overflow-y-auto overflow-x-hidden bg-offerings-overlay/30 md:inset-0 lg:h-[calc(100%)]">
+    <div class="relative flex w-4/5 flex-col gap-6 rounded-xl bg-offerings-surface dark:bg-tertiary-100 p-6 font-body shadow-xl lg:w-1/2" (click)="$event.stopPropagation();">
+        <div class="flex items-center justify-between gap-4">
+            <h2 class="text-lg font-bold leading-6 text-secondary-400 dark:text-offerings-on-dark">{{ 'PROFILE._edit' | translate }}</h2>
+            <button (click)="org.showEditMedium=false;" type="button"
+            class="ms-auto inline-flex h-8 w-8 items-center justify-center rounded-lg text-offerings-body dark:text-offerings-on-dark-body hover:bg-offerings-table-header dark:hover:bg-secondary-200 hover:text-secondary-400 dark:hover:text-offerings-on-dark"
+            data-modal-hide="edit-medium-modal">
+                <svg class="h-5 w-5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                    <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z"/>
+                </svg>
+                <span class="sr-only">{{ 'CARD._close' | translate }}</span>
+            </button>
+        </div>
+        <div class="w-full h-full">
+            <!--<div class="mr-8">
+                <select id="type" value="{{org.selectedMediumType}}" (change)="org.onTypeChange($event)"
+                class="m-4 bg-gray-50 border border-gray-300 text-gray-900 dark:bg-secondary-300 dark:border-secondary-200 dark:text-white text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full">
+                    <option value="email">Email</option>
+                    <option value="address">Postal Address</option>
+                    <option value="phone">Phone Number</option>
+                </select>
+            </div>-->
+
+            <form class="grid grid-cols-1 gap-4 md:grid-cols-2" [formGroup]="org.mediumForm">
+                <div class="flex flex-col gap-2 md:col-span-2">
+                    <label for="editContactTitle" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._category_type' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
+                    <input id="editContactTitle" formControlName="contactTitle" name="editContactTitle" type="text"
+                    class="block h-10 w-full rounded-lg border bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:outline-none focus:ring-1"
+                    [ngClass]="(org.mediumForm.get('contactTitle')?.invalid == true && org.mediumForm.value.contactTitle!='') || (org.mediumForm.get('contactTitle')?.touched == true && org.mediumForm.value.contactTitle=='') ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 focus:border-primary-100 dark:focus:border-primary-50 focus:ring-primary-100 dark:focus:ring-primary-50'">
+                </div>
+                @if(org.hasMediumType(org.selectedMedium, 'Email')){
+                    <div class="flex flex-col gap-2 md:col-span-2">
+                        <label for="edit-email" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._email' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
+                        <input formControlName="email" type="text" id="edit-email"
+                        [ngClass]="org.mediumForm.get('email')?.invalid == true && org.mediumForm.value.email!='' ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 focus:border-primary-100 dark:focus:border-primary-50 focus:ring-primary-100 dark:focus:ring-primary-50'"
+                        class="block h-10 w-full rounded-lg border bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:outline-none focus:ring-1" />
+                    </div>
+                } @else if(org.hasMediumType(org.selectedMedium, 'PostalAddress')){
+                    <div class="flex flex-col gap-2">
+                        <label for="edit-address.country" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._country' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
+                        <input data-cy="orgCountry" id="edit-address.country" formControlName="country" name="address.country" type="text"
+                        class="block h-10 w-full rounded-lg border border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:outline-none focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50">
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <label for="edit-address.city" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._city' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
+                        <input id="edit-address.city" formControlName="city" name="address.city" type="text"
+                        class="block h-10 w-full rounded-lg border border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:outline-none focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50">
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <label for="edit-address.state" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._state' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
+                        <input id="edit-address.state" formControlName="stateOrProvince" name="address.state" type="text"
+                        class="block h-10 w-full rounded-lg border border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:outline-none focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50">
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <label for="edit-address.zip" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._post_code' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
+                        <input id="edit-address.zip" formControlName="postCode" name="address.zip" type="text"
+                        class="block h-10 w-full rounded-lg border border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:outline-none focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50">
+                    </div>
+                    <div class="flex flex-col gap-2 md:col-span-2">
+                        <label for="edit-address.street_address" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._street' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
+                        <textarea id="edit-address.street_address" formControlName="street" name="address.street_address"
+                        class="block min-h-fit w-full rounded-lg border border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:outline-none focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50" rows="4"></textarea>
+                    </div>
+                } @else {
+                    <div class="flex flex-col gap-2 md:col-span-2">
+                        <label for="edit-phoneNumber" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._phone' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
+                        <div class="w-full">
+                            <div class="relative flex items-center">
+                                <button (click)="org.prefixCheck=!org.prefixCheck" type="button"
+                                class="z-10 inline-flex h-10 flex-shrink-0 items-center rounded-s-md border border-offerings-price-border dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 px-3 text-[14px] text-offerings-text dark:text-offerings-on-dark-body hover:bg-offerings-table-header dark:hover:bg-secondary-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-100 dark:focus-visible:ring-primary-50">
+                                    {{org.phonePrefix.flag}} {{org.phonePrefix.code}}
+                                    <svg class="ms-2.5 h-2.5 w-2.5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 10 6"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 4 4 4-4"/></svg>
+                                </button>
+                                @if(org.prefixCheck==true){
+                                    <div class="absolute bottom-12 right-0 z-20 max-h-48 w-full overflow-y-auto rounded-lg border border-offerings-border-strong dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 shadow">
+                                        <ul class="py-2 text-[14px] text-offerings-text dark:text-offerings-on-dark-body" aria-labelledby="dropdown-phone-button">
+                                            <li>
+                                                @for(pref of org.prefixes;track pref.code){
+                                                    <button type="button" (click)="org.selectPrefix(pref)" class="inline-flex w-full px-4 py-2 hover:bg-offerings-table-header dark:hover:bg-secondary-200" role="menuitem">
+                                                        <div class="inline-flex items-center">
+                                                            {{pref.text}}
+                                                        </div>
+                                                    </button>
+                                                }
+                                            </li>
+                                        </ul>
+                                    </div>
+                                }
+                                <input id="edit-phoneNumber" formControlName="telephoneNumber" name="phoneNumber" type="number" [ngClass]="org.mediumForm.get('telephoneNumber')?.errors?.['invalidPhoneNumber'] == true ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 focus:border-primary-100 dark:focus:border-primary-50 focus:ring-primary-100 dark:focus:ring-primary-50'"
+                                class="block h-10 w-full rounded-e-md border border-s-0 bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:outline-none focus:ring-1">
+                            </div>
+                        </div>
+                    </div>
+                }
+            </form>
+        </div>
+        <div class="flex w-full justify-end">
+            <button type="button" (click)="org.editMedium()" [disabled]="org.mediumForm.get('contactTitle')?.invalid" [ngClass]="org.mediumForm.get('contactTitle')?.invalid ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-secondary-400'" class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary-100 px-4 text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-on-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-100 dark:focus-visible:ring-primary-50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-tertiary-100">
+                {{ 'PROFILE._save' | translate }}
+                <svg class="h-4 w-4 rtl:rotate-180" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M11 16h2m6.707-9.293-2.414-2.414A1 1 0 0 0 16.586 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V7.414a1 1 0 0 0-.293-.707ZM16 20v-6a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v6h8ZM9 4h6v3a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V4Z"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+</div>
+}
+
+@if (org.toastVisibility) {
+    <div id="toast-warning" class="flex m-2 items-center w-fit max-w-xs p-4 text-offerings-body bg-offerings-surface dark:bg-tertiary-100 rounded-lg shadow dark:text-offerings-on-dark-body fixed top-1/2 right-0 z-50 justify-center" role="alert">
+        <div class="inline-flex items-center justify-center flex-shrink-0 w-8 h-8 bg-status-danger-border text-offerings-on-dark rounded-lg">
+            <svg class="w-5 h-5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20">
+                <path d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5ZM10 15a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm1-4a1 1 0 0 1-2 0V6a1 1 0 0 1 2 0v5Z"/>
+            </svg>
+        </div>
+        <div>
+            @if(org.mediumForm.get('telephoneNumber')?.errors?.['invalidPhoneNumber'] == true){
+                <div class="block ms-3 text-sm font-normal">{{ 'PROFILE._invalid_phone' | translate }}</div>
+            }
+            @if(org.mediumForm.get('email')?.invalid == true){
+                <div class="block ms-3 text-sm font-normal">{{ 'PROFILE._invalid_email' | translate }}</div>
+            }
+            @if(org.mediumForm.get('contactTitle')?.invalid == true){
+                <div class="block ms-3 text-sm font-normal">{{ 'PROFILE._invalid_category_type' | translate }}</div>
+            }
+        </div>
+        <button type="button" class="ms-auto -mx-1.5 -my-1.5 bg-offerings-surface dark:bg-tertiary-100 text-offerings-muted-text dark:text-offerings-on-dark-body hover:text-offerings-text dark:hover:text-offerings-on-dark hover:bg-offerings-neutral dark:hover:bg-secondary-200 rounded-lg focus:ring-2 focus:ring-offerings-border-strong p-1.5 inline-flex items-center justify-center h-8 w-8" data-dismiss-target="#toast-warning" [attr.aria-label]="'COMMON._close' | translate">
+            <span class="sr-only">{{ 'COMMON._close' | translate }}</span>
+            <svg class="w-3 h-3" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 14 14">
+                <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6"/>
+            </svg>
+        </button>
+    </div>
+}

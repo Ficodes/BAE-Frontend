@@ -2061,6 +2061,7 @@
     "_fee": "Service fee*"
   },
   "PROFILE": {
+    "_postal_address": "Postal address",
     "_update_error": "There was an error while updating the profile.",
     "_file_upload_error": "There was an error while uploading the file.",
     "_file_too_large": "The file must be under 3MB.",
