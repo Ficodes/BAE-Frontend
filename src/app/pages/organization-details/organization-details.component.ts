@@ -249,7 +249,7 @@ export class OrganizationDetailsComponent implements OnInit, AfterViewInit, OnDe
         if(chars[i].name=='description'){
           this.description=chars[i].value
         }
-        if(chars[i].name=='sovereigntyAssessment' && chars[i].value?.score && chars[i].value.public !== false){
+        if(environment.SOVEREIGNTY_ASSESSMENT_ENABLED === true && chars[i].name=='sovereigntyAssessment' && chars[i].value?.score && chars[i].value.public !== false){
           this.sovereigntyScore=chars[i].value.score
           this.sovereigntySeal=chars[i].value.seal ?? ''
         }

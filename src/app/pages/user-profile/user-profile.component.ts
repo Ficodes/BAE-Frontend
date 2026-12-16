@@ -37,6 +37,11 @@ export class UserProfileComponent implements OnInit, OnDestroy {
    */
   private readonly organizationIsProvider: boolean = true;
   isProvider: boolean = false;
+
+  /** Whether the sovereignty assessment feature is enabled in the administration. */
+  get sovereigntyEnabled(): boolean {
+    return environment.SOVEREIGNTY_ASSESSMENT_ENABLED === true;
+  }
   profile:any;
   partyId:any='';
   token:string='';

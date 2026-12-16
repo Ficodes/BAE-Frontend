@@ -105,6 +105,7 @@ export const environment = {
   LEAR_URL: '',
   SOVEREIGNTY_FRAMEWORK_URL: 'https://commission.europa.eu/document/09579818-64a6-4dd5-9577-446ab6219113_en',
   LAUNCH_VALIDATION_ENABLED: false,
+  SOVEREIGNTY_ASSESSMENT_ENABLED: false,
   TENDER_DEV_BUTTONS_OPEN_CLOSE_ENABLED: true,
   DSP_ENABLED: true,
   DSP_CONTRACT_DEFINITION_SCHEMA: 'https://raw.githubusercontent.com/wistefan/edc-dsc/refs/heads/init/schemas/contract-definition.json',

@@ -3723,6 +3723,8 @@
       "_catalog_management_description": "Enable seller catalog list, create, and update screens in My Offerings.",
       "_launch_validation_label": "Launch validation",
       "_launch_validation_description": "Enable launch validation requests for offerings.",
+      "_sovereignty_assessment_label": "Sovereignty assessment",
+      "_sovereignty_assessment_description": "Let provider organizations upload their cloud sovereignty assessment and show its score on their public profile.",
       "_tender_dev_actions_label": "Tender dev actions",
       "_tender_dev_actions_description": "Enable tender open and close development controls.",
       "_load_error": "There was an error while loading features configuration.",
