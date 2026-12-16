@@ -9,7 +9,7 @@
 } @else {
 <form novalidate="" class="grid grid-cols-1 gap-4 font-body sm:grid-cols-2" [formGroup]="billingForm">
     <div class="flex flex-col gap-2 sm:col-span-2">
-        <label for="title" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'BILLING._title' | translate }} (*)</label>
+        <label for="title" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'BILLING._title' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
         <input data-cy="billingTitle" id="title" formControlName="name" name="title" type="text"
         [ngClass]="billingForm.get('name')?.touched && billingForm.get('name')?.invalid
         ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border'
@@ -23,7 +23,7 @@
         }
     </div>
     <div class="flex flex-col gap-2">
-        <label for="address.country" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'BILLING._country' | translate }} (*)</label>
+        <label for="address.country" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'BILLING._country' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
         <!--<input id="address.country" formControlName="country" name="address.country" type="text"
         [ngClass]="billingForm.get('country')?.touched && billingForm.get('country')?.invalid
         ? 'border-status-danger-border'
@@ -47,7 +47,7 @@
         </div>
     </div>
     <div class="flex flex-col gap-2">
-        <label for="address.city" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'BILLING._city' | translate }} (*)</label>
+        <label for="address.city" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'BILLING._city' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
         <input data-cy="billingCity" id="address.city" formControlName="city" name="address.city" type="text"
         [ngClass]="billingForm.get('city')?.touched && billingForm.get('city')?.invalid
         ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border'
@@ -61,7 +61,7 @@
         }
     </div>
     <div class="flex flex-col gap-2">
-        <label for="address.state" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'BILLING._state' | translate }} (*)</label>
+        <label for="address.state" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'BILLING._state' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
         <input data-cy="billingState" id="address.state" formControlName="stateOrProvince" name="address.state" type="text"
         [ngClass]="billingForm.get('stateOrProvince')?.touched && billingForm.get('stateOrProvince')?.invalid
         ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border'
@@ -75,7 +75,7 @@
         }
     </div>
     <div class="flex flex-col gap-2">
-        <label for="address.zip" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'BILLING._post_code' | translate }} (*)</label>
+        <label for="address.zip" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'BILLING._post_code' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
         <input data-cy="billingZip" id="address.zip" formControlName="postCode" name="address.zip" type="text"
         [ngClass]="billingForm.get('postCode')?.touched && billingForm.get('postCode')?.invalid
         ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border'
@@ -89,7 +89,7 @@
         }
     </div>
     <div class="flex flex-col gap-2 sm:col-span-2">
-        <label for="address.street_address" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'BILLING._street' | translate }} (*)</label>
+        <label for="address.street_address" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'BILLING._street' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
         <textarea data-cy="billingAddress" id="address.street_address" formControlName="street" name="address.street_address"
         [ngClass]="billingForm.get('street')?.touched && billingForm.get('street')?.invalid
         ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border'
@@ -103,7 +103,7 @@
         }
     </div>
     <div class="flex flex-col gap-2 sm:col-span-2">
-        <label for="email" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'BILLING._email' | translate }} (*)</label>
+        <label for="email" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'BILLING._email' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
         <input data-cy="billingEmail" id="email"
         [ngClass]="billingForm.get('email')?.touched && billingForm.get('email')?.invalid
         ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border'
@@ -137,7 +137,7 @@
         </div>
     </div>
     <div class="flex flex-col gap-2">
-        <label for="phoneNumber" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'BILLING._phone' | translate }} (*)</label>
+        <label for="phoneNumber" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'BILLING._phone' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
         <div class="w-full">
             <div class="relative flex items-center">
                 <button data-cy="billingPhoneCountry" (click)="prefixCheck=!prefixCheck"

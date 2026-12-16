@@ -45,13 +45,14 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   vatNumber:string='';
   addressMediumId:string|null=null;
   addressForm = new FormGroup({
-    city: new FormControl('', Validators.maxLength(250)),
-    postCode: new FormControl('', Validators.maxLength(250)),
-    street: new FormControl('', Validators.maxLength(1000)),
-  });
+    city: new FormControl('', [Validators.required, Validators.maxLength(250)]),
+    stateOrProvince: new FormControl('', [Validators.required, Validators.maxLength(250)]),
+    postCode: new FormControl('', [Validators.required, Validators.maxLength(250)]),
+    street: new FormControl('', [Validators.required, Validators.maxLength(1000)]),
+  }, { validators: (group: AbstractControl) => this.completeAddressValidator(group) });
   profileForm = new FormGroup({
     name: new FormControl('', [Validators.required]),
-    website: new FormControl(''),
+    website: new FormControl('', [Validators.required, Validators.pattern(/\S/)]),
     description: new FormControl(''),
     country: new FormControl('', [Validators.required]),
     contractManagementAddress: new FormControl(''),
@@ -151,6 +152,44 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
     return environment.LEAR_URL;
   }
 
+  private static readonly ADDRESS_FIELDS = ['city', 'stateOrProvince', 'postCode', 'street'];
+
+  /** The address is mandatory and must be complete; values made only of spaces count as empty. */
+  completeAddressValidator(group: AbstractControl) {
+    const values = OrgInfoComponent.ADDRESS_FIELDS.map(field => String(group.get(field)?.value ?? '').trim());
+    const filled = values.filter(value => value !== '').length;
+    if (filled === values.length) {
+      return null;
+    }
+    return filled === 0 ? { addressRequired: true } : { incompleteAddress: true };
+  }
+
+  /** Whether a required address field is empty, once it was visited or other address fields are filled. */
+  addressFieldMissing(field: string): boolean {
+    const control = this.addressForm.get(field);
+    return String(control?.value ?? '').trim() === '' &&
+      (!!control?.touched || this.addressForm.hasError('incompleteAddress'));
+  }
+
+  /** Whether a required organization field is empty after it was visited. */
+  profileFieldMissing(field: string): boolean {
+    const control = this.profileForm.get(field);
+    return !!control?.touched && String(control?.value ?? '').trim() === '';
+  }
+
+  /** The organization needs at least one email contact. */
+  get hasEmailContact(): boolean {
+    return this.contactmediums.some(medium =>
+      this.hasMediumType(medium, 'Email') && String(medium?.characteristic?.emailAddress ?? '').trim() !== '');
+  }
+
+  /** Whether the profile update request is in progress. */
+  savingProfile: boolean = false;
+
+  get canSaveProfile(): boolean {
+    return this.profileForm.valid && this.addressForm.valid && this.hasEmailContact;
+  }
+
   get countryLocked(): boolean {
     return this.isReadOnly || !!this.savedCountry;
   }
@@ -208,6 +247,9 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   }
 
   updateProfile(){
+    if (this.savingProfile) {
+      return;
+    }
     this.syncAddressMedium();
     let mediums = [];
     let chars = [];
@@ -292,8 +334,10 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
       "contactMedium": mediums,
       "partyCharacteristic": chars
     }
+    this.savingProfile = true;
     this.accountService.updateOrgInfo(this.partyId,profile).subscribe({
       next: data => {
+        this.savingProfile = false;
         this.profileForm.reset();
         this.getProfile();
         this.successVisibility = true;
@@ -303,6 +347,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
         this.mediumForm.reset();      
       },
       error: error => {
+          this.savingProfile = false;
           console.error('There was an error while updating!', error);
           if(error.error.error){
             this.errorMessage='Error: '+error.error.error;
@@ -395,6 +440,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
     this.addressMediumId = medium ? medium.id : null;
     this.addressForm.reset({
       city: medium?.characteristic?.city ?? '',
+      stateOrProvince: medium?.characteristic?.stateOrProvince ?? '',
       postCode: medium?.characteristic?.postCode ?? '',
       street: medium?.characteristic?.street1 ?? ''
     });
@@ -405,6 +451,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
       return;
     }
     const city = this.addressForm.value.city?.trim() ?? '';
+    const stateOrProvince = this.addressForm.value.stateOrProvince?.trim() ?? '';
     const postCode = this.addressForm.value.postCode?.trim() ?? '';
     const street1 = this.addressForm.value.street?.trim() ?? '';
     const countryCode = this.profileForm.value.country ?? '';
@@ -414,9 +461,9 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
       const current = this.contactmediums[index];
       this.contactmediums[index] = {
         ...current,
-        characteristic: { ...current.characteristic, city, postCode, street1, country }
+        characteristic: { ...current.characteristic, city, stateOrProvince, postCode, street1, country }
       };
-    } else if (city !== '' || postCode !== '' || street1 !== '') {
+    } else if (city !== '' || stateOrProvince !== '' || postCode !== '' || street1 !== '') {
       const id = uuidv4();
       this.contactmediums.push({
         id,
@@ -427,7 +474,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
           city,
           country,
           postCode,
-          stateOrProvince: '',
+          stateOrProvince,
           street1
         }
       });

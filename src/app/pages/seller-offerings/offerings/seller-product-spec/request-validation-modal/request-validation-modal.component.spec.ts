@@ -148,4 +148,17 @@ describe('RequestValidationModalComponent', () => {
     component.ngOnChanges({ showModal: new SimpleChange(false, true, false) });
     expect(component.requestValidationError).toBe('');
   });
+
+  it('should find the email and postal address whatever the case of their type', () => {
+    const info = (component as any).mapOrganizationInfo({
+      tradingName: 'Seller organization',
+      contactMedium: [
+        { mediumType: 'email', characteristic: { emailAddress: 'info@seller.example' } },
+        { mediumType: 'postalAddress', characteristic: { street1: 'Calle Mayor 1', postCode: '28001', city: 'Madrid', stateOrProvince: 'Madrid' } }
+      ]
+    });
+
+    expect(info.organizationEmail).toBe('info@seller.example');
+    expect(info.organizationAddress).toBe('Calle Mayor 1, 28001, Madrid, Madrid');
+  });
 });

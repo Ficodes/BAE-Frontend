@@ -27,7 +27,7 @@
           <form class="flex flex-col gap-4" [formGroup]="profileForm">
             <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div class="flex flex-col gap-2">
-                <label for="name" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._company_legal_name' | translate }}</label>
+                <label for="name" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._company_legal_name' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
                 <input type="text" formControlName="name" id="name" [readonly]="isReadOnly || !!profile?.tradingName"
                 [ngClass]="(isReadOnly || !!profile?.tradingName) ? 'cursor-not-allowed border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 text-offerings-disabled-strong dark:text-offerings-disabled focus:border-offerings-border-strong dark:focus:border-secondary-400 focus:ring-0' : (((profileForm.get('name')?.invalid == true && profileForm.value.name!='') || (profileForm.get('name')?.touched && profileForm.value.name=='')) ? 'border-status-danger-border bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-status-danger-border focus:ring-1 focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50')"
                 class="block h-10 w-full rounded-lg border px-3 py-2 text-sm leading-5 placeholder:text-offerings-disabled-strong dark:placeholder:text-offerings-disabled focus:outline-none" />
@@ -41,23 +41,26 @@
                 class="block h-10 w-full cursor-not-allowed rounded-lg border border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 px-3 py-2 text-sm leading-5 text-offerings-disabled-strong dark:text-offerings-disabled focus:border-offerings-border-strong dark:focus:border-secondary-400 focus:outline-none focus:ring-0" />
               </div>
               <div class="flex flex-col gap-2">
-                <label for="website" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._company_website' | translate }}</label>
+                <label for="website" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._company_website' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
                 <input type="text" formControlName="website" id="website" [readonly]="isReadOnly"
-                [ngClass]="isReadOnly ? 'cursor-not-allowed border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 text-offerings-disabled-strong dark:text-offerings-disabled focus:border-offerings-border-strong dark:focus:border-secondary-400 focus:ring-0' : 'border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50'"
+                [ngClass]="isReadOnly ? 'cursor-not-allowed border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 text-offerings-disabled-strong dark:text-offerings-disabled focus:border-offerings-border-strong dark:focus:border-secondary-400 focus:ring-0' : (profileFieldMissing('website') ? 'border-status-danger-border bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-status-danger-border focus:ring-1 focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50')"
                 class="block h-10 w-full rounded-lg border px-3 py-2 text-sm leading-5 placeholder:text-offerings-disabled-strong dark:placeholder:text-offerings-disabled focus:outline-none" />
+                @if(!isReadOnly && profileFieldMissing('website')){
+                  <p class="text-[12px] leading-[14px] text-status-danger-text dark:text-status-danger-bg">{{ 'BILLING._mandatory' | translate }}</p>
+                }
               </div>
             </div>
 
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_150px_150px_minmax(0,1fr)]">
               <div class="flex flex-col gap-2">
-                <label for="country" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._country' | translate }}</label>
+                <label for="country" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._country' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
                 @if(countryLocked){
                   <input type="text" id="country" data-cy="orgCountry" [value]="countryName" readonly aria-readonly="true" [title]="'PROFILE._country_locked' | translate"
                   class="block h-10 w-full cursor-not-allowed rounded-lg border border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 px-3 py-2 text-sm leading-5 text-offerings-disabled-strong dark:text-offerings-disabled focus:border-offerings-border-strong dark:focus:border-secondary-400 focus:outline-none focus:ring-0" />
                 } @else {
                   <div class="relative">
                     <select data-cy="orgCountry" id="country" formControlName="country" [disabled]="isReadOnly"
-                    [ngClass]="isReadOnly ? 'pointer-events-none cursor-not-allowed border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 text-offerings-disabled-strong dark:text-offerings-disabled' : 'border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50'"
+                    [ngClass]="isReadOnly ? 'pointer-events-none cursor-not-allowed border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 text-offerings-disabled-strong dark:text-offerings-disabled' : (profileFieldMissing('country') ? 'border-status-danger-border bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-status-danger-border focus:ring-1 focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50')"
                     class="block h-10 w-full appearance-none rounded-lg border !bg-none py-2 pl-3 pr-10 text-sm leading-5 focus:outline-none">
                       <option *ngFor="let country of euCountries" [value]="country.code">
                         {{ country.name }}
@@ -67,25 +70,46 @@
                       <path fill-rule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"/>
                     </svg>
                   </div>
+                    @if(!isReadOnly && profileFieldMissing('country')){
+                      <p class="text-[12px] leading-[14px] text-status-danger-text dark:text-status-danger-bg">{{ 'BILLING._mandatory' | translate }}</p>
+                    }
                 }
               </div>
               <div class="flex flex-col gap-2">
-                <label for="orgCity" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._city' | translate }}</label>
+                <label for="orgCity" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._city' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
                 <input type="text" id="orgCity" data-cy="orgCity" [formControl]="addressForm.controls.city" [readonly]="isReadOnly"
-                [ngClass]="isReadOnly ? 'cursor-not-allowed border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 text-offerings-disabled-strong dark:text-offerings-disabled focus:border-offerings-border-strong dark:focus:border-secondary-400 focus:ring-0' : (addressForm.controls.city.invalid ? 'border-status-danger-border bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-status-danger-border focus:ring-1 focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50')"
+                [ngClass]="isReadOnly ? 'cursor-not-allowed border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 text-offerings-disabled-strong dark:text-offerings-disabled focus:border-offerings-border-strong dark:focus:border-secondary-400 focus:ring-0' : ((addressForm.controls.city.hasError('maxlength') || addressFieldMissing('city')) ? 'border-status-danger-border bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-status-danger-border focus:ring-1 focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50')"
                 class="block h-10 w-full rounded-lg border px-3 py-2 text-sm leading-5 placeholder:text-offerings-disabled-strong dark:placeholder:text-offerings-disabled focus:outline-none" />
+                @if(!isReadOnly && addressFieldMissing('city')){
+                  <p class="text-[12px] leading-[14px] text-status-danger-text dark:text-status-danger-bg">{{ 'BILLING._mandatory' | translate }}</p>
+                }
               </div>
               <div class="flex flex-col gap-2">
-                <label for="orgPostCode" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._postal_code' | translate }}</label>
+                <label for="orgStateOrProvince" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._state' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
+                <input type="text" id="orgStateOrProvince" data-cy="orgStateOrProvince" [formControl]="addressForm.controls.stateOrProvince" [readonly]="isReadOnly"
+                [ngClass]="isReadOnly ? 'cursor-not-allowed border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 text-offerings-disabled-strong dark:text-offerings-disabled focus:border-offerings-border-strong dark:focus:border-secondary-400 focus:ring-0' : ((addressForm.controls.stateOrProvince.hasError('maxlength') || addressFieldMissing('stateOrProvince')) ? 'border-status-danger-border bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-status-danger-border focus:ring-1 focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50')"
+                class="block h-10 w-full rounded-lg border px-3 py-2 text-sm leading-5 placeholder:text-offerings-disabled-strong dark:placeholder:text-offerings-disabled focus:outline-none" />
+                @if(!isReadOnly && addressFieldMissing('stateOrProvince')){
+                  <p class="text-[12px] leading-[14px] text-status-danger-text dark:text-status-danger-bg">{{ 'BILLING._mandatory' | translate }}</p>
+                }
+              </div>
+              <div class="flex flex-col gap-2">
+                <label for="orgPostCode" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._postal_code' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
                 <input type="text" id="orgPostCode" data-cy="orgPostCode" [formControl]="addressForm.controls.postCode" [readonly]="isReadOnly"
-                [ngClass]="isReadOnly ? 'cursor-not-allowed border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 text-offerings-disabled-strong dark:text-offerings-disabled focus:border-offerings-border-strong dark:focus:border-secondary-400 focus:ring-0' : (addressForm.controls.postCode.invalid ? 'border-status-danger-border bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-status-danger-border focus:ring-1 focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50')"
+                [ngClass]="isReadOnly ? 'cursor-not-allowed border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 text-offerings-disabled-strong dark:text-offerings-disabled focus:border-offerings-border-strong dark:focus:border-secondary-400 focus:ring-0' : ((addressForm.controls.postCode.hasError('maxlength') || addressFieldMissing('postCode')) ? 'border-status-danger-border bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-status-danger-border focus:ring-1 focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50')"
                 class="block h-10 w-full rounded-lg border px-3 py-2 text-sm leading-5 placeholder:text-offerings-disabled-strong dark:placeholder:text-offerings-disabled focus:outline-none" />
+                @if(!isReadOnly && addressFieldMissing('postCode')){
+                  <p class="text-[12px] leading-[14px] text-status-danger-text dark:text-status-danger-bg">{{ 'BILLING._mandatory' | translate }}</p>
+                }
               </div>
               <div class="flex flex-col gap-2">
-                <label for="orgStreet" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._street_name_number' | translate }}</label>
+                <label for="orgStreet" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._street_name_number' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
                 <input type="text" id="orgStreet" data-cy="orgStreet" [formControl]="addressForm.controls.street" [readonly]="isReadOnly"
-                [ngClass]="isReadOnly ? 'cursor-not-allowed border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 text-offerings-disabled-strong dark:text-offerings-disabled focus:border-offerings-border-strong dark:focus:border-secondary-400 focus:ring-0' : (addressForm.controls.street.invalid ? 'border-status-danger-border bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-status-danger-border focus:ring-1 focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50')"
+                [ngClass]="isReadOnly ? 'cursor-not-allowed border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 text-offerings-disabled-strong dark:text-offerings-disabled focus:border-offerings-border-strong dark:focus:border-secondary-400 focus:ring-0' : ((addressForm.controls.street.hasError('maxlength') || addressFieldMissing('street')) ? 'border-status-danger-border bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-status-danger-border focus:ring-1 focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50')"
                 class="block h-10 w-full rounded-lg border px-3 py-2 text-sm leading-5 placeholder:text-offerings-disabled-strong dark:placeholder:text-offerings-disabled focus:outline-none" />
+                @if(!isReadOnly && addressFieldMissing('street')){
+                  <p class="text-[12px] leading-[14px] text-status-danger-text dark:text-status-danger-bg">{{ 'BILLING._mandatory' | translate }}</p>
+                }
               </div>
             </div>
 
@@ -221,8 +245,11 @@
         <section class="flex flex-col gap-4" data-cy="orgContacts">
           <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex flex-col gap-1">
-              <h3 class="text-lg font-bold leading-6 text-secondary-400 dark:text-offerings-on-dark">{{ 'PROFILE._contact_info' | translate }}</h3>
+              <h3 class="text-lg font-bold leading-6 text-secondary-400 dark:text-offerings-on-dark">{{ 'PROFILE._contact_info' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></h3>
               <p class="text-sm leading-5 text-secondary-400 dark:text-offerings-on-dark">{{ 'PROFILE._contact_info_desc' | translate }}</p>
+              @if(!isReadOnly && !hasEmailContact){
+                <p data-cy="orgEmailRequired" class="text-[12px] leading-[14px] text-status-danger-text dark:text-status-danger-bg">{{ 'PROFILE._email_contact_required' | translate }}</p>
+              }
             </div>
             @if(!isReadOnly){
               <button type="button" data-cy="addContact" (click)="openNewContact()" [attr.aria-expanded]="showNewContact" aria-controls="new-contact-form" class="inline-flex h-10 shrink-0 items-center justify-center gap-2 self-start rounded-lg border border-primary-100 dark:border-primary-50 bg-offerings-surface dark:bg-tertiary-100 px-4 text-[14px] font-semibold leading-4 tracking-[0.5px] text-primary-100 dark:text-primary-50 hover:bg-offerings-table-header dark:hover:bg-secondary-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-100 dark:focus-visible:ring-primary-50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-tertiary-100 sm:self-auto">
@@ -284,7 +311,7 @@
               <form class="flex flex-col gap-8 sm:px-4" [formGroup]="mediumForm" (ngSubmit)="saveMedium()">
                 <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-8">
                   <div class="flex w-full flex-col gap-2 lg:w-[484px] lg:shrink-0">
-                    <label for="contactCategory" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._category_type' | translate }}</label>
+                    <label for="contactCategory" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._category_type' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
                     <div class="flex flex-col gap-1">
                       <input #contactCategory id="contactCategory" data-cy="contactCategory" formControlName="contactTitle" type="text" maxlength="50" aria-describedby="contactCategoryHelp"
                       [placeholder]="'PROFILE._category_type_placeholder' | translate"
@@ -309,14 +336,14 @@
 
                 @if(newContactType === 'email'){
                   <div class="flex w-full flex-col gap-2 lg:w-[484px]">
-                    <label for="newContactEmail" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._email' | translate }}</label>
+                    <label for="newContactEmail" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._email' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
                     <input formControlName="email" type="text" id="newContactEmail" data-cy="contactEmail"
                     class="block h-10 w-full rounded-lg border bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:outline-none focus:ring-1"
                     [ngClass]="mediumForm.get('email')?.invalid && (mediumForm.get('email')?.dirty || mediumForm.get('email')?.touched) ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 focus:border-primary-100 dark:focus:border-primary-50 focus:ring-primary-100 dark:focus:ring-primary-50'"/>
                   </div>
                 } @else if(newContactType === 'phone'){
                   <div class="flex w-full flex-col gap-2 lg:w-[484px]">
-                    <label for="phoneNumber" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._phone' | translate }}</label>
+                    <label for="phoneNumber" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._phone' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
                     <div class="relative flex items-center">
                       <button (click)="prefixCheck=!prefixCheck" type="button"
                       class="z-10 inline-flex h-10 flex-shrink-0 items-center rounded-s-md border border-offerings-price-border dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 px-3 text-[14px] text-offerings-text dark:text-offerings-on-dark-body hover:bg-offerings-table-header dark:hover:bg-secondary-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-100 dark:focus-visible:ring-primary-50">
@@ -361,7 +388,13 @@
 
       @if(!isReadOnly){
         <div class="flex w-full justify-end lg:pt-4">
-          <button data-cy="orgUpdate" type="button" [disabled]="!profileForm.valid || !addressForm.valid" [ngClass]="(!profileForm.valid || !addressForm.valid) ? 'cursor-not-allowed bg-offerings-border-strong dark:bg-secondary-300 text-offerings-disabled-strong dark:text-offerings-disabled' : 'cursor-pointer bg-primary-100 text-offerings-on-dark hover:bg-secondary-400'" (click)="updateProfile()" class="inline-flex h-10 w-full items-center justify-center rounded-lg px-4 text-sm font-semibold leading-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-100 dark:focus-visible:ring-primary-50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-tertiary-100 sm:w-[260px]">
+          <button data-cy="orgUpdate" type="button" [disabled]="!canSaveProfile || savingProfile" [attr.aria-busy]="savingProfile" [ngClass]="!canSaveProfile ? 'cursor-not-allowed bg-offerings-border-strong dark:bg-secondary-300 text-offerings-disabled-strong dark:text-offerings-disabled' : (savingProfile ? 'cursor-wait bg-primary-100 text-offerings-on-dark' : 'cursor-pointer bg-primary-100 text-offerings-on-dark hover:bg-secondary-400')" (click)="updateProfile()" class="inline-flex h-10 w-full items-center justify-center rounded-lg px-4 text-sm font-semibold leading-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-100 dark:focus-visible:ring-primary-50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-tertiary-100 sm:w-[260px]">
+            @if(savingProfile){
+              <svg data-cy="orgUpdateSpinner" class="mr-2 h-4 w-4 animate-spin" aria-hidden="true" viewBox="0 0 100 101" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z" fill="currentColor" fill-opacity="0.3" opacity="0.3"/>
+                <path d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z" fill="currentColor"/>
+              </svg>
+            }
             {{ 'PROFILE._save_changes' | translate }}
           </button>
         </div>
@@ -397,47 +430,47 @@
 
             <form class="grid grid-cols-1 gap-4 md:grid-cols-2" [formGroup]="mediumForm">
                 <div class="flex flex-col gap-2 md:col-span-2">
-                    <label for="editContactTitle" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._category_type' | translate }}</label>
+                    <label for="editContactTitle" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._category_type' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
                     <input id="editContactTitle" formControlName="contactTitle" name="editContactTitle" type="text"
                     class="block h-10 w-full rounded-lg border bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:outline-none focus:ring-1"
                     [ngClass]="(mediumForm.get('contactTitle')?.invalid == true && mediumForm.value.contactTitle!='') || (mediumForm.get('contactTitle')?.touched == true && mediumForm.value.contactTitle=='') ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 focus:border-primary-100 dark:focus:border-primary-50 focus:ring-primary-100 dark:focus:ring-primary-50'">
                 </div>
                 @if(hasMediumType(selectedMedium, 'Email')){
                     <div class="flex flex-col gap-2 md:col-span-2">
-                        <label for="edit-email" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">Email</label>
+                        <label for="edit-email" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">Email<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
                         <input formControlName="email" type="text" id="edit-email"
                         [ngClass]="mediumForm.get('email')?.invalid == true && mediumForm.value.email!='' ? 'border-status-danger-border focus:border-status-danger-border focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 focus:border-primary-100 dark:focus:border-primary-50 focus:ring-primary-100 dark:focus:ring-primary-50'"
                         class="block h-10 w-full rounded-lg border bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:outline-none focus:ring-1" />
                     </div>
                 } @else if(hasMediumType(selectedMedium, 'PostalAddress')){
                     <div class="flex flex-col gap-2">
-                        <label for="edit-address.country" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._country' | translate }}</label>
+                        <label for="edit-address.country" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._country' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
                         <input data-cy="orgCountry" id="edit-address.country" formControlName="country" name="address.country" type="text"
                         class="block h-10 w-full rounded-lg border border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:outline-none focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50">
                     </div>
                     <div class="flex flex-col gap-2">
-                        <label for="edit-address.city" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._city' | translate }}</label>
+                        <label for="edit-address.city" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._city' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
                         <input id="edit-address.city" formControlName="city" name="address.city" type="text"
                         class="block h-10 w-full rounded-lg border border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:outline-none focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50">
                     </div>
                     <div class="flex flex-col gap-2">
-                        <label for="edit-address.state" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._state' | translate }}</label>
+                        <label for="edit-address.state" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._state' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
                         <input id="edit-address.state" formControlName="stateOrProvince" name="address.state" type="text"
                         class="block h-10 w-full rounded-lg border border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:outline-none focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50">
                     </div>
                     <div class="flex flex-col gap-2">
-                        <label for="edit-address.zip" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._post_code' | translate }}</label>
+                        <label for="edit-address.zip" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._post_code' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
                         <input id="edit-address.zip" formControlName="postCode" name="address.zip" type="text"
                         class="block h-10 w-full rounded-lg border border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:outline-none focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50">
                     </div>
                     <div class="flex flex-col gap-2 md:col-span-2">
-                        <label for="edit-address.street_address" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._street' | translate }}</label>
+                        <label for="edit-address.street_address" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._street' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
                         <textarea id="edit-address.street_address" formControlName="street" name="address.street_address"
                         class="block min-h-fit w-full rounded-lg border border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 px-3 py-2 text-sm leading-5 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:outline-none focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50" rows="4"></textarea>
                     </div>
                 } @else {
                     <div class="flex flex-col gap-2 md:col-span-2">
-                        <label for="edit-phoneNumber" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._phone' | translate }}</label>
+                        <label for="edit-phoneNumber" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._phone' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
                         <div class="w-full">
                             <div class="relative flex items-center">
                                 <button (click)="prefixCheck=!prefixCheck" type="button"

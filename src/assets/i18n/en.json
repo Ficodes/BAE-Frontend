@@ -2071,6 +2071,7 @@
     "_become_provider": "Want to become a provider?",
     "_click_here": "Click here",
     "_country_locked": "The country can't be changed once it is saved.",
+    "_email_contact_required": "Add at least one email contact.",
     "_company_information": "Company information",
     "_company_legal_name": "Company legal name",
     "_organization_identifier": "Organization identifier",
