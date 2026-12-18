@@ -1,0 +1,51 @@
+<div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+  <div class="flex flex-col gap-2">
+    <label for="name" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._company_legal_name' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
+    <input type="text" formControlName="name" id="name" [readonly]="org.isReadOnly"
+    [ngClass]="org.isReadOnly ? 'cursor-not-allowed border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 text-offerings-disabled-strong dark:text-offerings-disabled focus:border-offerings-border-strong dark:focus:border-secondary-400 focus:ring-0' : (((org.profileForm.get('name')?.invalid == true && org.profileForm.value.name!='') || (org.profileForm.get('name')?.touched && org.profileForm.value.name=='')) ? 'border-status-danger-border bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-status-danger-border focus:ring-1 focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50')"
+    class="block h-10 w-full rounded-lg border px-3 py-2 text-sm leading-5 placeholder:text-offerings-disabled-strong dark:placeholder:text-offerings-disabled focus:outline-none" />
+    @if(org.profileForm.get('name')?.invalid && org.profileForm.get('name')?.errors?.['required'] && (org.profileForm.get('name')?.touched && org.profileForm.value.name=='')){
+      <p class="text-[12px] leading-[14px] text-status-danger-text dark:text-status-danger-bg">{{ 'BILLING._mandatory' | translate }}</p>
+    }
+  </div>
+  <div class="flex flex-col gap-2">
+    <label for="vatNumber" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._organization_identifier' | translate }}</label>
+    <input type="text" id="vatNumber" data-cy="orgVatNumber" [value]="org.vatNumber" readonly
+    class="block h-10 w-full cursor-not-allowed rounded-lg border border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 px-3 py-2 text-sm leading-5 text-offerings-disabled-strong dark:text-offerings-disabled focus:border-offerings-border-strong dark:focus:border-secondary-400 focus:outline-none focus:ring-0" />
+  </div>
+  <div class="flex flex-col gap-2">
+    <label for="website" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._company_website' | translate }}</label>
+    <input type="text" formControlName="website" id="website" [readonly]="org.isReadOnly"
+    [ngClass]="org.isReadOnly ? 'cursor-not-allowed border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 text-offerings-disabled-strong dark:text-offerings-disabled focus:border-offerings-border-strong dark:focus:border-secondary-400 focus:ring-0' : (org.profileFieldMissing('website') ? 'border-status-danger-border bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-status-danger-border focus:ring-1 focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50')"
+    class="block h-10 w-full rounded-lg border px-3 py-2 text-sm leading-5 placeholder:text-offerings-disabled-strong dark:placeholder:text-offerings-disabled focus:outline-none" />
+    @if(!org.isReadOnly && org.profileFieldMissing('website')){
+      <p class="text-[12px] leading-[14px] text-status-danger-text dark:text-status-danger-bg">{{ 'BILLING._mandatory' | translate }}</p>
+    }
+  </div>
+</div>
+
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_150px_150px_minmax(0,1fr)]">
+  <div class="flex flex-col gap-2">
+    <label for="country" class="text-[14px] font-semibold leading-4 tracking-[0.5px] text-offerings-body dark:text-offerings-on-dark-body">{{ 'PROFILE._country' | translate }}<span class="text-status-danger-border ml-0.5" aria-hidden="true">*</span></label>
+    @if(org.isReadOnly){
+      <input type="text" id="country" data-cy="orgCountry" [value]="org.countryName" readonly aria-readonly="true"
+      class="block h-10 w-full cursor-not-allowed rounded-lg border border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 px-3 py-2 text-sm leading-5 text-offerings-disabled-strong dark:text-offerings-disabled focus:border-offerings-border-strong dark:focus:border-secondary-400 focus:outline-none focus:ring-0" />
+    } @else {
+      <div class="relative">
+        <select data-cy="orgCountry" id="country" formControlName="country" [disabled]="org.isReadOnly"
+        [ngClass]="org.isReadOnly ? 'pointer-events-none cursor-not-allowed border-offerings-border-strong dark:border-secondary-400 bg-offerings-neutral dark:bg-secondary-200 text-offerings-disabled-strong dark:text-offerings-disabled' : (org.profileFieldMissing('country') ? 'border-status-danger-border bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-status-danger-border focus:ring-1 focus:ring-status-danger-border' : 'border-offerings-price-border dark:border-secondary-400 bg-offerings-surface dark:bg-tertiary-100 text-offerings-text dark:text-offerings-on-dark-body focus:border-primary-100 dark:focus:border-primary-50 focus:ring-1 focus:ring-primary-100 dark:focus:ring-primary-50')"
+        class="block h-10 w-full appearance-none rounded-lg border !bg-none py-2 pl-3 pr-10 text-sm leading-5 focus:outline-none">
+          <option *ngFor="let country of org.euCountries" [value]="country.code">
+            {{ country.name }}
+          </option>
+        </select>
+        <svg class="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-offerings-text dark:text-offerings-on-dark-body" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+          <path fill-rule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"/>
+        </svg>
+      </div>
+        @if(!org.isReadOnly && org.profileFieldMissing('country')){
+          <p class="text-[12px] leading-[14px] text-status-danger-text dark:text-status-danger-bg">{{ 'BILLING._mandatory' | translate }}</p>
+        }
+    }
+  </div>
+</div>

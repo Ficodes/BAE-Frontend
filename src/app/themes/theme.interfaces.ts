@@ -92,6 +92,17 @@ export interface WorkspaceOfferFormConfig {
   categoryHelp?: WorkspaceInfoMessageConfig;
 }
 
+/**
+ * Components a theme uses in place of the default ones in the profile area. Each entry names a
+ * component class; the component itself holds the theme-specific behavior.
+ */
+export interface ProfileThemeConfig {
+  /** Replaces the default organization form (OrgInfoComponent), usually by extending it. */
+  organizationInfo?: Type<unknown>;
+  /** Shown once a user acts for an organization, e.g. to check its profile. None by default. */
+  sessionNotice?: Type<unknown>;
+}
+
 export interface WorkspaceConfig {
   sellerOfferingsHelp?: WorkspaceHelpConfig;
   offerForm?: WorkspaceOfferFormConfig;
@@ -121,6 +132,7 @@ export interface ThemeConfig {
   dashboard?: DashboardConfig;
   catalogs?: CatalogsPageConfig;
   workspace?: WorkspaceConfig;
+  profile?: ProfileThemeConfig;
   features?: ThemeFeaturesConfig;
   metaTags?: ThemeMetaTagConfig[];
   // More theme specific propierties

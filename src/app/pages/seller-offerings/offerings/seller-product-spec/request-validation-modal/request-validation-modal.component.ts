@@ -186,8 +186,8 @@ export class RequestValidationModalComponent implements OnChanges {
     const partyCharacteristics = Array.isArray(organization?.partyCharacteristic) ? organization.partyCharacteristic : [];
     const externalReferences = Array.isArray(organization?.externalReference) ? organization.externalReference : [];
 
-    const emailMedium = contactMedium.find((medium: any) => medium?.mediumType === 'Email');
-    const postalMedium = contactMedium.find((medium: any) => medium?.mediumType === 'PostalAddress');
+    const emailMedium = contactMedium.find((medium: any) => String(medium?.mediumType ?? '').toLowerCase() === 'email');
+    const postalMedium = contactMedium.find((medium: any) => String(medium?.mediumType ?? '').toLowerCase() === 'postaladdress');
     const postalCharacteristic = postalMedium?.characteristic ?? {};
     const characteristicCountry = this.getPartyCharacteristicValue(partyCharacteristics, 'country');
 

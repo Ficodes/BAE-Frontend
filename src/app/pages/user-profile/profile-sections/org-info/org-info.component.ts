@@ -17,6 +17,10 @@ import { NgxFileDropEntry, FileSystemFileEntry, FileSystemDirectoryEntry } from 
 import { environment } from 'src/environments/environment';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import { TranslateService } from '@ngx-translate/core';
+
+/** Logo formats accepted, as stated in the logo requirements. */
+const ALLOWED_LOGO_TYPES = new Set(['image/svg+xml', 'image/png']);
 
 type OrganizationUpdate = components["schemas"]["Organization_Update"];
 
@@ -36,8 +40,14 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   email:string='';
   selectedDate:any;
   isReadOnly:boolean=false;
+  /**
+   * Whether the organization is a provider. This is a property of the organization (not of the
+   * user's roles) that onboarding does not store in the party yet, so it is hardcoded for now.
+   */
+  readonly isProvider: boolean = true;
+  vatNumber:string='';
   profileForm = new FormGroup({
-    name: new FormControl('', [Validators.required]),
+    name: new FormControl('', [Validators.required, Validators.pattern(/\S/)]),
     website: new FormControl(''),
     description: new FormControl(''),
     country: new FormControl('', [Validators.required]),
@@ -57,6 +67,8 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
     telephoneType: new FormControl('Mobile')
   });
   contactmediums:any[]=[];
+  /** Mediums of an unknown type: not shown in the form and sent back unchanged on save. */
+  unclassifiedMediums:any[]=[];
   emailSelected:boolean=true;
   addressSelected:boolean=false;
   phoneSelected:boolean=false;
@@ -65,6 +77,8 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   phonePrefix: any = phoneNumbers[0];
   prefixCheck: boolean = false;
   showEditMedium: boolean = false;
+  showNewContact: boolean = false;
+  newContactType: string = '';
   selectedMedium:any;
   selectedMediumType:any;
   toastVisibility: boolean = false;
@@ -81,17 +95,22 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   attImageName = new FormControl('', [Validators.required, Validators.pattern('^https?:\\/\\/.*\\.(?:png|jpg|jpeg|gif|bmp|webp)$')])
   filenameRegex = /^[A-Za-z0-9_.-]+$/;
   MAX_FILE_SIZE: number=environment.MAX_FILE_SIZE;
+  readonly logoAccept = Array.from(ALLOWED_LOGO_TYPES).join(',');
+  /** Translation key of the error shown under the logo, if any. */
+  logoError: string = '';
 
   selectedCountry: string = ''; // Stores the selected country code
 
   euCountries = euCountries;
 
   @ViewChild('imgURL') imgURL!: ElementRef;
+  @ViewChild('contactCategory') contactCategory?: ElementRef;
 
   public files: NgxFileDropEntry[] = [];
   private destroy$ = new Subject<void>();
 
   constructor(
+    private translate: TranslateService,
     private localStorage: LocalStorageService,
     private api: ApiServiceService,
     private cdr: ChangeDetectorRef,
@@ -127,6 +146,39 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   ngOnDestroy(){
     this.destroy$.next();
     this.destroy$.complete();
+  }
+
+  get learUrl(): string {
+    return environment.LEAR_URL;
+  }
+
+  /** Whether a mandatory organization field is empty after it was visited. */
+  profileFieldMissing(field: string): boolean {
+    const control = this.profileForm.get(field);
+    return !!control?.touched && !!control?.invalid && String(control?.value ?? '').trim() === '';
+  }
+
+  get canSaveProfile(): boolean {
+    return this.profileForm.valid;
+  }
+
+  /** Whether the profile update request is in progress. */
+  savingProfile: boolean = false;
+  /** Logo chosen but not uploaded yet: it is uploaded when the profile is saved. */
+  pendingLogo: any = null;
+
+  /** Medium types are compared without case: onboarding stores e.g. 'email' and 'postalAddress'. */
+  hasMediumType(medium: any, type: 'Email' | 'PostalAddress' | 'TelephoneNumber'): boolean {
+    return String(medium?.mediumType ?? '').toLowerCase() === type.toLowerCase();
+  }
+
+  get countryName(): string {
+    const code = this.profileForm.value.country ?? '';
+    return this.euCountries.find(item => item.code == code)?.name ?? code;
+  }
+
+  get becomeProviderUrl(): string {
+    return environment.DOME_REGISTER_LINK || '/providers';
   }
 
   initPartyInfo(){
@@ -168,6 +220,45 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   }
 
   updateProfile(){
+    if (this.savingProfile) {
+      return;
+    }
+    this.savingProfile = true;
+    if (this.pendingLogo) {
+      this.attachmentService.uploadFile(this.pendingLogo).subscribe({
+        next: data => {
+          this.pendingLogo = null;
+          this.imgPreview = data.content;
+          this.sendProfileUpdate();
+        },
+        error: error => {
+          this.savingProfile = false;
+          this.showUploadError(error);
+        }
+      });
+      return;
+    }
+    this.sendProfileUpdate();
+  }
+
+  private showUploadError(error: any){
+    console.error('There was an error while uploading!', error);
+    if(error?.error?.error){
+      this.errorMessage=this.translate.instant('ERRORS._error_prefix', { message: error.error.error });
+    } else {
+      this.errorMessage=this.translate.instant('PROFILE._file_upload_error');
+    }
+    if (error?.status === 413) {
+      this.errorMessage=this.translate.instant('PROFILE._file_too_large');
+    }
+    this.showError=true;
+    setTimeout(() => {
+      this.showError = false;
+    }, 3000);
+  }
+
+  /** Builds the organization update from the form and sends it. */
+  protected sendProfileUpdate(){
     let mediums = [];
     let chars = [];
     if(this.imgPreview!=''){
@@ -208,8 +299,9 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
         }
       })
     }
+    chars.push(...(this.profile?.partyCharacteristic ?? []).filter((c: any) => c.name === 'sovereigntyAssessment'));
     for(let i=0; i<this.contactmediums.length; i++){
-      if(this.contactmediums[i].mediumType == 'Email'){
+      if(this.hasMediumType(this.contactmediums[i], 'Email')){
         mediums.push({
           mediumType: 'Email',
           preferred: this.contactmediums[i].preferred,
@@ -218,7 +310,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
             emailAddress: this.contactmediums[i].characteristic.emailAddress
           }
         })
-      } else if(this.contactmediums[i].mediumType == 'PostalAddress'){
+      } else if(this.hasMediumType(this.contactmediums[i], 'PostalAddress')){
         mediums.push({
           mediumType: this.contactmediums[i].mediumType,
           preferred: this.contactmediums[i].preferred,
@@ -231,7 +323,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
             street1: this.contactmediums[i].characteristic.street1
           }
         })
-      } else {
+      } else if(this.hasMediumType(this.contactmediums[i], 'TelephoneNumber')){
         mediums.push({
           mediumType: this.contactmediums[i].mediumType,
           preferred: this.contactmediums[i].preferred,
@@ -243,13 +335,17 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
       }
     }
     
+    mediums.push(...this.unclassifiedMediums);
+
     let profile = {
       "tradingName": this.profileForm.value.name,
       "contactMedium": mediums,
       "partyCharacteristic": chars
     }
+    this.savingProfile = true;
     this.accountService.updateOrgInfo(this.partyId,profile).subscribe({
       next: data => {
+        this.savingProfile = false;
         this.profileForm.reset();
         this.getProfile();
         this.successVisibility = true;
@@ -259,11 +355,12 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
         this.mediumForm.reset();      
       },
       error: error => {
+          this.savingProfile = false;
           console.error('There was an error while updating!', error);
           if(error.error.error){
-            this.errorMessage='Error: '+error.error.error;
+            this.errorMessage=this.translate.instant('ERRORS._error_prefix', { message: error.error.error });
           } else {
-            this.errorMessage='There was an error while updating profile!';
+            this.errorMessage=this.translate.instant('PROFILE._update_error');
           }
           this.showError=true;
           setTimeout(() => {
@@ -274,10 +371,16 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   }
 
   loadProfileData(profile:any){
+    this.pendingLogo = null;
     this.profileForm.controls['name'].setValue(profile.tradingName);
+    const identifier = (profile.externalReference ?? []).find((ref: any) =>
+      typeof ref?.externalReferenceType === 'string' &&
+      ref.externalReferenceType.toLowerCase() === 'idm_id');
+    this.vatNumber = (identifier?.name ?? '').replace(/^did:elsi:/, '');
+    this.unclassifiedMediums = [];
     if(profile.contactMedium){
       for(let i=0; i<this.profile.contactMedium.length; i++){
-        if(profile.contactMedium[i].mediumType == 'Email'){
+        if(this.hasMediumType(profile.contactMedium[i], 'Email')){
           this.contactmediums.push({
             id: uuidv4(),
             mediumType: 'Email',
@@ -287,7 +390,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
               emailAddress: profile.contactMedium[i].characteristic.emailAddress
             }
           })
-        } else if(profile.contactMedium[i].mediumType == 'PostalAddress'){
+        } else if(this.hasMediumType(profile.contactMedium[i], 'PostalAddress')){
           this.contactmediums.push({
             id: uuidv4(),
             mediumType: profile.contactMedium[i].mediumType,
@@ -301,7 +404,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
               street1: profile.contactMedium[i].characteristic.street1
             }
           })
-        } else {
+        } else if(this.hasMediumType(profile.contactMedium[i], 'TelephoneNumber')){
           this.contactmediums.push({
             id: uuidv4(),
             mediumType: profile.contactMedium[i].mediumType,
@@ -310,7 +413,9 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
               contactType: profile.contactMedium[i].characteristic.contactType,
               phoneNumber: profile.contactMedium[i].characteristic.phoneNumber
             }
-          })          
+          })
+        } else {
+          this.unclassifiedMediums.push(profile.contactMedium[i]);
         }
       }
     }
@@ -359,6 +464,10 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
     }
 
     return '';
+  }
+
+  get contactCards(): any[] {
+    return this.contactmediums;
   }
 
   getMediumContactType(medium: any, fallback: string = ''): string {
@@ -452,6 +561,33 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
       }
     }
     this.mediumForm.reset();
+    this.closeNewContact();
+  }
+
+  openNewContact(){
+    if (!this.showNewContact) {
+      this.resetContactType();
+      this.showNewContact = true;
+    }
+    setTimeout(() => document.getElementById('contactCategory')?.focus());
+  }
+
+  closeNewContact(){
+    this.showNewContact = false;
+    this.resetContactType();
+  }
+
+  selectContactType(event: any){
+    const contactTitle = this.mediumForm.value.contactTitle ?? '';
+    this.onTypeChange(event);
+    this.newContactType = event.target.value;
+    this.mediumForm.controls['contactTitle'].setValue(contactTitle);
+  }
+
+  private resetContactType(){
+    this.newContactType = '';
+    this.prefixCheck = false;
+    this.onTypeChange({ target: { value: 'email' } });
   }
 
   removeMedium(medium:any){
@@ -472,7 +608,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
           }, 2000);
           return;
         }
-        if(this.selectedMedium.mediumType=='Email'){
+        if(this.hasMediumType(this.selectedMedium, 'Email')){
           if (this.mediumForm.get('email')?.invalid) {
             this.toastVisibility = true;
             setTimeout(() => {
@@ -489,7 +625,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
               emailAddress: this.mediumForm.value.email
             }
           }
-        } else if(this.selectedMedium.mediumType=='PostalAddress'){
+        } else if(this.hasMediumType(this.selectedMedium, 'PostalAddress')){
           let fieldsToCheck = ['country', 'city', 'stateOrProvince', 'street'];
 
           fieldsToCheck.forEach(fieldName => {
@@ -558,10 +694,10 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   showEdit(medium:any){
     this.selectedMedium=medium;
     this.mediumForm.controls['contactTitle'].setValue(this.getMediumContactType(this.selectedMedium));
-    if(this.selectedMedium.mediumType=='Email'){
+    if(this.hasMediumType(this.selectedMedium, 'Email')){
       this.selectedMediumType='email';
       this.mediumForm.controls['email'].setValue(this.selectedMedium.characteristic.emailAddress);
-    } else if(this.selectedMedium.mediumType=='PostalAddress'){
+    } else if(this.hasMediumType(this.selectedMedium, 'PostalAddress')){
       this.selectedMediumType='address';
       this.mediumForm.controls['country'].setValue(this.selectedMedium.characteristic.country);
       this.mediumForm.controls['city'].setValue(this.selectedMedium.characteristic.city);
@@ -691,20 +827,38 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
         const fileEntry = droppedFile.fileEntry as FileSystemFileEntry;
         fileEntry.file((file: File) => {
 
+          if (file && sel == 'img') {
+            this.logoError = ALLOWED_LOGO_TYPES.has(file.type) ? '' : 'PROFILE._logo_invalid_type';
+            if (this.logoError) {
+              this.cdr.detectChanges();
+              return;
+            }
+          }
           if (file) {
             const reader = new FileReader();
             reader.onload = (e: any) => {
+              if (sel == 'img') {
+                // Like the product spec image: the content must decode as an image, whatever its extension.
+                this.decodeImage(e.target.result).then(() => upload(e), () => {
+                  this.logoError = 'PROFILE._logo_invalid_type';
+                  this.cdr.detectChanges();
+                });
+              } else {
+                upload(e);
+              }
+            };
+            const upload = (e: any) => {
               const base64String: string = e.target.result.split(',')[1];
               let fileBody = {
                 content: {
-                  name: 'orglogo'+file.name,
+                  name: 'orglogo'+this.sanitizeFilename(file.name),
                   data: base64String
                 },
                 contentType: file.type,
                 isPublic: true
               }
               if(!this.isValidFilename(fileBody.content.name)){
-                this.errorMessage='File names can only include alphabetical characters (A-Z, a-z) and a limited set of symbols, such as underscores (_), hyphens (-), and periods (.)';
+                this.errorMessage=this.translate.instant('PROFILE._file_name_invalid');
                 console.error('There was an error while uploading file!');
                 this.showError=true;
                 setTimeout(() => {
@@ -714,12 +868,20 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
               }
               //IF FILES ARE HIGHER THAN 3MB THROW AN ERROR
               if(file.size>this.MAX_FILE_SIZE){
-                this.errorMessage='File size must be under 3MB.';
+                this.errorMessage=this.translate.instant('PROFILE._file_too_large');
                 console.error('There was an error while uploading file!');
                 this.showError=true;
                 setTimeout(() => {
                   this.showError = false;
                 }, 3000);
+                return;
+              }
+              if(sel=='img'){
+                // The logo is only previewed here; it is uploaded when the profile is saved.
+                this.pendingLogo = fileBody;
+                this.imgPreview = e.target.result;
+                this.showImgPreview = true;
+                this.cdr.detectChanges();
                 return;
               }
               this.attachmentService.uploadFile(fileBody).subscribe({
@@ -729,7 +891,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
                         this.showImgPreview=true;
                         this.imgPreview=data.content;
                       } else {
-                        this.errorMessage='File must have a valid image format!';
+                        this.errorMessage=this.translate.instant('PROFILE._invalid_image');
                         this.showError=true;
                         setTimeout(() => {
                           this.showError = false;
@@ -741,12 +903,12 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
                 error: error => {
                     console.error('There was an error while uploading!', error);
                     if(error.error.error){
-                      this.errorMessage='Error: '+error.error.error;
+                      this.errorMessage=this.translate.instant('ERRORS._error_prefix', { message: error.error.error });
                     } else {
-                      this.errorMessage='There was an error while uploading the file!';
+                      this.errorMessage=this.translate.instant('PROFILE._file_upload_error');
                     }
                     if (error.status === 413) {
-                      this.errorMessage='File size too large! Must be under 3MB.';
+                      this.errorMessage=this.translate.instant('PROFILE._file_too_large');
                     }
                     this.showError=true;
                     setTimeout(() => {
@@ -766,8 +928,26 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Resolves when the data URL decodes as an image with a size, rejects otherwise. */
+  decodeImage(dataUrl: unknown): Promise<void> {
+    if (typeof dataUrl !== 'string') {
+      return Promise.reject();
+    }
+    const image = new Image();
+    image.src = dataUrl;
+    return image.decode().then(() => {
+      if (image.naturalWidth <= 0 || image.naturalHeight <= 0) {
+        throw new Error('Invalid image');
+      }
+    });
+  }
+
   isValidFilename(filename: string): boolean {
     return this.filenameRegex.test(filename);
+  }
+
+  sanitizeFilename(filename: string): string {
+    return filename.normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9_.-]+/g, '_');
   }
  
   public fileOver(event: any){
@@ -784,6 +964,7 @@ export class OrgInfoComponent implements OnInit, OnDestroy {
   }
 
   removeImg(){    
+    this.pendingLogo=null;
     this.showImgPreview=false;
     this.imgPreview='';
     this.cdr.detectChanges();

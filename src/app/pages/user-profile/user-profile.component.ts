@@ -15,6 +15,9 @@ import moment from 'moment';
 import { environment } from 'src/environments/environment';
 import { lastValueFrom } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
+import { Type } from '@angular/core';
+import { ThemeService } from 'src/app/services/theme.service';
+import { OrgInfoComponent } from './profile-sections/org-info/org-info.component';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 
@@ -29,7 +32,21 @@ export class UserProfileComponent implements OnInit, OnDestroy {
   show_orders: boolean = false;
   show_billing: boolean = false;
   show_revenue: boolean = false;
+  show_sovereignty: boolean = false;
   loggedAsUser: boolean = true;
+  /**
+   * Whether the organization the user acts for is a provider. This is a property of the organization
+   * (not of the user's roles) that onboarding does not store in the party yet, so it is hardcoded for now.
+   */
+  private readonly organizationIsProvider: boolean = true;
+  isProvider: boolean = false;
+  /** Organization form of the current theme; the default one unless the theme provides its own. */
+  orgInfoComponent: Type<unknown> = OrgInfoComponent;
+
+  /** Whether the sovereignty assessment feature is enabled in the administration. */
+  get sovereigntyEnabled(): boolean {
+    return environment.SOVEREIGNTY_ASSESSMENT_ENABLED === true;
+  }
   profile:any;
   partyId:any='';
   token:string='';
@@ -40,8 +57,12 @@ export class UserProfileComponent implements OnInit, OnDestroy {
     private localStorage: LocalStorageService,
     private cdr: ChangeDetectorRef,
     private eventMessage: EventMessageService,
-    private http: HttpClient
+    private http: HttpClient,
+    private themeService: ThemeService
   ) {
+    this.themeService.currentTheme$.pipe(takeUntil(this.destroy$)).subscribe(theme => {
+      this.orgInfoComponent = theme?.profile?.organizationInfo ?? OrgInfoComponent;
+    });
     this.eventMessage.messages$
     .pipe(takeUntil(this.destroy$))
     .subscribe(ev => {
@@ -73,6 +94,7 @@ export class UserProfileComponent implements OnInit, OnDestroy {
       if(aux.logged_as==aux.id){
         this.partyId = aux.partyId;
         this.loggedAsUser=true;
+        this.isProvider=false;
         this.show_profile=true;
         this.show_org_profile=false;
         this.getProfile();
@@ -80,6 +102,7 @@ export class UserProfileComponent implements OnInit, OnDestroy {
         let loggedOrg = aux.organizations.find((element: { id: any; }) => element.id == aux.logged_as);
         this.partyId = loggedOrg.partyId;
         this.loggedAsUser=false;
+        this.isProvider = this.organizationIsProvider;
         this.show_profile=false;
         this.show_org_profile=true;
         this.getOrgProfile();
@@ -96,6 +119,7 @@ export class UserProfileComponent implements OnInit, OnDestroy {
     this.show_orders=false;
     this.show_org_profile=false;
     this.show_revenue=false;
+    this.show_sovereignty=false;
     this.selectGeneral();
   }
 
@@ -105,6 +129,7 @@ export class UserProfileComponent implements OnInit, OnDestroy {
     this.show_orders=false;
     this.show_org_profile=true;
     this.show_revenue=false;
+    this.show_sovereignty=false;
     this.selectGeneral();
     setTimeout(() => {
       initFlowbite();
@@ -118,6 +143,7 @@ export class UserProfileComponent implements OnInit, OnDestroy {
     this.show_orders=false;
     this.show_org_profile=false;
     this.show_revenue=false;
+    this.show_sovereignty=false;
     this.cdr.detectChanges();
     initFlowbite();
   }
@@ -129,8 +155,19 @@ export class UserProfileComponent implements OnInit, OnDestroy {
     this.show_orders=false;
     this.show_org_profile=false;
     this.show_revenue=true;
+    this.show_sovereignty=false;
     this.cdr.detectChanges();
     initFlowbite();
+  }
+
+  getSovereignty(){
+    this.show_billing=false;
+    this.show_profile=false;
+    this.show_orders=false;
+    this.show_org_profile=false;
+    this.show_revenue=false;
+    this.show_sovereignty=true;
+    this.cdr.detectChanges();
   }
 
   getPayment() {
@@ -154,6 +191,7 @@ export class UserProfileComponent implements OnInit, OnDestroy {
     this.show_orders=true;
     this.show_org_profile=false;
     this.show_revenue=false;
+    this.show_sovereignty=false;
     this.cdr.detectChanges();
   }
 

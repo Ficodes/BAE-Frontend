@@ -9,7 +9,8 @@ import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { TranslateHttpLoader } from "@ngx-translate/http-loader";
 import { NgxFileDropModule } from 'ngx-file-drop';
 import { NotificationComponent } from './shared/notification/notification.component';
-import { OrganizationProfileNoticeComponent } from './shared/organization-profile-notice/organization-profile-notice.component';
+import { DomeOrgCompanyDetailsComponent, DomeOrgInfoComponent } from './themes/dome/components/org-info/dome-org-info.component';
+import { ORG_INFO_SECTIONS } from './pages/user-profile/profile-sections/org-info/sections/org-info-sections';
 import { MarkdownModule } from 'ngx-markdown';
 import { MatomoInitializationMode, MatomoInitializerService, MatomoModule, MatomoRouterModule } from 'ngx-matomo-client';
 import { CartCardComponent } from 'src/app/shared/cart-card/cart-card.component';
@@ -69,6 +70,7 @@ import { BillingInfoComponent } from './pages/user-profile/profile-sections/bill
 import { OrderInfoComponent } from './pages/user-profile/profile-sections/order-info/order-info.component';
 import { OrgInfoComponent } from './pages/user-profile/profile-sections/org-info/org-info.component';
 import { UserInfoComponent } from './pages/user-profile/profile-sections/user-info/user-info.component';
+import { SovereigntyInfoComponent } from './pages/user-profile/profile-sections/sovereignty-info/sovereignty-info.component';
 import { UserProfileComponent } from "./pages/user-profile/user-profile.component";
 import { AppInitService } from './services/app-init.service';
 import { GoogleTagManagerService } from './services/google-tag-manager.service';
@@ -125,9 +127,13 @@ import { ConfirmDialogComponent } from './shared/confirm-dialog/confirm-dialog.c
     BillingAccountFormComponent,
     UserProfileComponent,
     OrgInfoComponent,
+    ...ORG_INFO_SECTIONS,
+    DomeOrgInfoComponent,
+    DomeOrgCompanyDetailsComponent,
     SellerOfferingsComponent,
     InventoryProductsComponent,
     UserInfoComponent,
+    SovereigntyInfoComponent,
     BillingInfoComponent,
     OrderInfoComponent,
     SellerCatalogsComponent,
@@ -178,7 +184,6 @@ import { ConfirmDialogComponent } from './shared/confirm-dialog/confirm-dialog.c
     NgxFileDropModule,
     ChatbotWidgetComponent,
     NotificationComponent,
-    OrganizationProfileNoticeComponent,
     QuotesModule,
     MarkdownModule.forRoot(),
     TranslateModule.forRoot({

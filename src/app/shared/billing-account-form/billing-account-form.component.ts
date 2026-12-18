@@ -28,6 +28,7 @@ import { getLocaleId } from '@angular/common';
 import { environment } from 'src/environments/environment';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import { TranslateService } from '@ngx-translate/core';
 
 
 @Component({
@@ -105,6 +106,7 @@ export class BillingAccountFormComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
 
   constructor(
+    private translate: TranslateService,
     private localStorage: LocalStorageService,
     private cdr: ChangeDetectorRef,
     private router: Router,
@@ -292,9 +294,9 @@ export class BillingAccountFormComponent implements OnInit, OnDestroy {
           console.error('There was an error while creating!', error);
           if(error.error.error){
             console.log(error)
-            this.errorMessage='Error: '+error.error.error;
+            this.errorMessage=this.translate.instant('ERRORS._error_prefix', { message: error.error.error });
           } else {
-            this.errorMessage='There was an error while creating billing account!';
+            this.errorMessage=this.translate.instant('BILLING._create_error');
           }
           this.showError=true;
           setTimeout(() => {
@@ -391,9 +393,9 @@ export class BillingAccountFormComponent implements OnInit, OnDestroy {
             console.error('There was an error while updating!', error);
             if(error.error.error){
               console.log(error)
-              this.errorMessage='Error: '+error.error.error;
+              this.errorMessage=this.translate.instant('ERRORS._error_prefix', { message: error.error.error });
             } else {
-              this.errorMessage='There was an error while updating billing account!';
+              this.errorMessage=this.translate.instant('BILLING._update_error');
             }
             this.showError=true;
             setTimeout(() => {

@@ -1,6 +1,8 @@
 import { environment } from '../../environments/environment';
 import { NavHeaderLink, NavLink, ThemeConfig } from './theme.interfaces';
 import { DomeCatalogsHeroComponent } from './dome/components/catalogs-hero/dome-catalogs-hero.component';
+import { DomeOrgInfoComponent } from './dome/components/org-info/dome-org-info.component';
+import { OrganizationProfileNoticeComponent } from './dome/components/organization-profile-notice/organization-profile-notice.component';
 
 const domeHeaderLinks: NavLink[] = [
 
@@ -166,6 +168,10 @@ export const DOME_THEME_CONFIG: ThemeConfig = {
     cards: {
       fallbackLogoUrl: 'assets/images/Dome-Marketplace.svg'
     }
+  },
+  profile: {
+    organizationInfo: DomeOrgInfoComponent,
+    sessionNotice: OrganizationProfileNoticeComponent
   },
   workspace: {
     sellerOfferingsHelp: {
