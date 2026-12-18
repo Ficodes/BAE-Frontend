@@ -292,6 +292,9 @@ describe('SellerOfferComponent', () => {
       environment.LAUNCH_VALIDATION_ENABLED = true;
       spyOn(component, 'initOffers');
       refreshReasons = spyOn(component, 'refreshLaunchReasons').and.callThrough();
+      // These rows are drafts, so render them in the Draft tab.
+      component.selectedTab = 'Draft';
+      component.status = ['Active'];
       component.offers = [offer];
     });
 

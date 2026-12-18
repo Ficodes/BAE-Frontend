@@ -29,8 +29,8 @@ export class SellerUsageSpecComponent implements OnInit, OnDestroy {
   page:number=0;
   page_check:boolean = true;
   USAGE_SPEC_LIMIT: number = environment.USAGE_SPEC_LIMIT;
-  status:any[]=['Active'];
-  selectedTab: string = 'Draft';
+  status:any[]=['Launched'];
+  selectedTab: string = 'Validated';
   tabStatusMap: { [k: string]: LifecycleStatus[] } = {
     Draft: ['Active'],
     Validated: ['Launched'],

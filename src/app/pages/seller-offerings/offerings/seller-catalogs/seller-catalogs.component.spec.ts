@@ -50,13 +50,18 @@ describe('SellerCatalogsComponent', () => {
     expect(eventMessage.emitSellerUpdateCatalog).toHaveBeenCalledWith(cat);
   });
 
+  it('should open on the published tab', () => {
+    expect(component.selectedTab).toBe('Published');
+    expect(component.status).toEqual(['Launched']);
+  });
+
   it('selectTab should set status filter and reload catalogs', () => {
     const getCatalogsSpy = spyOn(component, 'getCatalogs');
 
-    component.selectTab('Published');
+    component.selectTab('Draft');
 
-    expect(component.status).toEqual(['Launched']);
-    expect(component.selectedTab).toBe('Published');
+    expect(component.status).toEqual(['Active']);
+    expect(component.selectedTab).toBe('Draft');
     expect(component.loading).toBeTrue();
     expect(component.page).toBe(0);
     expect(component.catalogs).toEqual([]);

@@ -45,15 +45,15 @@ export class ProcurementModeComponent implements ControlValueAccessor, AfterView
     labelKey: 'FORMS.PROCUREMENT_MODE._manual'
   };
 
-  readonly procurementModes = [{
-    id: 'automatic',
-    name: 'Automatic',
-    labelKey: 'FORMS.PROCUREMENT_MODE._automatic'
-  }, {
+  readonly procurementModes = [this.manualMode, {
     id: 'payment-automatic',
     name: 'Payment Automatic - Procurement Manual',
     labelKey: 'FORMS.PROCUREMENT_MODE._payment_automatic'
-  }, this.manualMode];
+  }, {
+    id: 'automatic',
+    name: 'Automatic',
+    labelKey: 'FORMS.PROCUREMENT_MODE._automatic'
+  }];
 
   procurementMode: string = 'manual';
   showProcurementDropdown: boolean = false;
