@@ -1075,7 +1075,8 @@ export class ProductDetailsComponent implements OnInit, OnDestroy, AfterViewInit
       if (char.name?.startsWith('Compliance:') || name.endsWith(toggleSuffix)) return [];
       return [{ ...char, optional: names.has(name + toggleSuffix) }];
     }).sort((a, b) => {
-      if (a.optional !== b.optional) return a.optional ? -1 : 1;
+      // Fixed options first, then optional ones; each group alphabetically
+      if (a.optional !== b.optional) return a.optional ? 1 : -1;
       return (a.name ?? '').localeCompare(b.name ?? '');
     });
   }
