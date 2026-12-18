@@ -33,8 +33,8 @@ export class SellerResourceSpecComponent implements OnInit, OnDestroy {
   loading_more: boolean = false;
   page_check:boolean = true;
   filter:any=undefined;
-  status:any[]=['Active'];
-  selectedTab: string = 'Draft';
+  status:any[]=['Launched'];
+  selectedTab: string = 'Validated';
   tabStatusMap: { [k: string]: LifecycleStatus[] } = {
     Draft: ['Active'],
     Validated: ['Launched'],
