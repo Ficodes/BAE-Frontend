@@ -2,4 +2,10 @@ export const CONTACT_US_SUPPORT_TYPES = ['general', 'technical', 'onboarding', '
 
 export type ContactUsSupportType = typeof CONTACT_US_SUPPORT_TYPES[number];
 
-export type ContactUsDestinations = Record<ContactUsSupportType, string>;
+// Destinations configured by admins. Compliance receives compliance notifications
+// and is not offered as a public Contact Us option.
+export const CONTACT_US_DESTINATION_TYPES = [...CONTACT_US_SUPPORT_TYPES, 'compliance'] as const;
+
+export type ContactUsDestinationType = typeof CONTACT_US_DESTINATION_TYPES[number];
+
+export type ContactUsDestinations = Record<ContactUsDestinationType, string>;

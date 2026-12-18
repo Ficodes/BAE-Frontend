@@ -3,9 +3,9 @@ import { Component } from '@angular/core';
 import { finalize } from 'rxjs';
 import { FormGroup, FormControl, Validators } from '@angular/forms';
 import {
-  CONTACT_US_SUPPORT_TYPES,
+  CONTACT_US_DESTINATION_TYPES,
   ContactUsDestinations,
-  ContactUsSupportType
+  ContactUsDestinationType
 } from 'src/app/models/contact-us.constants';
 import { EventMessageService } from 'src/app/services/event-message.service';
 import { environment } from 'src/environments/environment';
@@ -23,7 +23,8 @@ type ContactUsDestinationControlName =
   | 'contactUsGeneralEmail'
   | 'contactUsTechnicalEmail'
   | 'contactUsOnboardingEmail'
-  | 'contactUsLegalEmail';
+  | 'contactUsLegalEmail'
+  | 'contactUsComplianceEmail';
 
 @Component({
   selector: 'email',
@@ -45,21 +46,23 @@ export class EmailComponent {
   showSuccess: boolean = false;
   successMessage: string = '';
 
-  private readonly contactUsDestinationControlNames: Record<ContactUsSupportType, ContactUsDestinationControlName> = {
+  private readonly contactUsDestinationControlNames: Record<ContactUsDestinationType, ContactUsDestinationControlName> = {
     general: 'contactUsGeneralEmail',
     technical: 'contactUsTechnicalEmail',
     onboarding: 'contactUsOnboardingEmail',
-    legal: 'contactUsLegalEmail'
+    legal: 'contactUsLegalEmail',
+    compliance: 'contactUsComplianceEmail'
   };
 
-  private readonly contactUsDestinationLabels: Record<ContactUsSupportType, string> = {
+  private readonly contactUsDestinationLabels: Record<ContactUsDestinationType, string> = {
     general: 'ADMIN._contactUsGeneralEmail',
     technical: 'ADMIN._contactUsTechnicalEmail',
     onboarding: 'ADMIN._contactUsOnboardingEmail',
-    legal: 'ADMIN._contactUsLegalEmail'
+    legal: 'ADMIN._contactUsLegalEmail',
+    compliance: 'ADMIN._contactUsComplianceEmail'
   };
 
-  readonly contactUsDestinationFields = CONTACT_US_SUPPORT_TYPES.map((supportType) => ({
+  readonly contactUsDestinationFields = CONTACT_US_DESTINATION_TYPES.map((supportType) => ({
     supportType,
     controlName: this.contactUsDestinationControlNames[supportType],
     labelKey: this.contactUsDestinationLabels[supportType]
@@ -74,7 +77,8 @@ export class EmailComponent {
     contactUsGeneralEmail: new FormControl('', [Validators.email]),
     contactUsTechnicalEmail: new FormControl('', [Validators.email]),
     contactUsOnboardingEmail: new FormControl('', [Validators.email]),
-    contactUsLegalEmail: new FormControl('', [Validators.email])
+    contactUsLegalEmail: new FormControl('', [Validators.email]),
+    contactUsComplianceEmail: new FormControl('', [Validators.email])
   });
 
   constructor(
@@ -132,7 +136,8 @@ export class EmailComponent {
       contactUsGeneralEmail: contactUsDestinations.general ?? '',
       contactUsTechnicalEmail: contactUsDestinations.technical ?? '',
       contactUsOnboardingEmail: contactUsDestinations.onboarding ?? '',
-      contactUsLegalEmail: contactUsDestinations.legal ?? ''
+      contactUsLegalEmail: contactUsDestinations.legal ?? '',
+      contactUsComplianceEmail: contactUsDestinations.compliance ?? ''
     });
   }
 
@@ -177,7 +182,8 @@ export class EmailComponent {
         general: values.contactUsGeneralEmail,
         technical: values.contactUsTechnicalEmail,
         onboarding: values.contactUsOnboardingEmail,
-        legal: values.contactUsLegalEmail
+        legal: values.contactUsLegalEmail,
+        compliance: values.contactUsComplianceEmail
       }
     };
 
