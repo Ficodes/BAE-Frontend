@@ -4,7 +4,7 @@
   <div class="w-full flex flex-col lg:flex-row lg:gap-10 flex-1">
     <div class="hidden lg:flex lg:flex-col lg:w-[260px] lg:shrink-0 pt-2">
       @for (step of steps; track i; let i = $index; let last = $last) {
-        <div class="flex items-start gap-3 cursor-pointer" (click)="handleStepClick(i)" [class.cursor-not-allowed]="!canNavigate(i) && currentStep !== i" [class.opacity-50]="!canNavigate(i) && currentStep !== i">
+        <div [attr.data-cy]="'prodSpecStep-' + stepKeyAt(i)" class="flex items-start gap-3 cursor-pointer" (click)="handleStepClick(i)" [class.cursor-not-allowed]="!canNavigate(i) && currentStep !== i" [class.opacity-50]="!canNavigate(i) && currentStep !== i">
           <div class="flex flex-col items-center">
             <div class="flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold shrink-0"
               [ngClass]="stepCircleClasses(i)"
@@ -764,6 +764,14 @@
           <p class="text-sm text-offerings-muted-text mb-6">{{ 'CREATE_PROD_SPEC._compliance_desc' | translate }}</p>
 
           <div class="flex flex-col gap-4">
+            @if (!isComplianceValidationRequested() && !checkingValidationStatus) {
+              <div data-cy="complianceValidationRequired" role="note" class="flex items-start gap-3 px-4 py-3 rounded-2xl border border-status-warning-border bg-status-warning-bg text-status-warning-text">
+                <svg class="w-6 h-6 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
+                </svg>
+                <p class="text-sm">{{ 'CREATE_PROD_SPEC._validation_required_desc' | translate }}</p>
+              </div>
+            }
             @if (validationInProgress) {
               <!-- A validation was requested and has not finished yet -->
               <div data-cy="complianceValidationInProgress" role="status" class="flex items-start gap-3 px-4 py-3 rounded-2xl border border-status-ready-border bg-status-ready-bg text-status-ready-text">

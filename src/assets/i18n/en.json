@@ -2604,6 +2604,7 @@
     "_self_attestation_title": "Self attestation",
     "_compliance_panel_desc": "Download and complete the self-attestation, then upload it here. You can also add any additional compliance documents in \"Additional Files.\" Once done, submit everything for verification.",
     "_request_validation": "Request validation",
+    "_validation_required_desc": "Compliance validation is required before this product can be published. Upload your self-attestation and select \"Request validation\".",
     "_upload_self_attestation": "Upload self attestation",
     "_additional_attachments": "Additional attachments",
     "_step_general_info": "General info",

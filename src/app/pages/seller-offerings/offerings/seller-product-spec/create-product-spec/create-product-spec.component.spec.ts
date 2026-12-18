@@ -5,7 +5,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { RouterTestingModule } from '@angular/router/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import { ProductSpecServiceService } from 'src/app/services/product-spec-service.service';
 import { AttachmentServiceService } from 'src/app/services/attachment-service.service';
@@ -630,6 +630,94 @@ describe('CreateProductSpecComponent', () => {
         const sent = update.calls.mostRecent().args[0].productSpecCharacteristic;
         expect(sent.filter((char: any) => char.name === 'Compliance:VC')).toEqual([vc]);
         expect(component.complianceLevel?.level).toBe('P');
+      });
+    });
+
+    describe('compliance step status', () => {
+      const VC_CHAR = { id: 'vc-1', name: 'Compliance:VC', productSpecCharacteristicValue: [{ isDefault: true, value: 'not-a-jwt' }] };
+
+      function openSpec(chars: any[], status: any) {
+        spyOn(prodSpecService, 'getComplianceValidationStatus').and.returnValue(status);
+        component.prod = {
+          id: 'prod-1',
+          name: 'Product',
+          description: 'Overview',
+          lifecycleStatus: 'Active',
+          attachment: [{ ...IMAGE }],
+          productSpecCharacteristic: chars
+        };
+        component.ngOnInit();
+        component.howItWorks = 'How it works';
+        component.currentStep = 0;
+        fixture.detectChanges();
+      }
+
+      function requiredNotice(): HTMLElement | null {
+        return fixture.nativeElement.querySelector('[data-cy="complianceValidationRequired"]');
+      }
+
+      it('should show the warning while validation has never been requested', () => {
+        openSpec([], of({ specId: 'prod-1', inProgress: false }));
+        const compliance = stepIndex('compliance');
+
+        expect(component.completedStep(compliance)).toBeFalse();
+        expect(component.stepHasWarning(compliance)).toBeTrue();
+        expect(component.stepShowCheck(compliance)).toBeFalse();
+      });
+
+      it('should show the check once validation is in progress', () => {
+        openSpec([], of({ specId: 'prod-1', inProgress: true, requestedAt: '2026-12-01T10:00:00Z' }));
+        const compliance = stepIndex('compliance');
+
+        expect(component.stepHasWarning(compliance)).toBeFalse();
+        expect(component.stepShowCheck(compliance)).toBeTrue();
+      });
+
+      it('should show the check once validation has finished', () => {
+        openSpec([VC_CHAR], of({ specId: 'prod-1', inProgress: false }));
+        const compliance = stepIndex('compliance');
+
+        expect(component.stepHasWarning(compliance)).toBeFalse();
+        expect(component.stepShowCheck(compliance)).toBeTrue();
+      });
+
+      it('should not warn while the validation status is being checked', () => {
+        openSpec([], new Subject<any>());
+
+        expect(component.checkingValidationStatus).toBeTrue();
+        expect(component.stepHasWarning(stepIndex('compliance'))).toBeFalse();
+      });
+
+      it('should not warn about a new spec before the compliance step is reached', () => {
+        expect(component.isEditMode).toBeFalse();
+        expect(component.stepHasWarning(stepIndex('compliance'))).toBeFalse();
+      });
+
+      it('should still save, navigate and finish without a validation request', () => {
+        openSpec([], of({ specId: 'prod-1', inProgress: false }));
+        const compliance = stepIndex('compliance');
+        component.currentStep = compliance;
+        fixture.detectChanges();
+        const update = spyOn(prodSpecService, 'updateProdSpec').and.callFake((body: any) => of(savedSpec(body)) as any);
+
+        expect(component.validateCurrentStep()).toBeTrue();
+        expect(component.canNavigate(0)).toBeTrue();
+        const finish: HTMLButtonElement = fixture.nativeElement.querySelector('[data-cy="prodSpecFinish"]');
+        expect(finish.disabled).toBeFalse();
+        finish.click();
+
+        expect(update).toHaveBeenCalled();
+      });
+
+      it('should explain that validation is required until it is requested', () => {
+        openSpec([], of({ specId: 'prod-1', inProgress: false }));
+        component.currentStep = stepIndex('compliance');
+        fixture.detectChanges();
+        expect(requiredNotice()!.textContent).toContain('CREATE_PROD_SPEC._validation_required_desc');
+
+        component.onValidationRequested('2026-12-01T10:00:00Z');
+        fixture.detectChanges();
+        expect(requiredNotice()).toBeNull();
       });
     });
 
