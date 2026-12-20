@@ -52,6 +52,7 @@ interface PricePlanCharacteristicSelection extends ForbiddenCharacteristic {
 
 const CONSTRAINT_PRICE_TYPE = 'constraint';
 const DISCOUNT_PRICE_TYPE = 'discount';
+const FREE_PLAN_COMPONENT_NAME = 'free plan component';
 
 interface TermsFileAttachment {
   name: string;
@@ -1219,6 +1220,39 @@ export class OfferComponent implements OnInit, OnDestroy {
 
   paidPriceComponents: any[] = [];
 
+  hasFreePlanComponent(components: any[]): boolean {
+    const component = components?.[0];
+    if (components?.length !== 1 || component?.name !== FREE_PLAN_COMPONENT_NAME ||
+      component.priceType !== 'one time' || component.currency !== 'EUR' ||
+      component.configOption || component.tiers?.length || component.discountValue != null) return false;
+
+    const value = component.price;
+    return value === 0 || (typeof value === 'string' && /^0+(\.0+)?$/.test(value.trim()));
+  }
+
+  get freePlanEnabled(): boolean {
+    return this.hasFreePlanComponent(this.paidPriceComponents);
+  }
+
+  toggleFreePlan(): void {
+    if (this.freePlanEnabled) {
+      this.paidPriceComponents = [];
+      return;
+    }
+    if (this.paidPriceComponents.length) return;
+
+    this.paidPricePlanForm.patchValue({ currency: 'EUR' });
+    const original = this.paidPricePlanForm.get('priceComponents')?.value;
+    this.paidPriceComponents = this.hasFreePlanComponent(original) ? original.slice() : [{
+      id: `temp-id:${uuidv4()}`,
+      name: FREE_PLAN_COMPONENT_NAME,
+      priceType: 'one time',
+      price: 0,
+      currency: 'EUR',
+      lifecycleStatus: 'Active'
+    }];
+  }
+
   private getPaidPlanSubType(plan: any): 'standard' | 'flex' {
     if (plan?.planSubType === 'standard' || plan?.planSubType === 'flex') {
       return plan.planSubType;
@@ -1688,6 +1722,7 @@ export class OfferComponent implements OnInit, OnDestroy {
   }
 
   openAddPriceComponentModal(): void {
+    if (this.freePlanEnabled) return;
     this.editingPriceComponentIndex = null;
     this.selectedUsageSpec = null;
     this.selectedTierUsageSpec = null;
@@ -1705,6 +1740,7 @@ export class OfferComponent implements OnInit, OnDestroy {
   }
 
   editPriceComponent(comp: any, index: number): void {
+    if (this.freePlanEnabled) return;
     this.editingPriceComponentIndex = index;
     this.selectedUsageSpec = this.usageSpecs.find(s => s.id === comp?.usageSpecId) || null;
     this.flexTiers = Array.isArray(comp?.tiers) ? [...comp.tiers] : [];
@@ -2140,6 +2176,7 @@ export class OfferComponent implements OnInit, OnDestroy {
   }
 
   savePriceComponent(): void {
+    if (this.freePlanEnabled) return;
     if (this.priceComponentForm.invalid) {
       this.priceComponentForm.markAllAsTouched();
       return;
@@ -2192,6 +2229,7 @@ export class OfferComponent implements OnInit, OnDestroy {
   }
 
   removePriceComponent(index: number): void {
+    if (this.freePlanEnabled) return;
     this.paidPriceComponents = this.paidPriceComponents.filter((_, i) => i !== index);
     this.openPriceCompMenuIndex = null;
   }
@@ -2851,7 +2889,7 @@ export class OfferComponent implements OnInit, OnDestroy {
             id: [spec.id],
             name: [spec.name],
             selectedValue: [
-              spec.productSpecCharacteristicValue.find((v: { isDefault: boolean }) => v.isDefault)?.value || null,
+              spec.productSpecCharacteristicValue.find((v: { isDefault: boolean }) => v.isDefault)?.value ?? null,
               Validators.required
             ]
           })
