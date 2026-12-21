@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, fakeAsync, flushMicrotasks, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { RouterTestingModule } from '@angular/router/testing';
@@ -556,12 +556,77 @@ describe('OfferComponent', () => {
     expect(toggle.disabled).toBeFalse();
   });
 
-  it('should require a Standard profile and save it on the plan with one free component', async () => {
-    const post = spyOn((component as any).api, 'postOfferingPrice').and.returnValues(
-      of({ id: 'zero', name: 'free plan component' }), of({ id: 'plan' })
-    );
+  it('should require at least 0.01 for a Standard component even when it is the only one', () => {
+    spyOn(component, 'ngOnInit').and.resolveTo();
+    component.pricePlanFormType = 'standard';
+    component.openAddPriceComponentModal();
+    component.priceComponentForm.patchValue({ name: 'Setup', priceType: 'one time' });
+    fixture.detectChanges();
+
+    const price: HTMLInputElement = fixture.nativeElement.querySelector('[data-cy="pcBasePrice"]');
+    const save: HTMLButtonElement = fixture.nativeElement.querySelector('[data-cy="pcSave"]');
+    price.value = '0';
+    price.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(save.disabled).toBeTrue();
+    component.savePriceComponent();
+    expect(component.paidPriceComponents).toEqual([]);
+
+    price.value = '0.01';
+    price.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(save.disabled).toBeFalse();
+  });
+
+  it('should reject zero for every price type when editing a Flex component', () => {
+    component.pricePlanFormType = 'flex';
+    const setup = { id: 's', name: 'Setup', priceType: 'one time', price: 5 };
+    component.paidPriceComponents = [setup];
+    component.editPriceComponent(setup, 0);
+
+    for (const { id } of component.priceTypeOptions) {
+      component.priceComponentForm.patchValue({ priceType: id, basePrice: 0 });
+      expect(component.canSavePriceComponent()).toBeFalse();
+      component.priceComponentForm.patchValue({ basePrice: 0.01 });
+      expect(component.canSavePriceComponent()).toBeTrue();
+    }
+  });
+
+  it('should validate the Flex tier price independently of the hidden base price', () => {
+    component.pricePlanFormType = 'flex';
     component.productOfferForm.patchValue({
       prodSpec: { productSpecCharacteristic: [{
+        id: 'size', name: 'Size', productSpecCharacteristicValue: [{ valueFrom: 0, valueTo: 10 }]
+      }] }
+    });
+    component.openAddPriceComponentModal();
+    component.priceComponentForm.patchValue({ configOption: 'size', basePrice: 0 });
+    component.onConfigOptionChange();
+    component.addTier();
+    component.tierForm.patchValue({ priceType: 'one time', price: 0 });
+    expect(component.canSaveTier()).toBeFalse();
+    component.saveTier();
+    expect(component.flexTiers).toEqual([]);
+
+    component.tierForm.patchValue({ price: 0.01 });
+    component.saveTier();
+    expect(component.canSavePriceComponent()).toBeTrue();
+    component.priceComponentForm.patchValue({ configOption: '' });
+    component.onConfigOptionChange();
+    expect(component.priceComponentForm.get('basePrice')?.hasError('min')).toBeTrue();
+  });
+
+  it('should require a Standard profile and save it on the plan with one free component', fakeAsync(() => {
+    const api = (component as any).api;
+    const post = spyOn(api, 'postOfferingPrice').and.returnValues(
+      of({ id: 'zero', name: 'free plan component' }), of({ id: 'plan' })
+    );
+    const postOffer = spyOn(api, 'postProductOffering').and.returnValue(of({ id: 'offer' }));
+    spyOn(component, 'goBack');
+    component.autoCatalogue = { id: 'catalogue' };
+    component.productOfferForm.patchValue({
+      generalInfo: { name: 'Free offer' },
+      prodSpec: { id: 'spec', productSpecCharacteristic: [{
         id: 'managed', name: 'Managed', productSpecCharacteristicValue: [{ value: true }, { value: false }]
       }] }
     });
@@ -574,7 +639,8 @@ describe('OfferComponent', () => {
     component.saveConfigProfile();
     component.saveCurrentPricePlanForm();
 
-    await (component as any).persistPricePlans();
+    component.confirmLeave();
+    flushMicrotasks();
     expect(post).toHaveBeenCalledTimes(2);
     expect(post.calls.argsFor(0)[0]).toEqual(jasmine.objectContaining({
       name: 'free plan component', isBundle: false, priceType: 'one time', price: { unit: 'EUR', value: 0 }
@@ -586,7 +652,10 @@ describe('OfferComponent', () => {
         id: 'managed', productSpecCharacteristicValue: [{ value: false, isDefault: true }]
       })]
     }));
-  });
+    expect(postOffer).toHaveBeenCalledWith(jasmine.objectContaining({
+      productOfferingPrice: [jasmine.objectContaining({ id: 'plan' })]
+    }), 'catalogue');
+  }));
 
   it('should restore Free Plan on edit and reuse the saved component when switched off and on', async () => {
     const getPrice = spyOn((component as any).api, 'getOfferingPrice');

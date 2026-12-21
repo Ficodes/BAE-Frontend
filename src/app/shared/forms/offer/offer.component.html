@@ -1214,11 +1214,14 @@
           <div class="grid grid-cols-1 gap-4" [ngClass]="showConfigValueField ? 'md:grid-cols-4' : 'md:grid-cols-2'">
             <div [ngClass]="showConfigValueField ? 'md:col-span-2' : ''">
               <label for="pcBasePrice" class="block text-sm font-semibold text-offerings-text mb-2">{{ 'CREATE_OFFER._pc_base_price' | translate }}<span class="text-status-danger-border ml-0.5">*</span></label>
-              <input data-cy="pcBasePrice" id="pcBasePrice" type="number" min="0" step="0.01" formControlName="basePrice"
+              <input data-cy="pcBasePrice" id="pcBasePrice" type="number" [min]="minPrice" step="0.01" formControlName="basePrice"
                 placeholder="{{ 'CREATE_OFFER._pc_base_price_placeholder' | translate }}"
                 class="bg-offerings-surface border text-offerings-text text-sm rounded-lg block w-full p-3 focus:ring-primary-100 focus:border-primary-100"
                 [class.border-offerings-border-strong]="!(priceComponentForm.get('basePrice')?.touched && priceComponentForm.get('basePrice')?.invalid)"
                 [class.border-status-danger-border]="priceComponentForm.get('basePrice')?.touched && priceComponentForm.get('basePrice')?.invalid"/>
+              @if(priceComponentForm.get('basePrice')?.touched && priceComponentForm.hasError('min', 'basePrice')){
+                <p role="alert" class="mt-1 text-sm text-status-danger-text">{{ 'CREATE_OFFER._pc_minimum_price' | translate:{ min: minPrice } }}</p>
+              }
             </div>
             <div>
               <label for="pcPriceType" class="block text-sm font-semibold text-offerings-text mb-2">{{ 'CREATE_OFFER._pc_price_type' | translate }}<span class="text-status-danger-border ml-0.5">*</span></label>
@@ -1467,9 +1470,12 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label for="tierPrice" class="block text-sm font-semibold text-offerings-text mb-2">{{ 'CREATE_OFFER._pc_col_price' | translate }}<span class="text-status-danger-border ml-0.5">*</span></label>
-                    <input data-cy="tierPrice" id="tierPrice" type="number" min="0" step="0.01" formControlName="price"
+                    <input data-cy="tierPrice" id="tierPrice" type="number" [min]="minPrice" step="0.01" formControlName="price"
                       placeholder="{{ 'CREATE_OFFER._pc_base_price_placeholder' | translate }}"
                       class="bg-offerings-surface border border-offerings-border-strong text-offerings-text text-sm rounded-lg block w-full p-3 focus:ring-primary-100 focus:border-primary-100"/>
+                    @if(tierForm.get('price')?.touched && tierForm.hasError('min', 'price')){
+                      <p role="alert" class="mt-1 text-sm text-status-danger-text">{{ 'CREATE_OFFER._pc_minimum_price' | translate:{ min: minPrice } }}</p>
+                    }
                   </div>
                   <div>
                     <label for="tierPriceType" class="block text-sm font-semibold text-offerings-text mb-2">{{ 'CREATE_OFFER._pc_price_type' | translate }}<span class="text-status-danger-border ml-0.5">*</span></label>
