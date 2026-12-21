@@ -7,7 +7,7 @@ import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { FeedbackInfo, LoginInfo } from 'src/app/models/interfaces';
 import { LoginServiceService } from "src/app/services/login-service.service";
-import { PaginationService } from 'src/app/services/pagination.service';
+import { PaginatedList, PaginatedListSnapshot } from 'src/app/models/paginated-list';
 import { ApiServiceService } from 'src/app/services/product-service.service';
 import { environment } from 'src/environments/environment';
 import { Category } from "../../models/interfaces";
@@ -39,13 +39,22 @@ type ToolbarFilter = {
 })
 export class SearchComponent implements OnInit, OnDestroy {
 
-  products: ProductOffering[] = [];
-  nextProducts: ProductOffering[] = [];
-  loading: boolean = false;
-  loading_more: boolean = false;
-  page_check: boolean = true;
-  page: number = 0;
-  PRODUCT_LIMIT: number = environment.PRODUCT_LIMIT;
+  /** 12 fills every row of the 1 to 4 column grid. */
+  readonly PAGE_SIZE = 12;
+  readonly pager = new PaginatedList<ProductOffering>({
+    pageSize: this.PAGE_SIZE,
+    fetch: query => this.api.getLaunchedProductsPage({
+      offset: query.offset,
+      limit: query.limit,
+      keywords: this.queryKeywords,
+      categories: this.queryFilters
+    }),
+    enrich: items => this.api.getProductsDetails(items),
+    onChange: () => this.onProductsChanged()
+  });
+  /** Query of the current pager pass, fixed at reset so prefetches use the same one. */
+  private queryKeywords: string | undefined;
+  private queryFilters: Category[] = [];
   DFT_CATALOG: String = environment.DFT_CATALOG_ID;
   showDrawer: boolean = false;
   searchEnabled = environment.SEARCH_ENABLED;
@@ -69,7 +78,6 @@ export class SearchComponent implements OnInit, OnDestroy {
   toolbarFilters: ToolbarFilter[] = [];
   procurementFilterKey = 'procurement_type';
   private procurementCache = new Map<string, boolean>();
-  private productsRequestVersion = 0;
   private readonly activeCategoryStorageKey = SEARCH_ACTIVE_CATEGORY_STORAGE_KEY;
 
   showSortDropdown = false;
@@ -79,6 +87,23 @@ export class SearchComponent implements OnInit, OnDestroy {
     { value: 'date_old', label: 'Oldest first' },
     { value: 'name', label: 'Name' },
   ];
+
+  get products(): ProductOffering[] {
+    return this.pager.items();
+  }
+
+  get loading(): boolean {
+    return this.pager.loading();
+  }
+
+  /** The API total when known; otherwise (or with the client-side procurement filter) the shown items. */
+  get resultCount(): number {
+    const total = this.pager.total();
+    if (total == null || this.getSelectedFilterLabels(this.procurementFilterKey).length > 0) {
+      return this.visibleProducts.length;
+    }
+    return total;
+  }
 
   get sortLabel(): string {
     return this.sortOptions.find(o => o.value === this.sortOption)?.label ?? 'Name';
@@ -94,7 +119,6 @@ export class SearchComponent implements OnInit, OnDestroy {
     private localStorage: LocalStorageService,
     private eventMessage: EventMessageService,
     private loginService: LoginServiceService,
-    private paginationService: PaginationService,
     private state: SearchStateService,
     private priceService: PriceServiceService,
     private themeService: ThemeService) {
@@ -108,7 +132,7 @@ export class SearchComponent implements OnInit, OnDestroy {
         }
         if (ev.type === 'FiltersCommitted') {
           this.syncSelectionsFromStorage();
-          await this.getProducts(false);
+          await this.getProducts();
           this.checkPanel();
         }
       })
@@ -141,8 +165,6 @@ export class SearchComponent implements OnInit, OnDestroy {
         }
       });
 
-    this.products = [];
-    this.nextProducts = [];
     /*await this.api.slaCheck().then(data => {
       console.log(data)
     })*/
@@ -155,14 +177,13 @@ export class SearchComponent implements OnInit, OnDestroy {
     console.log('INIT')
 
     // 1. Restaurar estado
-    if (this.state.hasState()) {
+    if (this.state.hasState() && this.state.pager) {
       console.log("Restoring state…");
 
-      this.products = this.state.products;
-      this.nextProducts = this.state.nextProducts;
-      this.page = this.state.page;
-      this.page_check = this.state.page_check;
       this.keywords = this.state.keywords;
+      this.queryKeywords = this.state.keywords;
+      this.queryFilters = this.getStoredCategoryFilters();
+      this.pager.restore(this.state.pager as PaginatedListSnapshot<ProductOffering>);
       this.refreshProcurementFilter();
 
       // restaurar campo de búsqueda
@@ -172,13 +193,13 @@ export class SearchComponent implements OnInit, OnDestroy {
     }
 
     // Si no hay estado, entonces sí iniciar búsqueda normal
-    await this.getProducts(false);
+    await this.getProducts();
 
 
     /*await this.eventMessage.messages$.subscribe(async ev => {
       if(ev.type === 'AddedFilter' || ev.type === 'RemovedFilter') {
         console.log('event filter')
-        await this.getProducts(false);
+        await this.getProducts();
       }
     })*/
 
@@ -188,7 +209,7 @@ export class SearchComponent implements OnInit, OnDestroy {
         if (this.searchField.value == '') {
           this.keywords = undefined;
           this.updateQueryParams(this.keywords)
-          await this.getProducts(false);
+          await this.getProducts();
         }
       });
     }
@@ -333,7 +354,7 @@ export class SearchComponent implements OnInit, OnDestroy {
       return;
     }
     this.sortOption = option;
-    await this.getProducts(false);
+    await this.getProducts();
   }
 
   private async resolveProcurementCache(products: ProductOffering[]): Promise<void> {
@@ -425,7 +446,8 @@ export class SearchComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
-    this.productsRequestVersion = 0;
+    // Drop pending requests so a late response cannot save state after leaving.
+    this.pager.clear();
 
     if (this.navigatingToDetail) {
       return;
@@ -444,79 +466,25 @@ export class SearchComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
-  async getProducts(next: boolean) {
-    const requestVersion = ++this.productsRequestVersion;
-    const filters = this.localStorage.getObject('selected_categories') as Category[] || [];
-    if (next == false) {
-      this.loading = true;
-    }
-    if (!next) {
-      this.state.clear();
-    }
-
-    const options: any = {
-      "keywords": this.keywords,
-      "filters": filters
-    }
-    // const sortParam = this.searchEnabled ? this.getSortParam() : undefined;
-    // if (sortParam !== undefined) {
-    //   options.sort = sortParam;
-    // }
-
-    try {
-      const data = await this.paginationService.getItemsPaginated(
-        this.page,
-        this.PRODUCT_LIMIT,
-        next,
-        this.products,
-        this.nextProducts,
-        options,
-        this.paginationService.getProducts.bind(this.paginationService)
-      );
-
-      if (requestVersion !== this.productsRequestVersion) {
-        return;
-      }
-
-      // On "load more", data.items is already enriched: it's this.products merged with the
-      // previously-prefetched (and already-enriched) this.nextProducts. Only the freshly
-      // fetched data.nextItems (the next prefetch page) is still raw and needs enriching -
-      // re-enriching data.items too would redo work for every item ever loaded on each click.
-      const [products, nextProducts] = await Promise.all([
-        next ? Promise.resolve(data.items) : this.api.getProductsDetails(data.items),
-        this.api.getProductsDetails(data.nextItems)
-      ]);
-
-      if (requestVersion !== this.productsRequestVersion) {
-        return;
-      }
-
-      this.products = products;
-      this.nextProducts = nextProducts;
-      this.refreshProcurementFilter();
-
-      this.page = data.page;
-      this.page_check = data.page_check;
-
-      // SAVE STATE
-      this.state.save({
-        products: this.products,
-        nextProducts: this.nextProducts,
-        page: this.page,
-        page_check: this.page_check,
-        keywords: this.keywords
-      });
-    } finally {
-      if (requestVersion === this.productsRequestVersion) {
-        this.loading = false;
-        this.loading_more = false;
-      }
-    }
+  async getProducts(): Promise<void> {
+    this.state.clear();
+    this.queryKeywords = this.keywords;
+    this.queryFilters = this.getStoredCategoryFilters();
+    await this.pager.reset();
   }
 
-  async next() {
-    this.loading_more = true;
-    await this.getProducts(true);
+  /** getObject returns {} when nothing is stored (e.g. after "Show all"), so only accept an array. */
+  private getStoredCategoryFilters(): Category[] {
+    const stored = this.localStorage.getObject('selected_categories');
+    return Array.isArray(stored) ? stored as Category[] : [];
+  }
+
+  private onProductsChanged(): void {
+    this.refreshProcurementFilter();
+    this.state.save({
+      pager: this.pager.snapshot(),
+      keywords: this.keywords
+    });
   }
 
   async filterSearch(event: any) {
@@ -526,13 +494,13 @@ export class SearchComponent implements OnInit, OnDestroy {
       this.keywords = this.searchField.value;
       this.updateQueryParams(this.keywords)
       //let filters = this.localStorage.getObject('selected_categories') as Category[] || [] ;
-      await this.getProducts(false);
+      await this.getProducts();
     } else {
       console.log('EMPTY  FILTER KEYWORDS')
       this.keywords = undefined;
       this.updateQueryParams(this.keywords)
       //let filters = this.localStorage.getObject('selected_categories') as Category[] || [] ;
-      await this.getProducts(false);
+      await this.getProducts();
     }
   }
 
@@ -735,7 +703,7 @@ export class SearchComponent implements OnInit, OnDestroy {
     const keywords = this.searchField.value?.trim() || undefined;
     this.keywords = keywords;
     this.updateQueryParams(this.keywords);
-    await this.getProducts(false);
+    await this.getProducts();
   }
 
 }

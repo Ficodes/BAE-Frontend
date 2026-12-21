@@ -40,7 +40,8 @@ export class CatalogDirectorySource implements CataloguesDirectorySource {
       continuationToken,
       hasMore: query.continuationToken
         ? Boolean(continuationToken)
-        : Boolean(continuationToken) || items.length === query.limit
+        : Boolean(continuationToken) || items.length === query.limit,
+      total: response.total
     };
   }
 

@@ -80,19 +80,4 @@ describe('PaginationService', () => {
     expect(result.page_check).toBeFalse();
   });
 
-  it('should pass catalog keywords to unfiltered and category-filtered catalog product requests', async () => {
-    const getByCatalogSpy = spyOn(api, 'getProductsByCatalog').and.resolveTo([]);
-    const getByCategoryAndCatalogSpy = spyOn(api, 'getProductsByCategoryAndCatalog').and.resolveTo([]);
-
-    await service.getProductsByCatalog(0, 'edge', [], 'catalog-1');
-    expect(getByCatalogSpy).toHaveBeenCalledWith('catalog-1', 0, 'edge');
-
-    await service.getProductsByCatalog(0, 'edge', [{ id: 'category-1', name: 'IaaS' }], 'catalog-1');
-    expect(getByCategoryAndCatalogSpy).toHaveBeenCalledWith(
-      [{ id: 'category-1', name: 'IaaS' }],
-      'catalog-1',
-      0,
-      'edge'
-    );
-  });
 });

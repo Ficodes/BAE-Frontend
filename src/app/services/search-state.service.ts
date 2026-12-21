@@ -1,26 +1,22 @@
 import { Injectable } from '@angular/core';
+import { PaginatedListSnapshot } from '../models/paginated-list';
 
+/** Search results kept while the user opens an offering and comes back. */
 @Injectable({ providedIn: 'root' })
 export class SearchStateService {
-  products: any[] = [];
-  nextProducts: any[] = [];
-  page: number = 0;
-  page_check: boolean = true;
+  pager: PaginatedListSnapshot<any> | null = null;
   keywords: string | undefined = undefined;
 
   hasState(): boolean {
-    return this.products.length > 0;
+    return (this.pager?.items.length ?? 0) > 0;
   }
 
-  save(state: Partial<SearchStateService>) {
+  save(state: Partial<Pick<SearchStateService, 'pager' | 'keywords'>>) {
     Object.assign(this, state);
   }
 
   clear() {
-    this.products = [];
-    this.nextProducts = [];
-    this.page = 0;
-    this.page_check = true;
+    this.pager = null;
     this.keywords = undefined;
   }
 }

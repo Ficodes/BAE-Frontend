@@ -1659,6 +1659,15 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
     return underscore > -1 ? decoded.slice(underscore + 1) : decoded;
   }
 
+  private isComplianceStep(index: number): boolean {
+    return this.stepKeyAt(index) === 'compliance';
+  }
+
+  /** Validation is in progress, or already finished (the spec has the credential). */
+  isComplianceValidationRequested(): boolean {
+    return !!this.validationInProgress || !!this.complianceVCChar;
+  }
+
   hasSelfAttestation(): boolean {
     return !!this.selfAttestationFile?.url;
   }
@@ -2007,7 +2016,7 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
     return this.steps[this.currentStep] === this.stepLabels[key];
   }
 
-  private stepKeyAt(index: number): ProductSpecStepKey | null {
+  stepKeyAt(index: number): ProductSpecStepKey | null {
     const label = this.steps[index];
     return (Object.keys(this.stepLabels) as ProductSpecStepKey[])
       .find(key => this.stepLabels[key] === label) || null;
@@ -2028,6 +2037,9 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   completedStep(index: number): boolean {
+    // Compliance stays optional for saving and navigation, but the stepper
+    // shows it as pending until validation has been requested.
+    if (this.isComplianceStep(index)) return this.isComplianceValidationRequested();
     if (this.isOptionalStep(index)) return this.isEditMode || this.stepHasContent(index) || index < this.highestStep;
     switch (this.stepKeyAt(index)) {
       case 'general':
@@ -2075,7 +2087,10 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
   stepHasWarning(index: number): boolean {
     if (this.completedStep(index)) return false;
     if (this.currentStep === index) return false;
-    if (this.isOptionalStep(index)) return false;
+    if (this.isComplianceStep(index)) {
+      // Wait for the status check of an existing spec before warning.
+      if (this.checkingValidationStatus) return false;
+    } else if (this.isOptionalStep(index)) return false;
     if (this.isEditMode) return true;
     return index < this.highestStep;
   }

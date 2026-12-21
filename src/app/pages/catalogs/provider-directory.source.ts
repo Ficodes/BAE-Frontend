@@ -33,7 +33,8 @@ export class ProviderDirectorySource implements CataloguesDirectorySource {
       continuationToken: providers.filteredPaginationToken ?? null,
       hasMore: query.continuationToken
         ? Boolean(providers.filteredPaginationToken)
-        : Boolean(providers.filteredPaginationToken) || items.length === query.limit
+        : Boolean(providers.filteredPaginationToken) || items.length === query.limit,
+      total: providers.total
     };
   }
 

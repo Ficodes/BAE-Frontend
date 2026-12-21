@@ -501,7 +501,7 @@ describe('ProductDetailsComponent', () => {
   });
 
   for (const mode of ['published offer', 'seller preview']) {
-    it(`lists optional characteristics first and keeps catalog names in alphabetical order for a ${mode}`, async () => {
+    it(`lists fixed characteristics first, then optional ones, each in alphabetical order for a ${mode}`, async () => {
       const translate = TestBed.inject(TranslateService);
       translate.use('en');
       const spec = { productSpecCharacteristic: [
@@ -532,11 +532,11 @@ describe('ProductDetailsComponent', () => {
       const names = () => Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('article h3'))
         .map(heading => heading.textContent?.trim());
       const requiredNames = ['vCPU Max', 'NetLink-42', 'Nube Edge', 'Ñandú-X2'].sort((a, b) => a.localeCompare(b));
-      const expectedOrder = ['backup', 'Storage', ...requiredNames];
+      const expectedOrder = [...requiredNames, 'backup', 'Storage'];
       expect(names()).toEqual(expectedOrder);
       expect(cards.map(card => card.textContent?.includes('PRODUCT_DETAILS._optional')))
-        .toEqual([true, true, false, false, false, false]);
-      const storageValues = Array.from(cards[1].querySelectorAll('span[title]'), value => value.textContent?.trim());
+        .toEqual([false, false, false, false, true, true]);
+      const storageValues = Array.from(cards[5].querySelectorAll('span[title]'), value => value.textContent?.trim());
       expect(storageValues).toEqual(['Small', 'Large']);
 
       translate.use('es');
