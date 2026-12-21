@@ -3,6 +3,7 @@ import { FormControl } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import { PageQuery, PageResult, PaginatedList } from 'src/app/models/paginated-list';
 import { ThemeService } from 'src/app/services/theme.service';
 import { CatalogsPageConfig } from 'src/app/themes';
 import { environment } from 'src/environments/environment';
@@ -16,19 +17,12 @@ import { CataloguesDirectoryCard, CataloguesDirectorySource } from './catalogues
 })
 export class CatalogsComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
-  private allProviders: CataloguesDirectoryCard[] = [];
-  private nextProviders: CataloguesDirectoryCard[] = [];
-  private providersRequestSeq = 0;
-  private paginationToken: string | null = null;
-  private hasMoreAfterNextPage = false;
   private directorySource: CataloguesDirectorySource;
-  providers: CataloguesDirectoryCard[] = [];
-  totalCount = 0;
-  page = 0;
   readonly CATALOG_LIMIT = 12;
-  loading = false;
-  loading_more = false;
-  hasPrefetchedPage = true;
+  readonly pager = new PaginatedList<CataloguesDirectoryCard>({
+    pageSize: this.CATALOG_LIMIT,
+    fetch: query => this.loadDirectoryPage(query)
+  });
   filter: string | undefined;
   searchField = new FormControl();
   searchEnabled = environment.SEARCH_ENABLED;
@@ -45,6 +39,10 @@ export class CatalogsComponent implements OnInit, OnDestroy {
   ];
   marketplaceHomeUrl = '/search';
   catalogsHeaderComponent: Type<unknown> | null = null;
+
+  get loading(): boolean { return this.pager.loading(); }
+  get providers(): CataloguesDirectoryCard[] { return this.applySort(this.pager.items()); }
+  get totalCount(): number { return this.pager.total() ?? this.pager.items().length; }
 
   get sortLabel() { return this.sortOptions.find(o => o.value === this.sortOption)?.label ?? ''; }
   get canSearchDirectory(): boolean { return this.searchEnabled; }
@@ -66,13 +64,13 @@ export class CatalogsComponent implements OnInit, OnDestroy {
         this.applyCatalogsTheme(theme?.catalogs);
       });
 
-    this.getProviders(false);
+    this.getProviders();
     this.searchField.valueChanges
       .pipe(takeUntil(this.destroy$))
       .subscribe(v => {
         if (this.canSearchDirectory && !v && this.filter !== undefined) {
           this.filter = undefined;
-          this.getProviders(false);
+          this.getProviders();
         }
       });
   }
@@ -99,125 +97,39 @@ export class CatalogsComponent implements OnInit, OnDestroy {
       }
     };
 
-    this.allProviders.forEach(replaceDefaultLogo);
-    this.providers.forEach(replaceDefaultLogo);
+    this.pager.items().forEach(replaceDefaultLogo);
   }
 
-  async getProviders(next = false) {
-    if (next && (!this.hasPrefetchedPage || this.loading_more)) {
-      return;
-    }
-
-    const requestSeq = ++this.providersRequestSeq;
-
-    if (next) {
-      this.loading_more = true;
-    } else {
-      this.loading = true;
-      this.page = 0;
-      this.nextProviders = [];
-      this.allProviders = [];
-      this.providers = [];
-      this.hasPrefetchedPage = true;
-      this.hasMoreAfterNextPage = false;
-      this.clearPaginationToken();
-    }
-
-    try {
-      let loadedProviders: CataloguesDirectoryCard[] = [];
-      let page = this.page;
-      let paginationToken = this.paginationToken;
-
-      if (next) {
-        loadedProviders = [...this.nextProviders];
-        const visibleProviders = [...this.allProviders, ...loadedProviders];
-        let bufferedProviders: CataloguesDirectoryCard[] = [];
-
-        if (this.hasMoreAfterNextPage) {
-          const prefetched = await this.loadDirectoryPage(page, paginationToken);
-          page += this.CATALOG_LIMIT;
-          paginationToken = prefetched.continuationToken ?? null;
-          if (requestSeq !== this.providersRequestSeq) {
-            return;
-          }
-          bufferedProviders = prefetched.items;
-          this.hasMoreAfterNextPage = prefetched.hasMore;
-        } else {
-          this.hasMoreAfterNextPage = false;
-        }
-
-        this.allProviders = visibleProviders;
-        this.nextProviders = bufferedProviders;
-        this.hasPrefetchedPage = this.nextProviders.length > 0;
-      } else {
-        page = 0;
-        paginationToken = null;
-        const current = await this.loadDirectoryPage(page, paginationToken);
-        page += this.CATALOG_LIMIT;
-        paginationToken = current.continuationToken ?? null;
-        if (requestSeq !== this.providersRequestSeq) {
-          return;
-        }
-
-        loadedProviders = current.items;
-        this.allProviders = loadedProviders;
-        this.hasPrefetchedPage = current.hasMore;
-
-        if (this.hasPrefetchedPage) {
-          const prefetched = await this.loadDirectoryPage(page, paginationToken);
-          page += this.CATALOG_LIMIT;
-          paginationToken = prefetched.continuationToken ?? null;
-          if (requestSeq !== this.providersRequestSeq) {
-            return;
-          }
-          this.nextProviders = prefetched.items;
-          this.hasMoreAfterNextPage = prefetched.hasMore;
-          this.hasPrefetchedPage = this.nextProviders.length > 0;
-        } else {
-          this.hasMoreAfterNextPage = false;
-        }
-      }
-
-      this.page = page;
-      this.paginationToken = paginationToken;
-      this.applyView();
-    } catch (err) {
-      console.error('Error loading catalogues directory:', err);
-    } finally {
-      if (requestSeq === this.providersRequestSeq) {
-        this.loading = false;
-        this.loading_more = false;
-        this.cdr.detectChanges();
-      }
-    }
+  getProviders(): Promise<void> {
+    return this.pager.reset();
   }
 
-  private loadDirectoryPage(page: number, continuationToken: string | null) {
-    return this.directorySource.loadPage({
-      offset: page,
-      limit: this.CATALOG_LIMIT,
+  private async loadDirectoryPage(query: PageQuery): Promise<PageResult<CataloguesDirectoryCard>> {
+    const page = await this.directorySource.loadPage({
+      offset: query.offset,
+      limit: query.limit,
       keyword: this.canSearchDirectory ? this.filter : undefined,
-      continuationToken,
+      continuationToken: query.cursor,
       fallbackLogoUrl: this.defaultCatalogLogoUrl
     });
+    return {
+      items: page.items,
+      total: page.total,
+      cursor: page.continuationToken,
+      hasMore: page.hasMore
+    };
   }
 
-  private clearPaginationToken(): void {
-    this.paginationToken = null;
-  }
-
-  private applyView() {
-    let list = [...this.allProviders];
-    if (this.sortOption === 'name_asc') list.sort((a, b) => a.name.localeCompare(b.name));
-    if (this.sortOption === 'name_desc') list.sort((a, b) => b.name.localeCompare(a.name));
-    this.totalCount = list.length;
-    this.providers = list;
+  private applySort(items: CataloguesDirectoryCard[]): CataloguesDirectoryCard[] {
+    if (this.sortOption === 'name_asc') return [...items].sort((a, b) => a.name.localeCompare(b.name));
+    if (this.sortOption === 'name_desc') return [...items].sort((a, b) => b.name.localeCompare(a.name));
+    return items;
   }
 
   filterProviders() {
     const value = this.searchField.value?.trim();
     this.filter = this.canSearchDirectory ? value || undefined : undefined;
-    this.getProviders(false);
+    this.getProviders();
   }
 
   toggleSortDropdown(e: Event) {
@@ -229,11 +141,7 @@ export class CatalogsComponent implements OnInit, OnDestroy {
     e.stopPropagation();
     this.sortOption = v;
     this.showSortDropdown = false;
-    this.getProviders(false);
-  }
-
-  next(): Promise<void> {
-    return this.getProviders(true);
+    this.getProviders();
   }
 
   goToProvider(card: CataloguesDirectoryCard) {

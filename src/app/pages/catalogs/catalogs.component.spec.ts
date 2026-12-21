@@ -71,7 +71,8 @@ describe('CatalogsComponent', () => {
       })
     );
 
-    await component.getProviders(false);
+    await component.getProviders();
+    await flushPromises();
 
     expect(directorySource.loadPage).toHaveBeenCalledTimes(1);
     expect(directorySource.loadPage.calls.argsFor(0)[0]).toEqual(jasmine.objectContaining({
@@ -81,17 +82,30 @@ describe('CatalogsComponent', () => {
       continuationToken: null
     }));
     expect(component.providers.map(provider => provider.id)).toEqual(['catalog-1']);
-    expect(component.hasPrefetchedPage).toBeFalse();
+    expect(component.pager.hasMore()).toBeFalse();
   });
 
-  it('should store the returned continuation token and show load more', async () => {
+  it('should use numbered pages when the first page has a total and no continuation token', async () => {
+    directorySource.loadPage.and.returnValue(
+      Promise.resolve({ items: [card('catalog-1', 'Catalog 1')], continuationToken: null, hasMore: true, total: 30 })
+    );
+
+    await component.getProviders();
+
+    expect(component.pager.mode()).toBe('numbered');
+    expect(component.totalCount).toBe(30);
+  });
+
+  it('should use load more and prefetch with the returned continuation token, even with a total', async () => {
     directorySource.loadPage.and.returnValues(
-      Promise.resolve({ items: [card('catalog-1', 'Catalog 1')], continuationToken: 'token-page-1', hasMore: true }),
+      Promise.resolve({ items: [card('catalog-1', 'Catalog 1')], continuationToken: 'token-page-1', hasMore: true, total: 30 }),
       Promise.resolve({ items: [card('catalog-2', 'Catalog 2')], continuationToken: 'token-page-2', hasMore: true })
     );
 
-    await component.getProviders(false);
+    await component.getProviders();
+    await flushPromises();
 
+    expect(component.pager.mode()).toBe('loadMore');
     expect(directorySource.loadPage).toHaveBeenCalledTimes(2);
     expect(directorySource.loadPage.calls.argsFor(1)[0]).toEqual(jasmine.objectContaining({
       offset: component.CATALOG_LIMIT,
@@ -99,19 +113,20 @@ describe('CatalogsComponent', () => {
       continuationToken: 'token-page-1'
     }));
     expect(component.providers.map(provider => provider.id)).toEqual(['catalog-1']);
-    expect(component.hasPrefetchedPage).toBeTrue();
-    expect((component as any).paginationToken).toBe('token-page-2');
+    expect(component.pager.hasMore()).toBeTrue();
   });
 
-  it('should send the stored continuation token when loading more catalogs', async () => {
+  it('should send the latest continuation token when loading more catalogs', async () => {
     directorySource.loadPage.and.returnValues(
       Promise.resolve({ items: [card('catalog-1', 'Catalog 1')], continuationToken: 'token-page-1', hasMore: true }),
       Promise.resolve({ items: [card('catalog-2', 'Catalog 2')], continuationToken: 'token-page-2', hasMore: true }),
       Promise.resolve({ items: [card('catalog-3', 'Catalog 3')], continuationToken: 'token-page-3', hasMore: true })
     );
 
-    await component.getProviders(false);
-    await component.next();
+    await component.getProviders();
+    await flushPromises();
+    await component.pager.loadMore();
+    await flushPromises();
 
     expect(directorySource.loadPage.calls.argsFor(2)[0]).toEqual(jasmine.objectContaining({
       offset: component.CATALOG_LIMIT * 2,
@@ -119,32 +134,25 @@ describe('CatalogsComponent', () => {
       continuationToken: 'token-page-2'
     }));
     expect(component.providers.map(provider => provider.id)).toEqual(['catalog-1', 'catalog-2']);
-    expect(component.hasPrefetchedPage).toBeTrue();
-    expect((component as any).paginationToken).toBe('token-page-3');
+    expect(component.pager.hasMore()).toBeTrue();
   });
 
-  it('should reveal the prefetched page and disable load more when there is no further continuation token', async () => {
+  it('should reveal the prefetched page and hide load more when there is no further continuation token', async () => {
     directorySource.loadPage.and.returnValues(
       Promise.resolve({ items: [card('catalog-1', 'Catalog 1')], continuationToken: 'token-page-1', hasMore: true }),
       Promise.resolve({ items: [card('catalog-2', 'Catalog 2')], continuationToken: null, hasMore: false })
     );
 
-    await component.getProviders(false);
-    await component.next();
+    await component.getProviders();
+    await flushPromises();
+    await component.pager.loadMore();
 
-    expect(directorySource.loadPage.calls.argsFor(1)[0]).toEqual(jasmine.objectContaining({
-      offset: component.CATALOG_LIMIT,
-      limit: component.CATALOG_LIMIT,
-      continuationToken: 'token-page-1'
-    }));
     expect(directorySource.loadPage).toHaveBeenCalledTimes(2);
     expect(component.providers.map(provider => provider.id)).toEqual(['catalog-1', 'catalog-2']);
-    expect(component.hasPrefetchedPage).toBeFalse();
-    expect((component as any).paginationToken).toBeNull();
+    expect(component.pager.hasMore()).toBeFalse();
   });
 
-  it('should clear the continuation token when the search filter changes', async () => {
-    (component as any).paginationToken = 'stale-token';
+  it('should start again without a continuation token when the search filter changes', async () => {
     component.searchField.setValue('cloud');
     directorySource.loadPage.and.returnValues(
       Promise.resolve({ items: [card('catalog-1', 'Cloud catalog')], continuationToken: null, hasMore: false }),
@@ -159,7 +167,6 @@ describe('CatalogsComponent', () => {
       keyword: 'cloud',
       continuationToken: null
     }));
-    expect((component as any).paginationToken).toBeNull();
   });
 
   it('should render the search bar for catalog-backed directories', async () => {
@@ -207,8 +214,7 @@ describe('CatalogsComponent', () => {
     }));
   });
 
-  it('should reset the token and reload catalogs when sort changes', async () => {
-    (component as any).paginationToken = 'stale-token';
+  it('should reload catalogs from the first page when sort changes', async () => {
     directorySource.loadPage.and.returnValues(
       Promise.resolve({ items: [card('catalog-1', 'Cloud catalog')], continuationToken: null, hasMore: false }),
       Promise.resolve({ items: [], continuationToken: null, hasMore: false })
@@ -223,7 +229,6 @@ describe('CatalogsComponent', () => {
       continuationToken: null
     }));
     expect(component.sortOption).toBe('name_asc');
-    expect((component as any).paginationToken).toBeNull();
   });
 
   it('should navigate using the selected directory source route', () => {

@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { EMPTY, Observable, catchError, expand, forkJoin, lastValueFrom, map, of, reduce } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { FilterOptions } from '../models/filter-options.model';
+import { readTotalCount } from '../models/paginated-list';
 import {
   PROVIDER_COUNTRY_LIST_URL,
   ProviderCountryListResponse,
@@ -29,6 +30,7 @@ export interface Provider {
 export interface ProviderPageResponse {
   items: Provider[];
   filteredPaginationToken: string | null;
+  total?: number;
 }
 
 @Injectable({
@@ -98,7 +100,8 @@ export class ProviderService {
     return lastValueFrom(this.http.get<Provider[]>(this.endpoint, options)).then(response => ({
       items: response.body ?? [],
       filteredPaginationToken: response.headers.get(tokenResponseHeader)
-        || response.headers.get(tokenRequestHeader)
+        || response.headers.get(tokenRequestHeader),
+      total: readTotalCount(response.headers)
     }));
   }
 

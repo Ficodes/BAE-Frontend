@@ -4090,5 +4090,13 @@
     "_already_requested": "A validation of this product specification has already been requested and is still in progress.",
     "_cancel": "Cancel",
     "_submit": "Request validation"
+  },
+  "PAGER": {
+    "_load_more": "Load more",
+    "_loading": "Loading...",
+    "_pagination": "Pagination",
+    "_previous": "Previous page",
+    "_next": "Next page",
+    "_page": "Page {{page}}"
   }
 }

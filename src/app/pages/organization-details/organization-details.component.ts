@@ -12,7 +12,7 @@ import { Location } from '@angular/common';
 import { availableFilters, searchCategoriesConfig } from 'src/app/data/availableFilters';
 import { Category } from 'src/app/models/interfaces';
 import { iconForCategory } from 'src/app/data/categoryIcons';
-import { PaginationService } from 'src/app/services/pagination.service';
+import { PageQuery, PageResult, PaginatedList } from 'src/app/models/paginated-list';
 
 type ToolbarFilter = {
   key: string;
@@ -66,7 +66,6 @@ export class OrganizationDetailsComponent implements OnInit, AfterViewInit, OnDe
   email:string='';
   phone:string='';
   address:string='';
-  servicesCount:number=0;
   sovereigntyScore:string='';
   sovereigntySeal:string='';
   protected readonly iconForCategory = iconForCategory;
@@ -76,14 +75,18 @@ export class OrganizationDetailsComponent implements OnInit, AfterViewInit, OnDe
   searchEnabled = environment.SEARCH_ENABLED;
   toolbarFilters: ToolbarFilter[] = [];
 
-  private allServices: any[] = [];
-  private nextServices: any[] = [];
-  services: any[] = [];
-  serviceCount = 0;
-  servicesLoading = false;
-  loading_more = false;
-  page_check = false;
-  private servicesPage = 0;
+  readonly servicesPager = new PaginatedList<any>({
+    pageSize: this.servicePageSize,
+    fetch: query => this.fetchServicesPage(query),
+    enrich: items => this.api.getProductsDetails(items)
+  });
+  /** Filters of the current pager pass, fixed at reset so prefetches use the same query. */
+  private serviceQuery: { mode: OrganizationDetailsMode; id: string; keywords?: string; categories: Category[] } | null = null;
+  get services(): any[] { return this.sortServices(this.servicesPager.items()); }
+  get servicesLoading(): boolean { return this.servicesPager.loading(); }
+  /** The API total when known, otherwise the offers loaded so far. */
+  get serviceCount(): number { return this.servicesPager.total() ?? this.servicesPager.items().length; }
+  get servicesCount(): number { return this.serviceCount; }
   rootCategories: Category[] = [];
   activeCategoryName: string | null = null;
   activeCategoryId: string | null = null;
@@ -126,7 +129,6 @@ export class OrganizationDetailsComponent implements OnInit, AfterViewInit, OnDe
     private accService: AccountServiceService,
     private location: Location,
     private api: ApiServiceService,
-    private paginationService: PaginationService,
     private renderer: Renderer2
   ) {
     this.eventMessage.messages$.pipe(takeUntil(this.destroy$)).subscribe(ev => {
@@ -157,16 +159,10 @@ export class OrganizationDetailsComponent implements OnInit, AfterViewInit, OnDe
     this.email = '';
     this.phone = '';
     this.address = '';
-    this.servicesCount = 0;
     this.sovereigntyScore = '';
     this.sovereigntySeal = '';
-    this.allServices = [];
-    this.nextServices = [];
-    this.services = [];
-    this.serviceCount = 0;
-    this.loading_more = false;
-    this.page_check = false;
-    this.servicesPage = 0;
+    this.serviceQuery = null;
+    this.servicesPager.clear();
     this.activeCategoryName = null;
     this.activeCategoryId = null;
     this.showCategoryDropdown = false;
@@ -208,7 +204,7 @@ export class OrganizationDetailsComponent implements OnInit, AfterViewInit, OnDe
     }
     await this.loadOwnerInfo(owner.id, requestKey);
     if (this.currentRequestKey() !== requestKey) { return; }
-    await this.loadServicesPage(false, requestKey);
+    await this.loadServices();
     if (this.currentRequestKey() !== requestKey) { return; }
     this.loadRootCategories();
   }
@@ -224,7 +220,7 @@ export class OrganizationDetailsComponent implements OnInit, AfterViewInit, OnDe
 
     await this.loadOwnerInfo(orgId, requestKey);
     if (this.currentRequestKey() !== requestKey || this.notFound) { return; }
-    await this.loadServicesPage(false, requestKey);
+    await this.loadServices();
     if (this.currentRequestKey() !== requestKey) { return; }
     this.loadRootCategories();
   }
@@ -525,60 +521,36 @@ export class OrganizationDetailsComponent implements OnInit, AfterViewInit, OnDe
     return this.mode === 'catalog' ? this.id : undefined;
   }
 
-  async next(): Promise<void> {
-    await this.loadServicesPage(true, this.currentRequestKey());
-  }
-
   private reloadServices(): void {
     if (!this.id) { return; }
-    this.loadServicesPage(false, this.currentRequestKey());
+    void this.loadServices();
   }
 
-  private async loadServicesPage(next: boolean, requestKey: string): Promise<void> {
-    if (next && (!this.page_check || this.loading_more)) { return; }
-    if (next) {
-      this.loading_more = true;
-    } else {
-      this.servicesLoading = true;
-      this.loading_more = false;
-      this.page_check = false;
-      this.allServices = [];
-      this.nextServices = [];
-      this.servicesPage = 0;
-      this.applyServiceView();
-    }
+  private async loadServices(): Promise<void> {
+    this.serviceQuery = {
+      mode: this.mode,
+      id: this.id,
+      keywords: this.serviceKeywords,
+      categories: this.getSelectedServiceFilters()
+    };
+    await this.servicesPager.reset();
+    this.cdr.detectChanges();
+  }
 
-    try {
-      const data = await this.paginationService.getItemsPaginated(
-        this.servicesPage,
-        this.servicePageSize,
-        next,
-        this.allServices,
-        this.nextServices,
-        this.getServicePaginationOptions(),
-        this.getServicePaginationHandler()
-      );
-      if (this.currentRequestKey() !== requestKey) { return; }
-
-      this.allServices = await this.api.getProductsDetails(data.items ?? []);
-      this.nextServices = await this.api.getProductsDetails(data.nextItems ?? []);
-      this.servicesPage = data.page;
-      this.page_check = data.page_check;
-    } catch (err) {
-      if (this.currentRequestKey() !== requestKey) { return; }
-      console.warn('Offers unavailable:', err);
-      if (!next) {
-        this.allServices = [];
-        this.nextServices = [];
-        this.page_check = false;
-      }
-    } finally {
-      if (this.currentRequestKey() !== requestKey) { return; }
-      this.applyServiceView();
-      this.servicesLoading = false;
-      this.loading_more = false;
-      this.cdr.detectChanges();
+  private fetchServicesPage(query: PageQuery): Promise<PageResult<any>> {
+    const serviceQuery = this.serviceQuery;
+    if (!serviceQuery?.id) {
+      return Promise.resolve({ items: [] });
     }
+    const pageQuery = {
+      offset: query.offset,
+      limit: query.limit,
+      keywords: serviceQuery.keywords,
+      categories: serviceQuery.categories
+    };
+    return serviceQuery.mode === 'catalog'
+      ? this.api.getCatalogProductsPage(serviceQuery.id, pageQuery)
+      : this.api.getOwnerProductsPage(serviceQuery.id, pageQuery);
   }
 
   private getSelectedServiceFilters(): Category[] {
@@ -606,47 +578,14 @@ export class OrganizationDetailsComponent implements OnInit, AfterViewInit, OnDe
     return selected;
   }
 
-  private getServicePaginationOptions(): any {
-    if (this.mode === 'catalog') {
-      return {
-        keywords: this.serviceKeywords,
-        filters: this.getSelectedServiceFilters(),
-        catalogId: this.id
-      };
-    }
-
-    return {
-      keywords: this.serviceKeywords,
-      filters: this.getSelectedServiceFilters(),
-      partyId: this.id
-    };
-  }
-
-  private getServicePaginationHandler(): (...params: any[]) => Promise<any> {
-    if (this.mode === 'catalog') {
-      return this.paginationService.getProductsByCatalog.bind(this.paginationService);
-    }
-
-    return (page, keywords, filters, partyId) =>
-      this.api.getLaunchedProductOffersByOwnerAndCategory(
-        page,
-        keywords,
-        filters,
-        partyId,
-        this.servicePageSize
-      );
-  }
-
-  private applyServiceView(): void {
-    let list = [...this.allServices];
+  private sortServices(items: any[]): any[] {
     if (this.serviceSort === 'name') {
-      list.sort((a, b) => (a?.name ?? '').localeCompare(b?.name ?? ''));
-    } else if (this.serviceSort === 'date') {
-      list.sort((a, b) => this.serviceDate(b) - this.serviceDate(a));
+      return [...items].sort((a, b) => (a?.name ?? '').localeCompare(b?.name ?? ''));
     }
-    this.services = list;
-    this.serviceCount = list.length;
-    this.servicesCount = this.allServices.length;
+    if (this.serviceSort === 'date') {
+      return [...items].sort((a, b) => this.serviceDate(b) - this.serviceDate(a));
+    }
+    return items;
   }
 
   private serviceDate(o: any): number {
@@ -663,7 +602,6 @@ export class OrganizationDetailsComponent implements OnInit, AfterViewInit, OnDe
     event.stopPropagation();
     this.serviceSort = v;
     this.showServiceSort = false;
-    this.applyServiceView();
   }
 
   @HostListener('window:scroll') onScroll(): void {

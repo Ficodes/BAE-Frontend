@@ -36,7 +36,8 @@ describe('ApiServiceService', () => {
 
     await expectAsync(resultPromise).toBeResolvedTo({
       items: [{ id: 'catalog-1' }],
-      filteredPaginationToken: 'next-token'
+      filteredPaginationToken: 'next-token',
+      total: undefined
     });
   });
 
@@ -52,7 +53,8 @@ describe('ApiServiceService', () => {
 
     await expectAsync(resultPromise).toBeResolvedTo({
       items: [],
-      filteredPaginationToken: null
+      filteredPaginationToken: null,
+      total: undefined
     });
   });
 
@@ -68,37 +70,60 @@ describe('ApiServiceService', () => {
 
     await expectAsync(resultPromise).toBeResolvedTo({
       items: [],
-      filteredPaginationToken: null
+      filteredPaginationToken: null,
+      total: undefined
     });
   });
 
-  it('should include keyword when requesting catalog product offerings', async () => {
-    const resultPromise = service.getProductsByCatalog('catalog-1', 0, 'edge');
+  it('should expose X-Total-Count from launched catalog responses', async () => {
+    const resultPromise = service.getLaunchedCatalogsPage(0, undefined, 12);
 
-    const req = httpMock.expectOne(request =>
-      request.method === 'GET'
-      && request.urlWithParams === `${ApiServiceService.BASE_URL}${ApiServiceService.API_PRODUCT}/catalog/catalog-1/productOffering?lifecycleStatus=Launched&limit=${ApiServiceService.PRODUCT_LIMIT}&offset=0&keyword=edge`
-    );
-    req.flush([{ id: 'offer-1' }]);
+    httpMock.expectOne(request =>
+      request.urlWithParams === `${ApiServiceService.BASE_URL}${ApiServiceService.API_PRODUCT}/catalog?limit=12&offset=0&lifecycleStatus=Launched`
+    ).flush([{ id: 'catalog-1' }], { headers: { 'X-Total-Count': '25' } });
 
-    await expectAsync(resultPromise).toBeResolvedTo([{ id: 'offer-1' }]);
+    expect((await resultPromise).total).toBe(25);
   });
 
-  it('should include keyword when requesting filtered catalog product offerings', async () => {
-    const resultPromise = service.getProductsByCategoryAndCatalog(
-      [{ id: 'category-1', name: 'IaaS' }],
-      'catalog-1',
-      0,
-      'edge'
-    );
+  it('should request catalog product offerings with keyword and categories and read X-Total-Count', async () => {
+    const resultPromise = service.getCatalogProductsPage('catalog-1', {
+      offset: 6,
+      limit: 6,
+      keywords: 'edge',
+      categories: [{ id: 'category-1', name: 'IaaS' }, { id: 'category-2', name: 'PaaS' }]
+    });
 
     const req = httpMock.expectOne(request =>
       request.method === 'GET'
-      && request.urlWithParams === `${ApiServiceService.BASE_URL}${ApiServiceService.API_PRODUCT}/catalog/catalog-1/productOffering?lifecycleStatus=Launched&category.id=category-1&limit=${ApiServiceService.PRODUCT_LIMIT}&offset=0&keyword=edge`
+      && request.urlWithParams === `${ApiServiceService.BASE_URL}${ApiServiceService.API_PRODUCT}/catalog/catalog-1/productOffering?lifecycleStatus=Launched&limit=6&offset=6&category.id=category-1,category-2&keyword=edge`
     );
-    req.flush([{ id: 'offer-1' }]);
+    req.flush([{ id: 'offer-1' }], { headers: { 'X-Total-Count': '13' } });
 
-    await expectAsync(resultPromise).toBeResolvedTo([{ id: 'offer-1' }]);
+    await expectAsync(resultPromise).toBeResolvedTo({ items: [{ id: 'offer-1' }], total: 13 });
+  });
+
+  it('should leave the total undefined when X-Total-Count is missing or invalid', async () => {
+    const missing = service.getLaunchedProductsPage({ offset: 0, limit: 12 });
+    httpMock.expectOne(request =>
+      request.urlWithParams === `${ApiServiceService.BASE_URL}${ApiServiceService.API_PRODUCT}/productOffering?limit=12&offset=0&lifecycleStatus=Launched`
+    ).flush([{ id: 'offer-1' }]);
+    expect((await missing).total).toBeUndefined();
+
+    const invalid = service.getLaunchedProductsPage({ offset: 0, limit: 12, keywords: 'edge' });
+    httpMock.expectOne(request =>
+      request.urlWithParams === `${ApiServiceService.BASE_URL}${ApiServiceService.API_PRODUCT}/productOffering?limit=12&offset=0&lifecycleStatus=Launched&keyword=edge`
+    ).flush([], { headers: { 'X-Total-Count': 'abc' } });
+    expect((await invalid).total).toBeUndefined();
+  });
+
+  it('should request launched offerings of an organization', async () => {
+    const resultPromise = service.getOwnerProductsPage('org-1', { offset: 0, limit: 6 });
+
+    httpMock.expectOne(request =>
+      request.urlWithParams === `${ApiServiceService.BASE_URL}${ApiServiceService.API_PRODUCT}/productOffering?limit=6&offset=0&relatedParty.id=org-1&lifecycleStatus=Launched`
+    ).flush([], { headers: { 'X-Total-Count': '0' } });
+
+    await expectAsync(resultPromise).toBeResolvedTo({ items: [], total: 0 });
   });
 
   it('should create the default catalog through the admin default catalog endpoint', () => {
