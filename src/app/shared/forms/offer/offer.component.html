@@ -510,8 +510,30 @@
                 }
 
                 <div class="flex flex-col gap-3">
-                  <h3 class="dome-heading-6">{{ 'CREATE_OFFER._price_components' | translate }}</h3>
-                  <p class="dome-body-small">{{ 'CREATE_OFFER._price_components_currency_hint' | translate }}</p>
+                  <div class="flex items-center justify-between gap-4">
+                    <h3 class="dome-heading-6">{{ 'CREATE_OFFER._price_components' | translate }}</h3>
+                    <label class="inline-flex shrink-0 items-center gap-3 text-sm font-semibold text-offerings-text">
+                      {{ 'CREATE_OFFER._free_plan' | translate }}
+                      <button type="button" role="switch" data-cy="freePlanToggle" aria-describedby="freePlanHint"
+                        [attr.aria-checked]="freePlanEnabled" [disabled]="!freePlanEnabled && paidPriceComponents.length > 0"
+                        (click)="toggleFreePlan()"
+                        [ngClass]="freePlanEnabled ? 'bg-primary-100' : 'bg-offerings-border-strong'"
+                        class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-100 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
+                        <span [ngClass]="freePlanEnabled ? 'translate-x-6' : 'translate-x-1'"
+                          class="inline-block h-4 w-4 rounded-full bg-offerings-surface transition-transform"></span>
+                      </button>
+                    </label>
+                  </div>
+                  <p class="dome-body-small" id="freePlanHint">
+                    @if(freePlanEnabled){
+                      {{ 'CREATE_OFFER._free_plan_enabled' | translate }}
+                    } @else if(paidPriceComponents.length){
+                      {{ 'CREATE_OFFER._free_plan_locked' | translate }}
+                    } @else {
+                      {{ 'CREATE_OFFER._price_components_currency_hint' | translate }}
+                    }
+                  </p>
+                  <fieldset [disabled]="freePlanEnabled" class="flex min-w-0 flex-col gap-3 disabled:opacity-60">
                   <div>
                     <label for="paidCurrency" class="block text-sm font-semibold text-offerings-text mb-2">{{ 'CREATE_OFFER._currency' | translate }}</label>
                     <select id="paidCurrency" formControlName="currency"
@@ -620,6 +642,7 @@
                       </table>
                     </div>
                   }
+                  </fieldset>
                 </div>
               </form>
             } @else {
@@ -705,7 +728,13 @@
                               <tr class="border-t border-offerings-border">
                                 <td class="px-4 py-3 font-medium text-offerings-text">{{ plan.name }}</td>
                                 <td class="px-4 py-3 text-offerings-body">{{ plan.description }}</td>
-                                <td class="px-4 py-3 text-offerings-body">{{ plan.paymentOnline ? 'Yes' : ('CREATE_OFFER._pp_online_no' | translate) }}</td>
+                                <td class="px-4 py-3 text-offerings-body">
+                                  @if(hasFreePlanComponent(plan.priceComponents)){
+                                    {{ 'CREATE_OFFER._free_plan' | translate }}
+                                  } @else {
+                                    {{ plan.paymentOnline ? 'Yes' : ('CREATE_OFFER._pp_online_no' | translate) }}
+                                  }
+                                </td>
                                 <td class="px-4 py-3 text-right relative">
                                   <button data-cy="pricePlanActions" type="button" (click)="toggleActionMenu(i); $event.stopPropagation()"
                                     class="p-1 rounded hover:bg-offerings-neutral"
@@ -1185,11 +1214,14 @@
           <div class="grid grid-cols-1 gap-4" [ngClass]="showConfigValueField ? 'md:grid-cols-4' : 'md:grid-cols-2'">
             <div [ngClass]="showConfigValueField ? 'md:col-span-2' : ''">
               <label for="pcBasePrice" class="block text-sm font-semibold text-offerings-text mb-2">{{ 'CREATE_OFFER._pc_base_price' | translate }}<span class="text-status-danger-border ml-0.5">*</span></label>
-              <input data-cy="pcBasePrice" id="pcBasePrice" type="number" min="0" step="0.01" formControlName="basePrice"
+              <input data-cy="pcBasePrice" id="pcBasePrice" type="number" [min]="minPrice" step="0.01" formControlName="basePrice"
                 placeholder="{{ 'CREATE_OFFER._pc_base_price_placeholder' | translate }}"
                 class="bg-offerings-surface border text-offerings-text text-sm rounded-lg block w-full p-3 focus:ring-primary-100 focus:border-primary-100"
                 [class.border-offerings-border-strong]="!(priceComponentForm.get('basePrice')?.touched && priceComponentForm.get('basePrice')?.invalid)"
                 [class.border-status-danger-border]="priceComponentForm.get('basePrice')?.touched && priceComponentForm.get('basePrice')?.invalid"/>
+              @if(priceComponentForm.get('basePrice')?.touched && priceComponentForm.hasError('min', 'basePrice')){
+                <p role="alert" class="mt-1 text-sm text-status-danger-text">{{ 'CREATE_OFFER._pc_minimum_price' | translate:{ min: minPrice } }}</p>
+              }
             </div>
             <div>
               <label for="pcPriceType" class="block text-sm font-semibold text-offerings-text mb-2">{{ 'CREATE_OFFER._pc_price_type' | translate }}<span class="text-status-danger-border ml-0.5">*</span></label>
@@ -1438,9 +1470,12 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label for="tierPrice" class="block text-sm font-semibold text-offerings-text mb-2">{{ 'CREATE_OFFER._pc_col_price' | translate }}<span class="text-status-danger-border ml-0.5">*</span></label>
-                    <input data-cy="tierPrice" id="tierPrice" type="number" min="0" step="0.01" formControlName="price"
+                    <input data-cy="tierPrice" id="tierPrice" type="number" [min]="minPrice" step="0.01" formControlName="price"
                       placeholder="{{ 'CREATE_OFFER._pc_base_price_placeholder' | translate }}"
                       class="bg-offerings-surface border border-offerings-border-strong text-offerings-text text-sm rounded-lg block w-full p-3 focus:ring-primary-100 focus:border-primary-100"/>
+                    @if(tierForm.get('price')?.touched && tierForm.hasError('min', 'price')){
+                      <p role="alert" class="mt-1 text-sm text-status-danger-text">{{ 'CREATE_OFFER._pc_minimum_price' | translate:{ min: minPrice } }}</p>
+                    }
                   </div>
                   <div>
                     <label for="tierPriceType" class="block text-sm font-semibold text-offerings-text mb-2">{{ 'CREATE_OFFER._pc_price_type' | translate }}<span class="text-status-danger-border ml-0.5">*</span></label>
@@ -1664,7 +1699,7 @@
               </div>
             } @else {
               <select
-                [value]="ctrl.value.selectedValue || ''"
+                [value]="ctrl.value.selectedValue ?? ''"
                 (change)="onConfigProfileValueChange(i, $event)"
                 (blur)="ctrl.get('selectedValue')?.markAsTouched()"
                 class="block w-full p-3 bg-offerings-surface border rounded-lg text-sm text-offerings-text focus:ring-primary-100 focus:border-primary-100"

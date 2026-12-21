@@ -52,6 +52,7 @@ interface PricePlanCharacteristicSelection extends ForbiddenCharacteristic {
 
 const CONSTRAINT_PRICE_TYPE = 'constraint';
 const DISCOUNT_PRICE_TYPE = 'discount';
+const FREE_PLAN_COMPONENT_NAME = 'free plan component';
 
 interface TermsFileAttachment {
   name: string;
@@ -200,6 +201,7 @@ export class OfferComponent implements OnInit, OnDestroy {
   editingTierIndex: number | null = null;
   openPriceCompMenuIndex: number | null = null;
   priceComponentForm!: FormGroup;
+  readonly minPrice = 0.01;
   readonly priceTypeOptions: { id: string, labelKey: string }[] = [
     { id: 'one time', labelKey: 'CREATE_OFFER._pc_price_type_one_time' },
     { id: 'recurring', labelKey: 'CREATE_OFFER._pc_price_type_recurring' },
@@ -301,7 +303,7 @@ export class OfferComponent implements OnInit, OnDestroy {
     this.priceComponentForm = this.fb.group({
       name: new FormControl('', [Validators.required, Validators.maxLength(100)]),
       description: new FormControl('', [Validators.maxLength(200)]),
-      basePrice: new FormControl(null, [Validators.required, Validators.min(0)]),
+      basePrice: new FormControl(null, [Validators.required, Validators.min(this.minPrice)]),
       priceType: new FormControl('', [Validators.required]),
       configOption: new FormControl(''),
       configValue: new FormControl(''),
@@ -318,7 +320,7 @@ export class OfferComponent implements OnInit, OnDestroy {
     this.tierForm = this.fb.group({
       min: new FormControl(null, [Validators.required]),
       max: new FormControl(null, [Validators.required]),
-      price: new FormControl(null, [Validators.required, Validators.min(0)]),
+      price: new FormControl(null, [Validators.required, Validators.min(this.minPrice)]),
       priceType: new FormControl('', [Validators.required]),
       recurringPeriod: new FormControl('month'),
       usageSpecId: new FormControl(''),
@@ -1219,6 +1221,39 @@ export class OfferComponent implements OnInit, OnDestroy {
 
   paidPriceComponents: any[] = [];
 
+  hasFreePlanComponent(components: any[]): boolean {
+    const component = components?.[0];
+    if (components?.length !== 1 || component?.name !== FREE_PLAN_COMPONENT_NAME ||
+      component.priceType?.toLowerCase() !== 'one time' || component.currency !== 'EUR' ||
+      component.configOption || component.tiers?.length || component.discountValue != null) return false;
+
+    const value = component.price;
+    return value === 0 || (typeof value === 'string' && /^0+(\.0+)?$/.test(value.trim()));
+  }
+
+  get freePlanEnabled(): boolean {
+    return this.hasFreePlanComponent(this.paidPriceComponents);
+  }
+
+  toggleFreePlan(): void {
+    if (this.freePlanEnabled) {
+      this.paidPriceComponents = [];
+      return;
+    }
+    if (this.paidPriceComponents.length) return;
+
+    this.paidPricePlanForm.patchValue({ currency: 'EUR' });
+    const original = this.paidPricePlanForm.get('priceComponents')?.value;
+    this.paidPriceComponents = this.hasFreePlanComponent(original) ? original.slice() : [{
+      id: `temp-id:${uuidv4()}`,
+      name: FREE_PLAN_COMPONENT_NAME,
+      priceType: 'one time',
+      price: 0,
+      currency: 'EUR',
+      lifecycleStatus: 'Active'
+    }];
+  }
+
   private getPaidPlanSubType(plan: any): 'standard' | 'flex' {
     if (plan?.planSubType === 'standard' || plan?.planSubType === 'flex') {
       return plan.planSubType;
@@ -1688,6 +1723,7 @@ export class OfferComponent implements OnInit, OnDestroy {
   }
 
   openAddPriceComponentModal(): void {
+    if (this.freePlanEnabled) return;
     this.editingPriceComponentIndex = null;
     this.selectedUsageSpec = null;
     this.selectedTierUsageSpec = null;
@@ -1705,6 +1741,7 @@ export class OfferComponent implements OnInit, OnDestroy {
   }
 
   editPriceComponent(comp: any, index: number): void {
+    if (this.freePlanEnabled) return;
     this.editingPriceComponentIndex = index;
     this.selectedUsageSpec = this.usageSpecs.find(s => s.id === comp?.usageSpecId) || null;
     this.flexTiers = Array.isArray(comp?.tiers) ? [...comp.tiers] : [];
@@ -1899,11 +1936,11 @@ export class OfferComponent implements OnInit, OnDestroy {
     const value = this.priceComponentForm.get('configValue');
     const name = this.priceComponentForm.get('name');
     if (this.isFlexComponent && this.isRangeConfigOption) {
-      base?.setValidators([Validators.min(0)]);
+      base?.disable();
       type?.clearValidators();
       name?.clearValidators();
     } else {
-      base?.setValidators([Validators.required, Validators.min(0)]);
+      base?.enable();
       type?.setValidators([Validators.required]);
       name?.setValidators([Validators.required, Validators.maxLength(100)]);
     }
@@ -1912,7 +1949,6 @@ export class OfferComponent implements OnInit, OnDestroy {
     } else {
       value?.clearValidators();
     }
-    base?.updateValueAndValidity();
     type?.updateValueAndValidity();
     value?.updateValueAndValidity();
     name?.updateValueAndValidity();
@@ -2140,7 +2176,8 @@ export class OfferComponent implements OnInit, OnDestroy {
   }
 
   savePriceComponent(): void {
-    if (this.priceComponentForm.invalid) {
+    if (this.freePlanEnabled) return;
+    if (!this.canSavePriceComponent()) {
       this.priceComponentForm.markAllAsTouched();
       return;
     }
@@ -2192,6 +2229,7 @@ export class OfferComponent implements OnInit, OnDestroy {
   }
 
   removePriceComponent(index: number): void {
+    if (this.freePlanEnabled) return;
     this.paidPriceComponents = this.paidPriceComponents.filter((_, i) => i !== index);
     this.openPriceCompMenuIndex = null;
   }
@@ -2851,7 +2889,7 @@ export class OfferComponent implements OnInit, OnDestroy {
             id: [spec.id],
             name: [spec.name],
             selectedValue: [
-              spec.productSpecCharacteristicValue.find((v: { isDefault: boolean }) => v.isDefault)?.value || null,
+              spec.productSpecCharacteristicValue.find((v: { isDefault: boolean }) => v.isDefault)?.value ?? null,
               Validators.required
             ]
           })

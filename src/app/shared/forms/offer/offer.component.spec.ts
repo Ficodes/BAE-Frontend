@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, fakeAsync, flushMicrotasks, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { RouterTestingModule } from '@angular/router/testing';
@@ -505,6 +505,178 @@ describe('OfferComponent', () => {
     });
 
     expect(component.validateCurrentStep()).toBeTrue();
+  });
+
+  it('should lock the currency and price components only while Free Plan is on in Flex', () => {
+    spyOn(component, 'ngOnInit').and.resolveTo();
+    component.currentStep = 3;
+    component.selectPriceTier('online');
+    component.selectedNewPlanType = 'flex';
+    component.confirmSelectPlanType();
+    component.paidPricePlanForm.patchValue({ name: 'Starter', description: 'Basic access', currency: 'USD' });
+    fixture.detectChanges();
+
+    const toggle = fixture.nativeElement.querySelector('[data-cy="freePlanToggle"]');
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(fixture.nativeElement.querySelector('#paidCurrency').matches(':disabled')).toBeTrue();
+    expect(fixture.nativeElement.querySelector('[data-cy="addPriceComponent"]').matches(':disabled')).toBeTrue();
+    expect(component.paidPricePlanForm.value.currency).toBe('EUR');
+    expect(component.paidPriceComponents).toEqual([jasmine.objectContaining({
+      name: 'free plan component', priceType: 'one time', price: 0, currency: 'EUR'
+    })]);
+    expect(component.canSaveCurrentPricePlanForm()).toBeTrue();
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(component.paidPriceComponents).toEqual([]);
+    expect(fixture.nativeElement.querySelector('#paidCurrency').matches(':disabled')).toBeFalse();
+    expect(fixture.nativeElement.querySelector('[data-cy="addPriceComponent"]').matches(':disabled')).toBeFalse();
+    expect(component.canSaveCurrentPricePlanForm()).toBeFalse();
+  });
+
+  it('should keep Free Plan disabled until the seller removes every existing component', () => {
+    spyOn(component, 'ngOnInit').and.resolveTo();
+    component.currentStep = 3;
+    component.selectedNewPlanType = 'flex';
+    component.confirmSelectPlanType();
+    const existing = { id: 'setup', name: 'Setup', priceType: 'one time', price: 0, currency: 'EUR' };
+    component.paidPriceComponents = [existing, { id: 'monthly', priceType: 'recurring', price: 15 }];
+    fixture.detectChanges();
+    const toggle = fixture.nativeElement.querySelector('[data-cy="freePlanToggle"]');
+    expect(toggle.disabled).toBeTrue();
+    component.removePriceComponent(1);
+    fixture.detectChanges();
+    expect(toggle.disabled).toBeTrue();
+    component.toggleFreePlan();
+    expect(component.paidPriceComponents).toEqual([existing]);
+    component.removePriceComponent(0);
+    fixture.detectChanges();
+    expect(toggle.disabled).toBeFalse();
+  });
+
+  it('should require at least 0.01 for a Standard component even when it is the only one', () => {
+    spyOn(component, 'ngOnInit').and.resolveTo();
+    component.pricePlanFormType = 'standard';
+    component.openAddPriceComponentModal();
+    component.priceComponentForm.patchValue({ name: 'Setup', priceType: 'one time' });
+    fixture.detectChanges();
+
+    const price: HTMLInputElement = fixture.nativeElement.querySelector('[data-cy="pcBasePrice"]');
+    const save: HTMLButtonElement = fixture.nativeElement.querySelector('[data-cy="pcSave"]');
+    price.value = '0';
+    price.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(save.disabled).toBeTrue();
+    component.savePriceComponent();
+    expect(component.paidPriceComponents).toEqual([]);
+
+    price.value = '0.01';
+    price.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(save.disabled).toBeFalse();
+  });
+
+  it('should reject zero for every price type when editing a Flex component', () => {
+    component.pricePlanFormType = 'flex';
+    const setup = { id: 's', name: 'Setup', priceType: 'one time', price: 5 };
+    component.paidPriceComponents = [setup];
+    component.editPriceComponent(setup, 0);
+
+    for (const { id } of component.priceTypeOptions) {
+      component.priceComponentForm.patchValue({ priceType: id, basePrice: 0 });
+      expect(component.canSavePriceComponent()).toBeFalse();
+      component.priceComponentForm.patchValue({ basePrice: 0.01 });
+      expect(component.canSavePriceComponent()).toBeTrue();
+    }
+  });
+
+  it('should validate the Flex tier price independently of the hidden base price', () => {
+    component.pricePlanFormType = 'flex';
+    component.productOfferForm.patchValue({
+      prodSpec: { productSpecCharacteristic: [{
+        id: 'size', name: 'Size', productSpecCharacteristicValue: [{ valueFrom: 0, valueTo: 10 }]
+      }] }
+    });
+    component.openAddPriceComponentModal();
+    component.priceComponentForm.patchValue({ configOption: 'size', basePrice: 0 });
+    component.onConfigOptionChange();
+    component.addTier();
+    component.tierForm.patchValue({ priceType: 'one time', price: 0 });
+    expect(component.canSaveTier()).toBeFalse();
+    component.saveTier();
+    expect(component.flexTiers).toEqual([]);
+
+    component.tierForm.patchValue({ price: 0.01 });
+    component.saveTier();
+    expect(component.canSavePriceComponent()).toBeTrue();
+    component.priceComponentForm.patchValue({ configOption: '' });
+    component.onConfigOptionChange();
+    expect(component.priceComponentForm.get('basePrice')?.hasError('min')).toBeTrue();
+  });
+
+  it('should require a Standard profile and save it on the plan with one free component', fakeAsync(() => {
+    const api = (component as any).api;
+    const post = spyOn(api, 'postOfferingPrice').and.returnValues(
+      of({ id: 'zero', name: 'free plan component' }), of({ id: 'plan' })
+    );
+    const postOffer = spyOn(api, 'postProductOffering').and.returnValue(of({ id: 'offer' }));
+    spyOn(component, 'goBack');
+    component.autoCatalogue = { id: 'catalogue' };
+    component.productOfferForm.patchValue({
+      generalInfo: { name: 'Free offer' },
+      prodSpec: { id: 'spec', productSpecCharacteristic: [{
+        id: 'managed', name: 'Managed', productSpecCharacteristicValue: [{ value: true }, { value: false }]
+      }] }
+    });
+    component.selectedNewPlanType = 'standard';
+    component.confirmSelectPlanType();
+    component.paidPricePlanForm.patchValue({ name: 'Starter', description: 'Basic access' });
+    component.toggleFreePlan();
+    expect(component.canSaveCurrentPricePlanForm()).toBeFalse();
+    component.openConfigProfileModal();
+    component.saveConfigProfile();
+    component.saveCurrentPricePlanForm();
+
+    component.confirmLeave();
+    flushMicrotasks();
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post.calls.argsFor(0)[0]).toEqual(jasmine.objectContaining({
+      name: 'free plan component', isBundle: false, priceType: 'one time', price: { unit: 'EUR', value: 0 }
+    }));
+    expect(post.calls.argsFor(1)[0]).toEqual(jasmine.objectContaining({
+      isBundle: true,
+      bundledPopRelationship: [jasmine.objectContaining({ id: 'zero' })],
+      prodSpecCharValueUse: [jasmine.objectContaining({
+        id: 'managed', productSpecCharacteristicValue: [{ value: false, isDefault: true }]
+      })]
+    }));
+    expect(postOffer).toHaveBeenCalledWith(jasmine.objectContaining({
+      productOfferingPrice: [jasmine.objectContaining({ id: 'plan' })]
+    }), 'catalogue');
+  }));
+
+  it('should restore Free Plan on edit and reuse the saved component when switched off and on', async () => {
+    const getPrice = spyOn((component as any).api, 'getOfferingPrice');
+    getPrice.withArgs('plan').and.resolveTo({
+      id: 'plan', name: 'Starter', description: 'Basic access', isBundle: true,
+      bundledPopRelationship: [{ id: 'zero' }],
+      prodSpecCharValueUse: [{ id: 'size', name: 'Size', productSpecCharacteristicValue: [{ value: 0, isDefault: true }] }]
+    });
+    getPrice.withArgs('zero').and.resolveTo({
+      id: 'zero', name: 'free plan component', priceType: 'one time', price: { value: '0.00', unit: 'EUR' }
+    });
+    component.formType = 'update';
+    component.offer = { productOfferingPrice: [{ id: 'plan' }] };
+    await component.loadOfferData();
+    component.editPricePlan(component.currentTierPricePlans[0]);
+    expect(component.pricePlanFormType).toBe('standard');
+    expect(component.paidProductProfile.value[0].selectedValue).toBe(0);
+    expect(component.freePlanEnabled).toBeTrue();
+    component.toggleFreePlan();
+    component.toggleFreePlan();
+    expect(component.paidPriceComponents).toEqual([jasmine.objectContaining({ id: 'zero' })]);
   });
 
   it('should disable standard plans when the product specification has no configuration options', () => {
