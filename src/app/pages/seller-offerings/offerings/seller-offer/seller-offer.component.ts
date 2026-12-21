@@ -36,8 +36,8 @@ export class SellerOfferComponent implements OnInit, OnDestroy {
   loading_more: boolean = false;
   page_check:boolean = true;
   filter:any=undefined;
-  status:any[]=['Active'];
-  selectedTab: string = 'Draft';
+  status:any[]=['Launched'];
+  selectedTab: string = 'Published';
   readonly tabs: string[] = ['Draft', 'Published', 'Retired', 'Deleted'];
   tabStatusMap: { [k: string]: LifecycleStatus[] } = {
     Draft: ['Active'],

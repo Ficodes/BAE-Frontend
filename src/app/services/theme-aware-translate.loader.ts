@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { TranslateLoader } from '@ngx-translate/core';
 import { forkJoin, of } from 'rxjs';
-import { map, catchError } from 'rxjs/operators';
+import { map, catchError, filter, switchMap, take } from 'rxjs/operators';
 import { ThemeService } from './theme.service'; // Asegúrate que la ruta es correcta
 
 export class ThemeAwareTranslateLoader implements TranslateLoader {
@@ -12,8 +12,18 @@ export class ThemeAwareTranslateLoader implements TranslateLoader {
   ) {}
 
   public getTranslation(lang: string): any {
-    const currentThemeName = this.themeService.getCurrentThemeConfig()?.name;
-    const themeJsonPath = `assets/i18n/themes/${lang}-${currentThemeName}.json`;
+    // Wait until a theme is set. AppComponent calls translate.use() before the theme is
+    // initialized; loading then would skip the theme file, and that response could arrive
+    // after the reload made by initializeProviderTheme() and overwrite the theme texts.
+    return this.themeService.currentTheme$.pipe(
+      filter(theme => !!theme),
+      take(1),
+      switchMap(theme => this.loadTranslations(lang, theme!.name))
+    );
+  }
+
+  private loadTranslations(lang: string, themeName: string) {
+    const themeJsonPath = `assets/i18n/themes/${lang}-${themeName}.json`;
     const commonJsonPath = `assets/i18n/${lang}.json`;
 
     // forkJoin nos permite obtener ambas peticiones (base y tema)

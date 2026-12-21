@@ -6,7 +6,6 @@ import { Subject } from 'rxjs';
 
 import { SearchComponent } from './search.component';
 import { ApiServiceService } from 'src/app/services/product-service.service';
-import { PaginationService } from 'src/app/services/pagination.service';
 import { LocalStorageService } from '../../services/local-storage.service';
 import { EventMessageService } from '../../services/event-message.service';
 import { SearchStateService } from '../../services/search-state.service';
@@ -18,15 +17,11 @@ describe('SearchComponent', () => {
   let component: SearchComponent;
   let fixture: ComponentFixture<SearchComponent>;
   let apiSpy: jasmine.SpyObj<ApiServiceService>;
-  let paginationSpy: jasmine.SpyObj<PaginationService>;
   let localStorageSpy: jasmine.SpyObj<LocalStorageService>;
   let eventMessageSpy: jasmine.SpyObj<EventMessageService>;
   let priceSpy: jasmine.SpyObj<PriceServiceService>;
   let stateMock: {
-    products: any[];
-    nextProducts: any[];
-    page: number;
-    page_check: boolean;
+    pager: any;
     keywords: string | undefined;
     hasState: jasmine.Spy;
     save: jasmine.Spy;
@@ -40,8 +35,7 @@ describe('SearchComponent', () => {
   const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0));
 
   beforeEach(async () => {
-    apiSpy = jasmine.createSpyObj<ApiServiceService>('ApiServiceService', ['getProductsDetails']);
-    paginationSpy = jasmine.createSpyObj<PaginationService>('PaginationService', ['getItemsPaginated', 'getProducts']);
+    apiSpy = jasmine.createSpyObj<ApiServiceService>('ApiServiceService', ['getProductsDetails', 'getLaunchedProductsPage']);
     localStorageSpy = jasmine.createSpyObj<LocalStorageService>('LocalStorageService', [
       'getObject',
       'getItem',
@@ -69,22 +63,14 @@ describe('SearchComponent', () => {
     routeParamGetSpy = jasmine.createSpy('paramMap.get').and.returnValue(null);
 
     stateMock = {
-      products: [],
-      nextProducts: [],
-      page: 0,
-      page_check: true,
+      pager: null,
       keywords: undefined,
       hasState: jasmine.createSpy('hasState').and.returnValue(false),
       save: jasmine.createSpy('save'),
       clear: jasmine.createSpy('clear'),
     };
 
-    paginationSpy.getItemsPaginated.and.resolveTo({
-      items: [],
-      nextItems: [],
-      page: 0,
-      page_check: false,
-    });
+    apiSpy.getLaunchedProductsPage.and.resolveTo({ items: [] });
     apiSpy.getProductsDetails.and.callFake(async (items: any[]) => items as any);
     priceSpy.isCustomOffering.and.resolveTo(false);
     localStorageSpy.getObject.and.callFake((key: string) => {
@@ -102,7 +88,6 @@ describe('SearchComponent', () => {
       imports: [TranslateModule.forRoot()],
       providers: [
         { provide: ApiServiceService, useValue: apiSpy },
-        { provide: PaginationService, useValue: paginationSpy },
         { provide: LocalStorageService, useValue: localStorageSpy },
         { provide: EventMessageService, useValue: eventMessageSpy },
         { provide: SearchStateService, useValue: stateMock },
@@ -162,23 +147,25 @@ describe('SearchComponent', () => {
     messages$.next({ type: 'FiltersCommitted' });
     await flushPromises();
 
-    expect(paginationSpy.getItemsPaginated).toHaveBeenCalledWith(
-      0,
-      component.PRODUCT_LIMIT,
-      false,
-      [],
-      [],
-      { keywords: 'cloud', filters },
-      jasmine.any(Function),
-    );
+    expect(apiSpy.getLaunchedProductsPage).toHaveBeenCalledWith({
+      offset: 0,
+      limit: component.PAGE_SIZE,
+      keywords: 'cloud',
+      categories: filters as any,
+    });
     expect(localStorageSpy.removeCategoryFilter).not.toHaveBeenCalled();
   });
 
   it('ngOnInit should restore state and skip loading when cached state exists', async () => {
-    stateMock.products = [{ id: 'p1' }];
-    stateMock.nextProducts = [{ id: 'p2' }];
-    stateMock.page = 20;
-    stateMock.page_check = false;
+    stateMock.pager = {
+      mode: 'numbered',
+      items: [{ id: 'p1' }],
+      total: 30,
+      pageIndex: 1,
+      nextOffset: 0,
+      cursor: null,
+      hasMore: false,
+    };
     stateMock.keywords = 'edge';
     stateMock.hasState.and.returnValue(true);
     routeParamGetSpy.and.callFake((key: string) => (key === 'keywords' ? 'from-route' : null));
@@ -186,34 +173,31 @@ describe('SearchComponent', () => {
     await component.ngOnInit();
 
     expect(component.products).toEqual([{ id: 'p1' }] as any);
-    expect(component.nextProducts).toEqual([{ id: 'p2' }] as any);
-    expect(component.page).toBe(20);
-    expect(component.page_check).toBeFalse();
+    expect(component.pager.mode()).toBe('numbered');
+    expect(component.pager.pageIndex()).toBe(1);
     expect(component.keywords).toBe('edge');
     expect(component.searchField.value).toBe('edge');
-    expect(paginationSpy.getItemsPaginated).not.toHaveBeenCalled();
+    // Only the next page is prefetched; the visible one comes from the saved state.
+    expect(apiSpy.getLaunchedProductsPage).toHaveBeenCalledTimes(1);
+    expect(apiSpy.getLaunchedProductsPage.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
+      offset: component.PAGE_SIZE * 2,
+      keywords: 'edge',
+    }));
   });
 
   it('ngOnInit should load products when there is no cached state', async () => {
     stateMock.hasState.and.returnValue(false);
     routeParamGetSpy.and.callFake((key: string) => (key === 'keywords' ? 'cloud' : null));
-    paginationSpy.getItemsPaginated.and.resolveTo({
-      items: [{ id: 'p1' }],
-      nextItems: [{ id: 'p2' }],
-      page: 10,
-      page_check: true,
-    });
+    apiSpy.getLaunchedProductsPage.and.resolveTo({ items: [{ id: 'p1' }], total: 1 });
 
     await component.ngOnInit();
     await flushPromises();
 
     expect(component.keywords).toBe('cloud');
     expect(component.searchField.value).toBe('cloud');
-    expect(paginationSpy.getItemsPaginated).toHaveBeenCalled();
+    expect(apiSpy.getLaunchedProductsPage).toHaveBeenCalled();
     expect(component.products).toEqual([{ id: 'p1' }] as any);
-    expect(component.nextProducts).toEqual([{ id: 'p2' }] as any);
-    expect(component.page).toBe(10);
-    expect(component.page_check).toBeTrue();
+    expect(component.pager.mode()).toBe('numbered');
     expect(stateMock.save).toHaveBeenCalled();
   });
 
@@ -227,57 +211,52 @@ describe('SearchComponent', () => {
     expect((component as any).navigatingToDetail).toBeFalse();
   });
 
-  it('getProducts should request paginated data and persist state', async () => {
-    component.page = 30;
-    component.products = [{ id: 'old' }] as any;
-    component.nextProducts = [{ id: 'next-old' }] as any;
+  it('getProducts should request the first page, enrich it and persist state', async () => {
     component.keywords = 'gpu';
     localStorageSpy.getObject.and.callFake((key: string) => {
       if (key === 'selected_categories') return [{ id: 'cat-1' }];
       return {};
     });
-    paginationSpy.getItemsPaginated.and.resolveTo({
-      items: [{ id: 'p1' }],
-      nextItems: [{ id: 'p2' }],
-      page: 40,
-      page_check: true,
-    });
+    apiSpy.getLaunchedProductsPage.and.resolveTo({ items: [{ id: 'p1' }], total: 20 });
 
-    await component.getProducts(false);
+    await component.getProducts();
     await flushPromises();
 
     expect(stateMock.clear).toHaveBeenCalled();
-    expect(paginationSpy.getItemsPaginated).toHaveBeenCalledWith(
-      30,
-      component.PRODUCT_LIMIT,
-      false,
-      [{ id: 'old' }],
-      [{ id: 'next-old' }],
-      { keywords: 'gpu', filters: [{ id: 'cat-1' }] },
-      jasmine.any(Function),
-    );
-    expect(apiSpy.getProductsDetails).toHaveBeenCalledTimes(2);
+    expect(apiSpy.getLaunchedProductsPage.calls.argsFor(0)[0]).toEqual({
+      offset: 0,
+      limit: component.PAGE_SIZE,
+      keywords: 'gpu',
+      categories: [{ id: 'cat-1' }] as any,
+    });
+    expect(apiSpy.getProductsDetails.calls.argsFor(0)[0]).toEqual([{ id: 'p1' }] as any);
     expect(component.products).toEqual([{ id: 'p1' }] as any);
-    expect(component.nextProducts).toEqual([{ id: 'p2' }] as any);
-    expect(component.page).toBe(40);
-    expect(component.page_check).toBeTrue();
     expect(component.loading).toBeFalse();
-    expect(component.loading_more).toBeFalse();
+    expect(component.resultCount).toBe(20);
     expect(stateMock.save).toHaveBeenCalledWith({
-      products: [{ id: 'p1' }],
-      nextProducts: [{ id: 'p2' }],
-      page: 40,
-      page_check: true,
+      pager: jasmine.objectContaining({ mode: 'numbered', items: [{ id: 'p1' }], total: 20, pageIndex: 0 }),
       keywords: 'gpu',
     });
   });
 
-  it('next should delegate to getProducts with next=true', async () => {
-    const getProductsSpy = spyOn(component, 'getProducts').and.resolveTo();
+  it('getProducts should send no categories when nothing is stored (Show all)', async () => {
+    // LocalStorageService.getObject returns {} for a missing key.
+    localStorageSpy.getObject.and.returnValue({});
+    apiSpy.getLaunchedProductsPage.and.resolveTo({ items: [{ id: 'p1' }], total: 1 });
 
-    await component.next();
+    await component.getProducts();
 
-    expect(getProductsSpy).toHaveBeenCalledWith(true);
+    expect(apiSpy.getLaunchedProductsPage.calls.argsFor(0)[0].categories).toEqual([]);
+    expect(component.products).toEqual([{ id: 'p1' }] as any);
+  });
+
+  it('getProducts should fall back to load more without X-Total-Count', async () => {
+    apiSpy.getLaunchedProductsPage.and.resolveTo({ items: [{ id: 'p1' }] });
+
+    await component.getProducts();
+
+    expect(component.pager.mode()).toBe('loadMore');
+    expect(component.resultCount).toBe(1);
   });
 
   it('filterSearch should use search text when provided', async () => {
@@ -291,7 +270,7 @@ describe('SearchComponent', () => {
     expect(event.preventDefault).toHaveBeenCalled();
     expect(component.keywords).toBe('kubernetes');
     expect(updateSpy).toHaveBeenCalledWith('kubernetes');
-    expect(getProductsSpy).toHaveBeenCalledWith(false);
+    expect(getProductsSpy).toHaveBeenCalledWith();
   });
 
   it('filterSearch should clear keywords when search field is empty', async () => {
@@ -304,7 +283,7 @@ describe('SearchComponent', () => {
 
     expect(component.keywords).toBeUndefined();
     expect(updateSpy).toHaveBeenCalledWith(undefined as any);
-    expect(getProductsSpy).toHaveBeenCalledWith(false);
+    expect(getProductsSpy).toHaveBeenCalledWith();
   });
 
   it('onUnifiedSearch should treat whitespace-only search as empty', async () => {
@@ -318,7 +297,7 @@ describe('SearchComponent', () => {
     expect(event.preventDefault).toHaveBeenCalled();
     expect(component.keywords).toBeUndefined();
     expect(updateSpy).toHaveBeenCalledWith(undefined as any);
-    expect(getProductsSpy).toHaveBeenCalledWith(false);
+    expect(getProductsSpy).toHaveBeenCalledWith();
   });
 
   it('onUnifiedSearch should submit trimmed keywords through normal search', async () => {
@@ -332,7 +311,7 @@ describe('SearchComponent', () => {
     expect(event.preventDefault).toHaveBeenCalled();
     expect(component.keywords).toBe('cloud');
     expect(updateSpy).toHaveBeenCalledWith('cloud');
-    expect(getProductsSpy).toHaveBeenCalledWith(false);
+    expect(getProductsSpy).toHaveBeenCalledWith();
   });
 
   it('updateQueryParams should navigate with and without keywords', () => {

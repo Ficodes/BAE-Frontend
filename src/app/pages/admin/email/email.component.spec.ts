@@ -25,7 +25,8 @@ describe('EmailComponent', () => {
       general: 'general@example.org',
       technical: 'technical@example.org',
       onboarding: 'onboarding@example.org',
-      legal: 'legal@example.org'
+      legal: 'legal@example.org',
+      compliance: 'compliance@example.org'
     }
   };
 
@@ -60,6 +61,7 @@ describe('EmailComponent', () => {
     expect(component.emailForm.value.contactUsTechnicalEmail).toBe('technical@example.org');
     expect(component.emailForm.value.contactUsOnboardingEmail).toBe('onboarding@example.org');
     expect(component.emailForm.value.contactUsLegalEmail).toBe('legal@example.org');
+    expect(component.emailForm.value.contactUsComplianceEmail).toBe('compliance@example.org');
   });
 
   it('should leave contact-us destinations empty when loading legacy config', () => {
@@ -75,6 +77,7 @@ describe('EmailComponent', () => {
     expect(component.emailForm.value.contactUsTechnicalEmail).toBe('');
     expect(component.emailForm.value.contactUsOnboardingEmail).toBe('');
     expect(component.emailForm.value.contactUsLegalEmail).toBe('');
+    expect(component.emailForm.value.contactUsComplianceEmail).toBe('');
   });
 
   it('should post source email and contact-us destinations as separate config fields', () => {
@@ -87,7 +90,8 @@ describe('EmailComponent', () => {
       contactUsGeneralEmail: 'general@example.org',
       contactUsTechnicalEmail: 'technical@example.org',
       contactUsOnboardingEmail: 'onboarding@example.org',
-      contactUsLegalEmail: 'legal@example.org'
+      contactUsLegalEmail: 'legal@example.org',
+      contactUsComplianceEmail: 'compliance@example.org'
     });
 
     component.addConfig();
@@ -104,7 +108,8 @@ describe('EmailComponent', () => {
         general: 'general@example.org',
         technical: 'technical@example.org',
         onboarding: 'onboarding@example.org',
-        legal: 'legal@example.org'
+        legal: 'legal@example.org',
+      compliance: 'compliance@example.org'
       }
     });
     req.flush({});
@@ -118,6 +123,7 @@ describe('EmailComponent', () => {
     expect(component.emailForm.value.contactUsTechnicalEmail).toBe('technical@example.org');
     expect(component.emailForm.value.contactUsOnboardingEmail).toBe('onboarding@example.org');
     expect(component.emailForm.value.contactUsLegalEmail).toBe('legal@example.org');
+    expect(component.emailForm.value.contactUsComplianceEmail).toBe('compliance@example.org');
     expect(component.showSuccess).toBeTrue();
     expect(component.successMessage).toBe('ADMIN._emailConfigUpdated');
   });
@@ -132,7 +138,8 @@ describe('EmailComponent', () => {
       contactUsGeneralEmail: 'general@example.org',
       contactUsTechnicalEmail: 'technical@example.org',
       contactUsOnboardingEmail: 'onboarding@example.org',
-      contactUsLegalEmail: 'legal@example.org'
+      contactUsLegalEmail: 'legal@example.org',
+      contactUsComplianceEmail: 'compliance@example.org'
     });
 
     component.addConfig();

@@ -20,6 +20,8 @@ export interface CataloguesDirectoryPage {
   items: CataloguesDirectoryCard[];
   continuationToken: string | null;
   hasMore: boolean;
+  /** X-Total-Count, when the API sends it. */
+  total?: number;
 }
 
 export interface CataloguesDirectorySource {

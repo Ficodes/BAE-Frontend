@@ -121,8 +121,18 @@ describe('ProviderService', () => {
 
     await expectAsync(resultPromise).toBeResolvedTo({
       items: [{ id: 'provider-1', tradingName: 'Provider One' }],
-      filteredPaginationToken: 'provider-token-1'
+      filteredPaginationToken: 'provider-token-1',
+      total: undefined
     });
+  });
+
+  it('exposes X-Total-Count from provider directory pages', async () => {
+    const resultPromise = service.getProviderDirectoryPage({ offset: 0, limit: 12 });
+
+    httpMock.expectOne(`${environment.BASE_URL}/party/organization?offset=0&limit=12`)
+      .flush([{ id: 'provider-1' }], { headers: { 'X-Total-Count': '40' } });
+
+    expect((await resultPromise).total).toBe(40);
   });
 
   it('sends the provider directory continuation token header', async () => {
@@ -141,7 +151,8 @@ describe('ProviderService', () => {
 
     await expectAsync(resultPromise).toBeResolvedTo({
       items: [{ id: 'provider-2', tradingName: 'Provider Two' }],
-      filteredPaginationToken: null
+      filteredPaginationToken: null,
+      total: undefined
     });
   });
 });

@@ -34,8 +34,8 @@ export class SellerCatalogsComponent implements OnInit, OnDestroy {
   page_check:boolean = true;
   filter:any=undefined;
   partyId:any;
-  status:any[]=['Active'];
-  selectedTab: string = 'Draft';
+  status:any[]=['Launched'];
+  selectedTab: string = 'Published';
   readonly tabs: string[] = ['Draft', 'Published', 'Retired', 'Deleted'];
   tabStatusMap: { [k: string]: LifecycleStatus[] } = {
     Draft: ['Active'],

@@ -114,37 +114,6 @@ export class PaginationService {
     }
   }
 
-  async getProducts(page: number, keywords: any, filters?: Category[], sort?: any): Promise<ProductOffering[]> {
-    try {
-      console.log('-------------------------- getProducts ----------------------------');
-      // Get data from API
-      const productOfferings: ProductOffering[] = filters && filters.length > 0
-        ? await this.api.getProductsByCategory(filters, page, keywords, sort)
-        : await this.api.getProducts(page, keywords, sort);
-        return productOfferings
-
-    } catch (error) {
-      console.error('Error fetching products:', error);
-      return [];
-    }
-  }
-
-  async getProductsByCatalog(page: number, keywords: any, filters?: Category[], id?: any): Promise<ProductOffering[]> {
-    try {
-      console.log('-------------------------- getProductsByCatalog ----------------------------');
-      console.log(page)
-      // Get data from API
-      const productOfferings: ProductOffering[] = filters && filters.length > 0
-        ? await this.api.getProductsByCategoryAndCatalog(filters, id, page, keywords)
-        : await this.api.getProductsByCatalog(id, page, keywords);
-        return productOfferings
-
-    } catch (error) {
-      console.error('Error fetching products:', error);
-      return []; // Returns [] if error
-    }
-  }
-
   async getOrders(page: number, filters: Category[], partyId: any, orders: any[], role: any, actionFilters: string[] = []): Promise<any[]> {
     try {
       // Get Orders

@@ -36,6 +36,10 @@
   </div>
 
   @if (extBillingEnabledControl) {
+    <div>
+      <h3 class="text-sm font-semibold text-offerings-text">{{ 'CREATE_OFFER._billing_engine_title' | translate }}</h3>
+      <p class="dome-body-small mt-1">{{ 'CREATE_OFFER._billing_engine_desc' | translate }}</p>
+    </div>
     <div class="flex items-center gap-3">
       <input data-cy="extBillingToggle" id="extBilling" type="checkbox" [formControl]="extBillingEnabledControl"
         class="w-4 h-4 text-primary-100 bg-offerings-surface border-offerings-border-strong rounded focus:ring-primary-100"/>
