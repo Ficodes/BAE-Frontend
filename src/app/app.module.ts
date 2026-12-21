@@ -47,7 +47,6 @@ import { ProductInvDetailComponent } from './pages/product-inventory/inventory-i
 import { InventoryResourcesComponent } from './pages/product-inventory/inventory-resources/inventory-resources.component';
 import { InventoryServicesComponent } from './pages/product-inventory/inventory-services/inventory-services.component';
 import { ProductInventoryComponent } from "./pages/product-inventory/product-inventory.component";
-import { SearchCatalogComponent } from "./pages/search-catalog/search-catalog.component";
 import { SearchComponent } from "./pages/search/search.component";
 import { CreateCatalogComponent } from './pages/seller-offerings/offerings/seller-catalogs/create-catalog/create-catalog.component';
 import { SellerCatalogsComponent } from './pages/seller-offerings/offerings/seller-catalogs/seller-catalogs.component';
@@ -120,7 +119,6 @@ import { ConfirmDialogComponent } from './shared/confirm-dialog/confirm-dialog.c
     BillingAddressComponent,
     CheckoutComponent,
     ProductDetailsComponent,
-    SearchCatalogComponent,
     CatalogsComponent,
     ShoppingCartComponent,
     ProductInventoryComponent,
