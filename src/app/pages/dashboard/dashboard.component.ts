@@ -3,7 +3,7 @@ import { ChangeDetectorRef, Component, OnDestroy, OnInit, SecurityContext } from
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { DomSanitizer } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { initFlowbite } from 'flowbite';
 import moment from 'moment';
 import { map, Subject, takeUntil } from 'rxjs';
@@ -13,6 +13,7 @@ import { FeaturedComponent } from 'src/app/offerings/featured/featured.component
 import { EventMessageService } from 'src/app/services/event-message.service';
 import { LocalStorageService } from 'src/app/services/local-storage.service';
 import { LoginServiceService } from 'src/app/services/login-service.service';
+import { NotificationService } from 'src/app/services/notification.service';
 import { ApiServiceService } from 'src/app/services/product-service.service';
 import { StatsServiceService } from 'src/app/services/stats-service.service';
 import { ThemeService } from 'src/app/services/theme.service';
@@ -78,6 +79,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
     private router: Router,
     private statsService: StatsServiceService,
     private themeService: ThemeService,
+    private notificationService: NotificationService,
+    private translate: TranslateService,
   ) { }
 
   ngOnInit() {
@@ -86,7 +89,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     });
 
     this.getFirstThreeRandomProductOfferings();
-    this.checkRouteForToken();
+    this.handleLoginCallback();
     this.getStats();
   }
 
@@ -119,9 +122,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
     });
   }
 
-  private checkRouteForToken() {
-    if (this.route.snapshot.queryParamMap.get('token') != null) {
-      this.loginService.getLogin(this.route.snapshot.queryParamMap.get('token')).then((data) => {
+  private handleLoginCallback() {
+    const params = this.route.snapshot.queryParamMap;
+    const token = params.get('token');
+    const loginError = params.get('loginError');
+    if (token != null) {
+      this.loginService.getLogin(token).then((data) => {
         const info = {
           id: data.id,
           user: data.username,
@@ -144,6 +150,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
         initFlowbite();
       });
       this.router.navigate(['/dashboard']);
+    } else if (loginError === 'timeout' || loginError === 'failed') {
+      const key = loginError === 'timeout' ? 'DASHBOARD._login_timeout' : 'DASHBOARD._login_failed';
+      this.router.navigate(['/dashboard'], { replaceUrl: true }).then(() => {
+        this.translate.get(key).pipe(takeUntil(this.unSub)).subscribe(message => {
+          this.notificationService.showError(message, 'below-header');
+        });
+      });
     } else {
       const aux = this.localStorage.getObject('login_items') as LoginInfo;
       if (JSON.stringify(aux) != '{}') {
