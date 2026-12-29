@@ -18,6 +18,7 @@ import { ProductSpecServiceService } from "../../../services/product-spec-servic
 import { UsageServiceService } from "../../../services/usage-service.service";
 import { ThemeService } from "../../../services/theme.service";
 import { AttachmentServiceService } from "../../../services/attachment-service.service";
+import { WizardLeaveConfirmation } from 'src/app/shared/forms/wizard-leave-confirmation';
 import { EdcContractDefinitionComponent } from "./edc-contract-definition/edc-contract-definition.component";
 import { MarkdownTextareaComponent } from "../markdown-textarea/markdown-textarea.component";
 import { RelatedPartyIdComponent } from "./related-party-id/related-party-id.component";
@@ -93,7 +94,7 @@ const NON_PRICE_CONFIG_VALUE_TYPES: string[] = [
   templateUrl: './offer.component.html',
   styleUrl: './offer.component.css'
 })
-export class OfferComponent implements OnInit, OnDestroy {
+export class OfferComponent extends WizardLeaveConfirmation implements OnInit, OnDestroy {
   private static readonly TERMS_FILE_TERM_NAME = 'terms-file';
 
   @Input() formType: OfferFormType = 'create';
@@ -128,12 +129,10 @@ export class OfferComponent implements OnInit, OnDestroy {
   pricePlans: any = [];
   errorMessage: any = '';
   showError: boolean = false;
-  loading: boolean = false;
   bundleChecked: boolean = false;
   offersBundle: any[] = [];
   loadingData: boolean = false;
 
-  showLeaveModal: boolean = false;
   showProdSpecChangeModal: boolean = false;
   pendingProdSpecId: string | null = null;
 
@@ -257,7 +256,7 @@ export class OfferComponent implements OnInit, OnDestroy {
     private translate: TranslateService,
     private themeService: ThemeService,
     private attachmentService: AttachmentServiceService) {
-
+    super();
     this.productOfferForm = this.fb.group({
       generalInfo: this.fb.group({
         name: new FormControl('', [Validators.required, Validators.maxLength(100)]),
@@ -605,15 +604,6 @@ export class OfferComponent implements OnInit, OnDestroy {
     return (this.savedOffer || this.offer)?.lifecycleStatus === 'Launched' && this.isPersisted;
   }
 
-  onBackClick(): void {
-    if (this.loading) return;
-    if (this.hasUnsavedChanges()) {
-      this.showLeaveModal = true;
-    } else {
-      this.goBack();
-    }
-  }
-
   hasAnyDraftData(): boolean {
     const gi = this.productOfferForm.get('generalInfo')?.value;
     const cats = this.productOfferForm.get('category')?.value;
@@ -634,15 +624,6 @@ export class OfferComponent implements OnInit, OnDestroy {
     return this.tcAttachments.some(attachment => !attachment.url)
       || this.hasUnsavedPricePlans()
       || this.serializePatchBody() !== this.lastSavedBody;
-  }
-
-  cancelLeave(): void {
-    this.showLeaveModal = false;
-  }
-
-  discardLeave(): void {
-    this.showLeaveModal = false;
-    this.goBack();
   }
 
   canSaveDraftOffer(): boolean {
@@ -2603,6 +2584,7 @@ export class OfferComponent implements OnInit, OnDestroy {
 
   private closeEditor(messageKey: string): void {
     this.loading = false;
+    if (this.completeRouteLeave()) return;
     this.eventMessage.emitSpecCreated(this.translate.instant(messageKey));
     this.goBack();
   }
@@ -3563,6 +3545,7 @@ export class OfferComponent implements OnInit, OnDestroy {
       try {
         termsFileTerms = await this.buildTermsFileTerms();
       } catch (error: any) {
+        this.cancelLeave();
         this.handleTermsFileUploadError(error);
         return;
       }
@@ -3580,6 +3563,7 @@ export class OfferComponent implements OnInit, OnDestroy {
         }
       }
     } catch (error: any) {
+      this.cancelLeave();
       console.error('There was an error while saving the offer!', error);
       this.loading = false;
       this.showErrorMessage(error?.error

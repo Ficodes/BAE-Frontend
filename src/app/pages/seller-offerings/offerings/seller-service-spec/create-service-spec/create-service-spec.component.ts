@@ -14,6 +14,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { TranslateService } from '@ngx-translate/core';
 import { formatApiErrorMessage } from 'src/app/shared/error-message/api-error-message';
 import { AttachmentServiceService } from 'src/app/services/attachment-service.service';
+import { WizardLeaveConfirmation } from 'src/app/shared/forms/wizard-leave-confirmation';
 
 import { components } from "src/app/models/service-catalog";
 import { environment } from 'src/environments/environment';
@@ -26,7 +27,7 @@ type ProductSpecificationCharacteristic = components["schemas"]["CharacteristicS
   templateUrl: './create-service-spec.component.html',
   styleUrl: './create-service-spec.component.css'
 })
-export class CreateServiceSpecComponent implements OnInit, OnDestroy, DoCheck {
+export class CreateServiceSpecComponent extends WizardLeaveConfirmation implements OnInit, OnDestroy, DoCheck {
 
   @Input() serv: any = null;
   isEditMode: boolean = false;
@@ -117,10 +118,8 @@ export class CreateServiceSpecComponent implements OnInit, OnDestroy, DoCheck {
 
   errorMessage: any = '';
   showError: boolean = false;
-  loading: boolean = false;
   editingCharIdx: number | null = null;
   openCharMenuIdx: number | null = null;
-  showLeaveModal: boolean = false;
   showSuccessModal: boolean = false;
   createdServiceId: string | null = null;
   /** Server version of the spec after the last save in this session. */
@@ -147,6 +146,7 @@ export class CreateServiceSpecComponent implements OnInit, OnDestroy, DoCheck {
     private translate: TranslateService,
     private attachmentService: AttachmentServiceService,
   ) {
+    super();
     this.eventMessage.messages$
       .pipe(takeUntil(this.destroy$))
       .subscribe(ev => {
@@ -363,15 +363,6 @@ export class CreateServiceSpecComponent implements OnInit, OnDestroy, DoCheck {
     this.eventMessage.emitSellerServiceSpec(true);
   }
 
-  onBackClick(): void {
-    if (this.loading) return;
-    if (this.hasUnsavedChanges()) {
-      this.showLeaveModal = true;
-    } else {
-      this.goBack();
-    }
-  }
-
   hasAnyDraftData(): boolean {
     return !!(
       this.generalForm.value.name ||
@@ -398,15 +389,6 @@ export class CreateServiceSpecComponent implements OnInit, OnDestroy, DoCheck {
   hasUnsavedChanges(): boolean {
     if (!this.isPersisted) return this.hasAnyDraftData();
     return !!this.pendingAssetFile || this.serializeSaveBody() !== this.lastSavedBody;
-  }
-
-  cancelLeave(): void {
-    this.showLeaveModal = false;
-  }
-
-  discardLeave(): void {
-    this.showLeaveModal = false;
-    this.goBack();
   }
 
   canSaveDraftServiceSpec(): boolean {
@@ -502,6 +484,7 @@ export class CreateServiceSpecComponent implements OnInit, OnDestroy, DoCheck {
   private closeEditor(messageKey: string): void {
     this.loading = false;
     this.showSuccessModal = false;
+    if (this.completeRouteLeave()) return;
     this.eventMessage.emitSpecCreated(this.translate.instant(messageKey));
     this.eventMessage.emitSellerServiceSpec(true);
   }
@@ -856,6 +839,7 @@ export class CreateServiceSpecComponent implements OnInit, OnDestroy, DoCheck {
         onSaved();
       },
       error: error => {
+        this.cancelLeave();
         const fallback = this.uploadingAsset
           ? (error?.status === 413 ? 'CREATE_SERV_SPEC._asset_file_size_error' : 'CREATE_SERV_SPEC._asset_upload_error')
           : (isNew ? 'CREATE_SERV_SPEC._create_error' : 'CREATE_SERV_SPEC._update_error');
