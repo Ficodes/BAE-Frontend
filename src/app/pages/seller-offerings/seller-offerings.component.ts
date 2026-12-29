@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef, OnDestroy } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, OnDestroy, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormControl } from '@angular/forms';
 import {components} from "src/app/models/product-catalog";
@@ -9,7 +9,7 @@ import {LocalStorageService} from "src/app/services/local-storage.service";
 import { LoginInfo } from 'src/app/models/interfaces';
 import { initFlowbite } from 'flowbite';
 import {EventMessageService} from "../../services/event-message.service";
-import { firstValueFrom, Subject } from 'rxjs';
+import { firstValueFrom, Observable, Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { QuoteService } from 'src/app/features/quotes/services/quote.service';
 import { ThemeService } from 'src/app/services/theme.service';
@@ -17,6 +17,8 @@ import { WorkspaceHelpConfig } from 'src/app/themes';
 import { countStatuses, ProviderStats } from 'src/app/models/provider-stats.model';
 import { StatsServiceService } from 'src/app/services/stats-service.service';
 import { TranslateService } from '@ngx-translate/core';
+import { WizardLeaveConfirmation } from 'src/app/shared/forms/wizard-leave-confirmation';
+import { CreateOfferComponent } from './offerings/seller-offer/create-offer/create-offer.component';
 
 type SellerWorkspaceSection = 'catalogs' | 'offers' | 'productspec' | 'servicespec' | 'resourcespec' | 'usagespec';
 type SellerWorkspaceView =
@@ -41,6 +43,9 @@ type SellerWorkspaceView =
   styleUrl: './seller-offerings.component.css'
 })
 export class SellerOfferingsComponent implements OnInit, OnDestroy {
+
+  @ViewChild('specWizard') private specWizard?: WizardLeaveConfirmation;
+  @ViewChild(CreateOfferComponent) private createOffer?: CreateOfferComponent;
 
   catalogManagementEnabled: boolean = environment.CATALOG_MANAGEMENT_ENABLED;
   activeView: SellerWorkspaceView = this.catalogManagementEnabled ? 'catalogs' : 'offers';
@@ -200,6 +205,13 @@ export class SellerOfferingsComponent implements OnInit, OnDestroy {
         setTimeout(() => { this.toastMessage = null; this.cdr.detectChanges(); }, 4000);
       }
     })
+  }
+
+  canDeactivate(): boolean | Observable<boolean> {
+    // History leaves the workspace directly. Local buttons and session redirects have their own flows.
+    if (this.router.getCurrentNavigation()?.trigger !== 'popstate') return true;
+    const wizard = this.specWizard ?? this.createOffer?.offerForm;
+    return wizard?.canDeactivate() ?? true;
   }
 
   dismissToast(){

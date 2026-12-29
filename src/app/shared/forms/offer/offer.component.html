@@ -836,7 +836,8 @@
 </div>
 
 @if(showLeaveModal){
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-offerings-overlay bg-opacity-40 p-4" (click)="cancelLeave()">
+  <div role="dialog" aria-modal="true" aria-labelledby="wizard-leave-title"
+    class="fixed inset-0 z-[60] flex items-center justify-center bg-offerings-overlay bg-opacity-40 p-4" (click)="cancelLeave()">
     <div class="bg-offerings-surface rounded-2xl shadow-xl p-8 w-full max-w-lg" (click)="$event.stopPropagation()">
       <div class="flex justify-end">
         <button type="button" (click)="cancelLeave()" class="text-offerings-muted-text hover:text-offerings-body">
@@ -851,7 +852,7 @@
             <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
           </svg>
         </div>
-        <h3 class="text-xl font-extrabold text-offerings-text mb-3">{{ 'CREATE_OFFER._leave_title' | translate }}</h3>
+        <h3 id="wizard-leave-title" class="text-xl font-extrabold text-offerings-text mb-3">{{ 'CREATE_OFFER._leave_title' | translate }}</h3>
         <p class="text-sm text-offerings-body mb-6">{{ 'CREATE_OFFER._leave_text' | translate }}</p>
         @if(!canSaveDraftOffer()){
           <p class="text-xs text-status-warning-text bg-status-warning-bg border border-status-warning-bg rounded-lg px-3 py-2 mb-4 w-full">

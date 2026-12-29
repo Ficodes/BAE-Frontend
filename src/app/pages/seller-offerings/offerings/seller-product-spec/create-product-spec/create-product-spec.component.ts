@@ -6,6 +6,7 @@ import { ProductSpecServiceService } from 'src/app/services/product-spec-service
 import { ResourceSpecServiceService } from 'src/app/services/resource-spec-service.service';
 import { ServiceSpecServiceService } from 'src/app/services/service-spec-service.service';
 import { AttachmentServiceService } from 'src/app/services/attachment-service.service';
+import { WizardLeaveConfirmation } from 'src/app/shared/forms/wizard-leave-confirmation';
 import { LoginInfo } from 'src/app/models/interfaces';
 import { FormGroup, FormControl, Validators } from '@angular/forms';
 import moment from 'moment';
@@ -68,7 +69,7 @@ class InvalidProductImageError extends Error {}
   templateUrl: './create-product-spec.component.html',
   styleUrl: './create-product-spec.component.css'
 })
-export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
+export class CreateProductSpecComponent extends WizardLeaveConfirmation implements OnInit, OnDestroy, DoCheck {
 
   @Input() prod: any = null;
   isEditMode: boolean = false;
@@ -201,10 +202,8 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
 
   errorMessage:any='';
   showError:boolean=false;
-  loading:boolean=false;
   editingCharIdx: number | null = null;
   openCharMenuIdx: number | null = null;
-  showLeaveModal: boolean = false;
   showSuccessModal: boolean = false;
   createdProdId: string | null = null;
   // Created when the seller marks the spec as DSP compatible, so every save
@@ -244,6 +243,7 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
     private attachmentService: AttachmentServiceService,
     private translate: TranslateService,
   ) {
+    super();
     this.eventMessage.messages$
     .pipe(takeUntil(this.destroy$))
     .subscribe(ev => {
@@ -385,14 +385,6 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
     this.eventMessage.emitSellerProductSpec(true);
   }
 
-  onBackClick(): void {
-    if (this.hasUnsavedChanges()) {
-      this.showLeaveModal = true;
-    } else {
-      this.goBack();
-    }
-  }
-
   hasAnyDraftData(): boolean {
     return !!(
       this.generalForm.value.name ||
@@ -425,15 +417,6 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
     if (!this.isPersisted) return this.hasAnyDraftData();
     const current = this.serializeSaveBody();
     return current === null || current !== this.lastSavedBody;
-  }
-
-  cancelLeave(): void {
-    this.showLeaveModal = false;
-  }
-
-  discardLeave(): void {
-    this.showLeaveModal = false;
-    this.goBack();
   }
 
   canSaveDraftProductSpec(): boolean {
@@ -533,6 +516,7 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
   private closeEditor(messageKey: string): void {
     this.loading = false;
     this.showSuccessModal = false;
+    if (this.completeRouteLeave()) return;
     this.eventMessage.emitSpecCreated(this.translate.instant(messageKey));
     this.eventMessage.emitSellerProductSpec(true);
   }
@@ -664,6 +648,7 @@ export class CreateProductSpecComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private onPersistError(error: any){
+    this.cancelLeave();
     console.error('There was an error while saving the product spec!', error);
     this.errorMessage = this.getErrorMessage(error, 'CREATE_PROD_SPEC._save_error');
     this.loading = false;

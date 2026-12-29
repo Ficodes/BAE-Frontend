@@ -99,6 +99,7 @@ const routes: Routes = [
   {
     path: 'my-offerings',
     component: SellerOfferingsComponent,
+    canDeactivate: [(workspace: SellerOfferingsComponent) => workspace.canDeactivate()],
     canActivate: [AuthGuard], data: { roles: ['seller'] }
   },
   {
@@ -191,7 +192,8 @@ const routes: Routes = [
 ]
 
 @NgModule({
-  imports: [RouterModule.forRoot(routes)],
+  // Keep the previous history entry available when the user chooses to stay.
+  imports: [RouterModule.forRoot(routes, { canceledNavigationResolution: 'computed' })],
   exports: [RouterModule]
 })
 export class AppRoutingModule { }
